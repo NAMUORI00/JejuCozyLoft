@@ -1,0 +1,436 @@
+{
+  "Mat_CC0_chinese_tea_table_0": {
+    "diff": "cc0_chinese_tea_table_0_diff.jpg",
+    "norm": "cc0_chinese_tea_table_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_tea_set_01_0": {
+    "diff": "cc0_tea_set_01_0_diff.jpg",
+    "norm": "cc0_tea_set_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_potted_plant_01_0": {
+    "diff": "cc0_potted_plant_01_0_diff.jpg",
+    "norm": "cc0_potted_plant_01_0_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_potted_plant_01_1": {
+    "diff": "cc0_potted_plant_01_1_diff.jpg",
+    "norm": "cc0_potted_plant_01_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_wall_clock_0": {
+    "diff": "cc0_wall_clock_0_diff.jpg",
+    "norm": "cc0_wall_clock_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_wall_clock_1": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": true,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.800000011920929,
+      0.800000011920929,
+      0.800000011920929,
+      1.0
+    ]
+  },
+  "Mat_CC0_book_encyclopedia_set_01_0": {
+    "diff": "cc0_book_encyclopedia_set_01_0_diff.jpg",
+    "norm": "cc0_book_encyclopedia_set_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_book_encyclopedia_set_01_1": {
+    "diff": "cc0_book_encyclopedia_set_01_1_diff.jpg",
+    "norm": "cc0_book_encyclopedia_set_01_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_ceramic_vase_01_0": {
+    "diff": "cc0_ceramic_vase_01_0_diff.jpg",
+    "norm": "cc0_ceramic_vase_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_potted_plant_02_0": {
+    "diff": "cc0_potted_plant_02_0_diff.jpg",
+    "norm": "cc0_potted_plant_02_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_potted_plant_02_1": {
+    "diff": "cc0_potted_plant_02_1_diff.jpg",
+    "norm": "cc0_potted_plant_02_1_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_vintage_electric_kettle_0": {
+    "diff": "cc0_vintage_electric_kettle_0_diff.jpg",
+    "norm": "cc0_vintage_electric_kettle_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_vintage_electric_kettle_1": {
+    "diff": "cc0_vintage_electric_kettle_1_diff.jpg",
+    "norm": "cc0_vintage_electric_kettle_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": true,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_chinese_console_table_0": {
+    "diff": "cc0_chinese_console_table_0_diff.jpg",
+    "norm": "cc0_chinese_console_table_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_cassette_player_0": {
+    "diff": "cc0_cassette_player_0_diff.jpg",
+    "norm": "cc0_cassette_player_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_cassette_player_1": {
+    "diff": "cc0_cassette_player_1_diff.jpg",
+    "norm": "cc0_cassette_player_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": true,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_cassette_player_2": {
+    "diff": "cc0_cassette_player_2_diff.jpg",
+    "norm": "cc0_cassette_player_2_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_throw_pillows_01_0": {
+    "diff": "cc0_throw_pillows_01_0_diff.jpg",
+    "norm": "cc0_throw_pillows_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_alarm_clock_01_0": {
+    "diff": "cc0_alarm_clock_01_0_diff.jpg",
+    "norm": "cc0_alarm_clock_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_alarm_clock_01_1": {
+    "diff": "cc0_alarm_clock_01_1_diff.jpg",
+    "norm": "cc0_alarm_clock_01_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": true,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_wooden_bookshelf_worn_0": {
+    "diff": "cc0_wooden_bookshelf_worn_0_diff.jpg",
+    "norm": "cc0_wooden_bookshelf_worn_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_desk_lamp_arm_01_0": {
+    "diff": "cc0_desk_lamp_arm_01_0_diff.jpg",
+    "norm": "cc0_desk_lamp_arm_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_desk_lamp_arm_01_1": {
+    "diff": "cc0_desk_lamp_arm_01_1_diff.jpg",
+    "norm": "cc0_desk_lamp_arm_01_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_fern_02_0": {
+    "diff": "cc0_fern_02_0_diff.jpg",
+    "norm": "cc0_fern_02_0_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_boulder_01_0": {
+    "diff": "cc0_boulder_01_0_diff.jpg",
+    "norm": "cc0_boulder_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.24,
+      0.26,
+      0.29,
+      1.0
+    ]
+  },
+  "Mat_CC0_wooden_bowl_01_0": {
+    "diff": "cc0_wooden_bowl_01_0_diff.jpg",
+    "norm": "cc0_wooden_bowl_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_wooden_lantern_01_0": {
+    "diff": "cc0_wooden_lantern_01_0_diff.jpg",
+    "norm": "cc0_wooden_lantern_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_wooden_lantern_01_1": {
+    "diff": "cc0_wooden_lantern_01_1_diff.jpg",
+    "norm": "cc0_wooden_lantern_01_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": true,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_tree_small_02_0": {
+    "diff": "cc0_tree_small_02_0_diff.jpg",
+    "norm": "cc0_tree_small_02_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_tree_small_02_1": {
+    "diff": "cc0_tree_small_02_1_diff.jpg",
+    "norm": "cc0_tree_small_02_1_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_tree_small_02_2": {
+    "diff": "cc0_tree_small_02_2_diff.jpg",
+    "norm": "cc0_tree_small_02_2_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  }
+}

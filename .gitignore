@@ -57,6 +57,7 @@ crashlytics-build.properties
 /Tools/*.bak.json
 /Tools/*.zip
 /BlenderSource/RawTextures/
+/BlenderSource/RawModels/
 /BlenderSource/*.blend1
 /BlenderSource/*.blend2
 

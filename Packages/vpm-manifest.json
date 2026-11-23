@@ -12,8 +12,11 @@
     "net.ureishi.qvpen": {
       "version": "3.3.15"
     },
-    "dev.architech.protv": {
-      "version": "3.0.0-beta.31"
+    "jp.lilxyzw.liltoon": {
+      "version": "2.4.1"
+    },
+    "net.kwxxw.yama-stream": {
+      "version": "1.5.9"
     }
   },
   "locked": {
@@ -37,17 +40,14 @@
         "com.vrchat.worlds": "^3.5.0"
       }
     },
-    "dev.architech.sdk": {
-      "version": "0.24.0",
-      "dependencies": {
-        "com.vrchat.worlds": "^3.10.4"
-      }
+    "jp.lilxyzw.liltoon": {
+      "version": "2.4.1",
+      "dependencies": {}
     },
-    "dev.architech.protv": {
-      "version": "3.0.0-beta.31",
+    "net.kwxxw.yama-stream": {
+      "version": "1.5.9",
       "dependencies": {
-        "com.vrchat.worlds": "^3.10.4",
-        "dev.architech.sdk": ">=0.21.3 <1"
+        "com.vrchat.worlds": ">=3.7.1"
       }
     }
   }
