@@ -1,34 +1,58 @@
-# JejuCozyLoft — 제주 감성 복층 원룸 VRChat 월드
+# JejuCozyLoft — 하이디테일 퓨전 복층 원룸 VRChat 월드 (PC)
 
-아늑한 한국식 생활감 복층 원룸과 한·일 퓨전 우드 인테리어, 실제 VRChat 유저의 데스크/트래커 셋업, 그리고 제주 현무암 돌담 툇마루 테라스와 마을·오름 풍경이 어우러진 **PC + Quest 크로스플랫폼** VRChat 월드 프로젝트입니다.
+넓고 여유로운 동선(`8.22m` 와이드 평면)의 현대 한국·제주 퓨전 복층 원룸에 실제 한국식 이중 현관·입실자 프로필 현황판, 카페형 개방식 통유리 테라스 창문과 풍경 거울, 메이커 작업실(커스텀 Quest 3 + V자 Quest Pro 컨트롤러 충전 독 + Bambu Lab X1C 3D 프린터 + 미개봉 택배 박스), 1.7m 성인용 욕조·해바라기 샤워기 욕실, 그리고 글로벌 동기화 24시간 하늘·비·눈 날씨 시스템을 결합한 **PC 전용 고디테일 VRChat 월드**입니다.
+
+---
 
 ## 주요 특징
-- **4가지 시간대 & 날씨 모드 (실시간 KST 연동 + 수동 전환)**
-  - `맑은 오후` / `해 질 녘 노을` / `별빛 맑은 밤` / `비 오는 밤`
-  - 한국 표준시(KST) 기준 자동 전환 및 스폰 패널을 통한 수동 선택 지원
-- **스폰 구역 눈편안함 & PC 최고사양 패널**
-  - 기본 설정은 눈의 피로를 줄인 따뜻한 VR 환경(`HighSpec = OFF`)
-  - 밝기 디머, `PC 최고사양·포토모드` (Post-Processing, 실시간 그림자, 빛 먼지 파티클), 실내등 스위치, 환경음 믹서, 착석 토글, 소품 리스폰
-- **VRChat 인터랙션**
-  - 전신 거울 (`OFF / LQ / HQ / 투명` 전환)
-  - 1층 빔프로젝터 비디오 플레이어
-  - `QvPen` 필기 펜
-  - 좌식 방석·벤치·PC 의자·복층 다락 침대(`VRCStation`) 및 찻잔/감귤/랜턴 픽업(`VRCPickup`)
-- **Git / GitHub 버전 관리 친화 구조**
-  - `Packages/` 내 대용량 SDK 파일은 Git에서 제외하고 `Packages/vpm-manifest.json`으로 관리
-  - `.fbx`, `.blend`, 텍스처, `.wav`, `.ttf` 등 바이너리 에셋은 **Git LFS**로 추적
+
+### 1. 한국식 이중 현관 스폰 & 입실자 현황/프로필 보드
+- **스폰 위치**: 신발장 앞 현관 단차 전실(`Floor_Entryway_Tile`)
+- **이중 현관문 인터랙션 (`JejuDoorController`)**:
+  - **1차 외부 방화문**: 스마트 도어락·도어클로저·외시경·말굽 포함, 클릭 시 개폐 및 효과음
+  - **2차 3연동 슬라이딩 중문**: 3패널 연동 슬라이드 개폐 + 콜라이더 연동 + 슬라이딩 효과음
+  - **띄움 시공 신발장**: 간접 LED, 실외 신발/실내 슬리퍼, 매립형 스모크 월넛/한지 `MENU` 패널
+- **BOOTH 스타일 월드 맞춤 입실자 보드 (`JejuPlayerRosterController`)**:
+  - 접속 중인 유저의 **닉네임(`displayName`)**, **플랫폼(`PC / QUEST / iOS` — VRChat `PlayerData` 동기화 + `VR·FBT / VR / DESK`)**, **아바타 실시간 흉상 프로필(`AvatarProfile_Camera` → `256×256 RenderTexture`)**, 역할(`방장 / VRC+ / 본인`), 아바타 신장(`m`) 및 체류 시간을 표시
+
+### 2. 넓은 동선의 1F 리빙·주방·메이커 작업실 & 2F 복층 벙커 침대
+- **거실 카펫 전용 개방형 공간**: 넓은 우븐 카펫(`Lounge_WovenRug`)으로 FBT·바닥 휴식 동선 극대화, 75" 스마트 TV(`YamaPlayer`), `QvPen`, 실내 전신 거울 + 전용 `MIRROR` 카드, 인버터 벽걸이 에어컨(`23°C AUTO` LED)
+- **주방 & 아일랜드 식탁 + LG 오브제 워시타워 (`JejuWashTowerController`)**:
+  - 조리 통로 `1.05m` + 거실 중앙 주동선 `1.50m` 확보, 아일랜드 식탁 바 스툴 2석(`VRCStation`) 및 찻주전자·찻잔·감귤 픽업 소품
+  - 상하 결합형 워시타워: 클릭 시 하단 세탁 드럼·세탁물 교차 회전 + 세탁 루프음·종료 차임
+- **PC/VR & 메이커 작업대**:
+  - 매트 블랙 메시 인체공학 의자(Smooth 64-seg 프레임 + 안티모아레 펠리클 메시 + Y-스파인·헤드레스트)
+  - 언더데스크 강화유리 **RTX 4090 / RM1000x / AIO LCD** 커스텀 PC + 4단 툴박스 서랍장
+  - **실물 곡선형 커스텀 Meta Quest 3**: 하단 Project Babble/Paper Tracker IR 카메라 및 후면 보조배터리를 검정 케이블타이로 고정 + 곡선 USB-C 케이블
+  - **공식 WebXR Meta Quest Pro Touch Pro 컨트롤러 V자 충전 독**: 작업대 좌측 전용 존에 매트 블랙 틴트로 V자(`+26° / -26°`) 거치 + 충전 LED
+  - DIY SlimeVR 트래커·인두기·평면 멀티미터(Catmull-Rom 곡선 리드선)·**Bambu Lab X1C + 4스풀 AMS** 및 작업대 하단 **미개봉 쿠팡/아마존 스타일 택배 박스 4개**
+- **2F 복층 벙커 침대 + 투명 픽처 창문**: 캐노피 기둥·헤드보드 선반·독서 LED·시어 커튼·페어리 라이트 + 높은 층고를 살린 `1.2m × 0.7m` 투명 유리창으로 침대에서도 하늘·노을·별·날씨 감상 가능
+
+### 3. 확장 스파형 욕실 (`JejuBathFixtureController`)
+- 여닫이 욕실 문(`Bath_Door_Pivot`) + **비개폐 고정식 상단 픽스창**(`Bath_Clerestory_*`, 자연 채광 & 프라이버시 유지)
+- **1.70m 성인용 독립식 욕조**: 클릭 시 수전 물줄기 + 수면 상승(`Bath_Water_Surface`) + 온수 김 파티클 + 물 채우는 효과음
+- **피아노 건반 해바라기 레인 샤워기**: 클릭 시 레인 샤워 물줄기·안개 파티클 + 샤워 루프 효과음
+
+### 4. 카페형 개방식 통유리 테라스 + 풍경 거울 + 글로벌 동기화 날씨
+- **카페형 3패널 통유리 슬라이딩 창문 & 인터랙티브 주름 커튼 (`JejuDoorController`)**: 창문을 닫아도 바깥 돌담·나무·마을·날씨가 100% 선명하게 보이며, 창문과 커튼 모두 클릭으로 부드럽게 개폐 가능
+- **베란다 풍경 거울 (`TerraceMirror_*`)**: 바깥 정원·돌담·하늘 풍경과 내 모습을 한 화면에 담을 수 있는 각도형 전신 거울 + 전용 `MIRROR` 미니 카드(기본 `OFF`로 유휴 GPU 부하 0)
+- **Rust 스타일 글로벌 시간·비균일 날씨 (`JejuTimeWeatherController`)**:
+  - `Networking.GetServerTimeInSeconds()` 기반 30분 = 24시간 글로벌 동기화(낮/노을/밤 수동 전환 및 자동/맑음/비/눈 전환)
+  - 커스텀 HLSL `JejuProceduralSky.shader` + 야외 표면 젖음/적설 관성 `JejuOutdoorWeather.shader`
+  - **실내 파티클 완전 제거**: `Interior_ParticleKillBox` 트리거로 비·눈·꽃잎·반딧불이가 오직 실외에만 표시되도록 물리 차단
+  - 눈 편안함 기본값(`lilToon _LightMaxLimit = 0.88`) + 4단계 포스트프로세스 필터(`OFF / 필름 / 몽환 / 블루아워`)
 
 ---
 
 ## 폴더 구조
-- `Assets/JejuCozyLoft/`: 월드 씬, 모델(`.fbx`), 1K 텍스처, Quest 호환 머티리얼, 커스텀 셰이더, 환경음, 한글 폰트, UdonSharp 스크립트, 에디터 자동 빌더
-- `BlenderSource/`: Blender 5.2.2 LTS 원본(`.blend`) 및 절차적/모듈형 빌드 스크립트(`build_jeju_world.py`)
+- `Assets/JejuCozyLoft/`: 씬(`JejuCozyLoft.unity`), 6개 모듈 FBX, 2K 텍스처, `lilToon 2.4.1` 및 커스텀 HLSL 셰이더, 환경음·폴리 SFX 11종, 나눔고딕 한글 폰트, UdonSharp 9종, 자동 빌더(`JejuWorldBuilder.cs`)
+- `BlenderSource/`: Blender 5.2.2 LTS 소스(`.blend`) 및 전체 절차적/에셋 통합 스크립트(`build_jeju_world.py`)
 - `Packages/`: `manifest.json` 및 `vpm-manifest.json` (VCC/VPM 의존성)
-- `Tools/`: 무료 에셋 수집, 오디오 생성, 포터블 `vrc-get` 유틸리티 스크립트
+- `Tools/`: 무료 에셋 수집(`fetch_cc0_hq_assets.py`), 텍스처/UI 생성(`generate_hw_textures.py`), 환경음·폴리 오디오 생성(`generate_ambient_audio.py`)
 
 ---
 
-## 클론 후 복원 및 실행 방법
+## 클론 후 복원 및 빌드 방법
 
 ### 1. 저장소 클론 (Git LFS 포함)
 ```bash
@@ -37,27 +61,25 @@ git clone <YOUR_REPO_URL>
 ```
 
 ### 2. VPM 패키지 복원
-**VRChat Creator Companion(VCC)**에서 프로젝트를 열면 `vpm-manifest.json`을 기준으로 패키지가 자동 복원됩니다.
-또는 포터블 `vrc-get`을 `Tools/vrc-get.exe`에 두고 아래 명령으로 복원할 수 있습니다:
-```powershell
-.\Tools\vrc-get.exe resolve -p .
-```
+**VRChat Creator Companion(VCC)**에서 프로젝트를 열면 `Packages/vpm-manifest.json` 기준으로 SDK 및 패키지가 자동 복원됩니다.
 
-### 3. Unity에서 열기 및 테스트
-- 권장 Unity 버전: **Unity 2022.3.22f1**
-- 상단 메뉴 **`JejuCozyLoft -> Build Complete World Scene`** 실행 시 씬 재조립·라이트맵 베이크·오클루전 계산을 자동 실행할 수 있습니다.
-- **Quest(Android) 업로드 시**: Unity Hub → Installs → `2022.3.22f1` → Add Modules에서 **Android Build Support**를 추가한 뒤 VRChat SDK Control Panel에서 Android 타겟 전환 후 빌드하세요.
+### 3. Unity 2022.3.22f1에서 빌드/재생성
+- 1단계(임포트·U# 컴파일): `JejuCozyLoft -> Compile And Import Only`
+- 2단계(전체 씬 조립·2K GPU 라이트맵 베이크·오클루전): `JejuCozyLoft -> Build Complete World Scene`
 
-### 4. Blender 3D 모델 수정/재생성
+### 4. Blender 5.2.2 LTS 모델 재생성
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --python ".\BlenderSource\build_jeju_world.py"
 ```
 
 ---
 
-## 오픈소스 & 무료 에셋 크레딧 & 사양 요약
-- **모델링 총 폴리곤**: **12,662 Triangles** (`Architecture` 1,408 / `Furniture_1F` 1,328 / `Furniture_2F_Loft` 660 / `VRSetup_Desk` 1,320 / `Jeju_Terrace_Props` 5,224 / `Jeju_Neighborhood_Vista` 2,722 — Quest 크로스플랫폼 권장 한도 대비 매우 쾌적)
-- **Textures (CC0)**: [Poly Haven](https://polyhaven.com/) (`laminate_floor_02`, `brown_planks_09`, `clay_plaster`, `coral_stone_wall`, `poly_wool_herringbone`, `clay_roof_tiles`)
+## 모델 사양 및 오픈소스·무료 에셋 크레딧
+- **총 폴리곤 수**: **293,627 Triangles** (`Architecture` 28,381 / `Furniture_1F` 27,049 / `Furniture_2F_Loft` 12,364 / `VRSetup_Desk` 61,421 / `Jeju_Terrace_Props` 87,434 / `Jeju_Neighborhood_Vista` 76,978)
+- **3D Models & Textures (CC0)**: [Poly Haven](https://polyhaven.com/) (`laminate_floor_02`, `brown_planks_09`, `clay_plaster`, `coral_stone_wall`, `poly_wool_herringbone`, `clay_roof_tiles`, `shrub_03`, `fern_02`, `boulder_01`, `exterior_aircon_unit`, `potted_plant_01`, `potted_plant_02`, `wall_clock`, `vintage_electric_kettle`, `chinese_tea_table`, `wooden_bowl_01`, `wooden_lantern_01`, `wooden_bookshelf_worn`, `alarm_clock_01`, `throw_pillows_01`, `book_encyclopedia_set_01`, `ceramic_vase_01`, `cassette_player`)
+- **3D Models (CC-BY / LAL)**: [SweetHome3D Open Catalog](https://www.sweethome3d.com/freeModels.jsp) (`islandBath.obj`, `mixer-tap-for-bath-and-shower.obj`, `internal-unity-air-conditioning.obj`, `womanShoesSeparated.obj`)
+- **3D Models (MIT / WebXR Input Profiles)**: [immersive-web/webxr-input-profiles](https://github.com/immersive-web/webxr-input-profiles) (`meta-quest-touch-pro` left/right `.glb`)
+- **Custom Sculpted in Blender**: 매트 블랙 메시 인체공학 의자, 커스텀 Meta Quest 3 + 케이블타이 카메라/보조배터리, V자 충전 독, RTX 4090 PC 타워, LG 워시타워, Bambu Lab X1C/AMS, 한국식 이중 현관·3연동 중문·카페형 통유리 창문·복층 벙커 침대·제주 돌담/마을/해안 수목
+- **Shaders & VPM Packages**: `lilToon 2.4.1`, `com.vrchat.worlds 3.10.6`, `net.ureishi.qvpen 3.3.15`, `net.kwxxw.yama-stream 1.5.9`
 - **Fonts (SIL OFL 1.1)**: `NanumGothic-Regular.ttf`, `NanumGothic-Bold.ttf` (`Google Fonts`)
-- **VPM Packages**: `com.vrchat.worlds` (`3.10.6`), `com.vrchat.base` (`3.10.6`), `com.vrchat.clientsim` (`1.2.7`), `net.ureishi.qvpen` (`3.3.15`), `dev.architech.protv` (`3.0.0-beta.31`)
-- **Ambient Audio**: Python 표준 라이브러리 합성 무료 무결점 루프 4종 (`ambient_rain.wav`, `ambient_night_crickets.wav`, `ambient_jeju_breeze.wav`, `bgm_cozy_lofi.wav`, 총 4.54 MB)
+- **Audio**: Python 절차 합성 무결점 환경음 4종 + 인터랙션 폴리 효과음 7종 (`sfx_door_open/close`, `sfx_sliding_door`, `sfx_shower_loop`, `sfx_bath_fill_loop`, `sfx_washer_loop`, `sfx_washer_chime`)

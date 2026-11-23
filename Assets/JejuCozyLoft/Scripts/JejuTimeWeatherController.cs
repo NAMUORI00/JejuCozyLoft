@@ -2,12 +2,14 @@ using System;
 using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
+using VRC.SDKBase;
 
 namespace JejuCozyLoft
 {
     /// <summary>
-    /// Controls the 4 Jeju world atmosphere presets (Afternoon, Sunset, Clear Night, Rainy Night),
-    /// with optional real-time KST (UTC+9) clock sync and manual override.
+    /// Controls Rust-style globally synchronized game time (sunrise/sunset/starry night cycle),
+    /// non-uniform seeded global weather (Clear / Rain / Snow with organic surface wetness & snow inertia),
+    /// outdoor weather shader parameters, 6 atmospheric particle layers, interior lamps, and spatial audio.
     /// </summary>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class JejuTimeWeatherController : UdonSharpBehaviour
@@ -16,9 +18,19 @@ namespace JejuCozyLoft
         public Material skyboxMaterial;
         public Light sunLightComfort;
         public Light sunLightHighSpec;
-        public ParticleSystem rainParticles;
         public GameObject rainWindowOverlay;
         public Material villageWindowMaterial;
+
+        [Header("Weather Particle Layers (6 Layers)")]
+        public ParticleSystem rainParticles;
+        public ParticleSystem rainSplashParticles;
+        public ParticleSystem snowParticles;
+        public ParticleSystem dustMotesParticles;
+        public ParticleSystem firefliesParticles;
+        public ParticleSystem breezePetalsParticles;
+
+        [Header("Exterior Dynamic Weather Materials")]
+        public Material[] outdoorWeatherMaterials;
 
         [Header("Interior Lamps (Driven by Comfort Brightness + Time)")]
         public Light[] interiorLights;
@@ -33,253 +45,363 @@ namespace JejuCozyLoft
         [Header("UI Readout")]
         public Text statusLabel;
         public Text clockLabel;
+        public Text weatherButtonLabel;
 
-        [Header("State")]
-        public bool autoKstMode = true;
-        // 0 = 맑은 오후, 1 = 해 질 녘 노을, 2 = 별빛 맑은 밤, 3 = 비 오는 밤
-        public int currentMode = 1;
+        [Header("Rust-Style Global Time & Weather Config")]
+        public float dayLengthSeconds = 1800f; // 30 real minutes = 24h game day
+        public bool globalTimeMode = true;
+        public float manualGameHour = 17.75f;
+        // 0 = 자동 글로벌, 1 = 맑음, 2 = 비, 3 = 눈
+        public int weatherOverride = 0;
 
         private float _brightnessMultiplier = 0.85f;
         private bool _interiorLampsOn = true;
         private float _rainVolumeScale = 0.65f;
         private float _natureVolumeScale = 0.60f;
-        private float _kstTimer = 0f;
+
+        private float _tickTimer = 0f;
+        private float _smoothRain = 0f;
+        private float _smoothSnow = 0f;
+        private float _surfaceWetness = 0f;
+        private float _snowAccumulation = 0f;
+        private int _lastMinuteInt = -1;
 
         private void Start()
         {
-            if (autoKstMode)
-            {
-                SyncToKstClock();
-            }
-            ApplyEnvironment();
+            double nowSec = GetSyncedSeconds();
+            SimulateInitialInertia(nowSec);
+            EvaluateCycleAndApply(nowSec, 0.15f, true);
         }
 
         private void Update()
         {
-            _kstTimer += Time.deltaTime;
-            if (_kstTimer >= 15.0f)
+            _tickTimer += Time.deltaTime;
+            if (_tickTimer >= 0.15f)
             {
-                _kstTimer = 0f;
-                if (autoKstMode)
-                {
-                    SyncToKstClock();
-                    ApplyEnvironment();
-                }
-                else
-                {
-                    UpdateClockText();
-                }
+                float dt = _tickTimer;
+                _tickTimer = 0f;
+                EvaluateCycleAndApply(GetSyncedSeconds(), dt, false);
             }
         }
 
-        public void SetAutoKst()
+        public void SetGlobalTime()
         {
-            autoKstMode = true;
-            SyncToKstClock();
-            ApplyEnvironment();
+            globalTimeMode = true;
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
-        public void SetPresetAfternoon()
+        public void SetPresetDay()
         {
-            autoKstMode = false;
-            currentMode = 0;
-            ApplyEnvironment();
+            globalTimeMode = false;
+            manualGameHour = 13.25f;
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
         public void SetPresetSunset()
         {
-            autoKstMode = false;
-            currentMode = 1;
-            ApplyEnvironment();
+            globalTimeMode = false;
+            manualGameHour = 17.80f;
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
-        public void SetPresetClearNight()
+        public void SetPresetNight()
         {
-            autoKstMode = false;
-            currentMode = 2;
-            ApplyEnvironment();
+            globalTimeMode = false;
+            manualGameHour = 22.60f;
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
+        // Backward-compatible event aliases
+        public void SetAutoKst() { SetGlobalTime(); }
+        public void SetPresetAfternoon() { SetPresetDay(); }
+        public void SetPresetClearNight() { SetPresetNight(); }
         public void SetPresetRainyNight()
         {
-            autoKstMode = false;
-            currentMode = 3;
-            ApplyEnvironment();
+            globalTimeMode = false;
+            manualGameHour = 20.40f;
+            weatherOverride = 2;
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
+        }
+
+        public void CycleWeatherMode()
+        {
+            weatherOverride = (weatherOverride + 1) % 4;
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
         public void SetBrightnessMultiplier(float mult)
         {
             _brightnessMultiplier = Mathf.Clamp(mult, 0.30f, 1.25f);
-            ApplyEnvironment();
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.02f, true);
         }
 
         public void SetInteriorLampsEnabled(bool enabled)
         {
             _interiorLampsOn = enabled;
-            ApplyEnvironment();
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.02f, true);
         }
 
         public void SetAmbientScales(float rainScale, float natureScale)
         {
             _rainVolumeScale = Mathf.Clamp01(rainScale);
             _natureVolumeScale = Mathf.Clamp01(natureScale);
-            ApplyAudioMix();
-        }
-
-        private void SyncToKstClock()
-        {
-            DateTime kst = DateTime.UtcNow.AddHours(9);
-            int hour = kst.Hour;
-            if (hour >= 7 && hour < 17)
-            {
-                currentMode = 0;
-            }
-            else if (hour >= 17 && hour < 20)
-            {
-                currentMode = 1;
-            }
-            else
-            {
-                currentMode = 2;
-            }
-            UpdateClockText();
-        }
-
-        private void UpdateClockText()
-        {
-            if (clockLabel == null) return;
-            DateTime kst = DateTime.UtcNow.AddHours(9);
-            string hStr = kst.Hour < 10 ? "0" + kst.Hour.ToString() : kst.Hour.ToString();
-            string mStr = kst.Minute < 10 ? "0" + kst.Minute.ToString() : kst.Minute.ToString();
-            clockLabel.text = "제주 시간 (KST) " + hStr + ":" + mStr;
+            ApplyAudioMix(_smoothRain, _smoothSnow, ComputeGameHour(GetSyncedSeconds()), 0.5f);
         }
 
         public void ApplyEnvironment()
         {
-            UpdateClockText();
+            EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
+        }
 
-            Color zenith = Color.black;
-            Color horizon = Color.black;
-            Color ground = Color.black;
-            Color sunCol = Color.white;
-            Color cloudTint = Color.white;
-            Vector4 sunDir = new Vector4(0.2f, 0.3f, 0.9f, 0f);
-            float sunSize = 0.045f;
-            float horizonGlow = 0.5f;
-            float stars = 0f;
-            float clouds = 0.35f;
+        private double GetSyncedSeconds()
+        {
+            double s = Networking.GetServerTimeInSeconds();
+            if (s <= 1.0) s = (double)Time.time;
+            return s;
+        }
 
-            Vector3 sunRot = new Vector3(45f, 145f, 0f);
-            float sunIntensity = 1.0f;
-            float lampBoost = 0.6f;
-            float villageWinGlow = 0.0f;
-            bool isRain = false;
-            string modeTitle = "";
+        private float PhaseRadians(double t, double periodSec)
+        {
+            double cycles = Math.Floor(t / periodSec);
+            double frac = (t - cycles * periodSec) / periodSec;
+            return (float)(frac * 6.28318530718);
+        }
 
-            if (currentMode == 0)
+        private float ComputeGameHour(double serverSec)
+        {
+            if (!globalTimeMode) return manualGameHour;
+            double period = dayLengthSeconds > 60f ? (double)dayLengthSeconds : 1800.0;
+            double cycles = Math.Floor(serverSec / period);
+            double frac = (serverSec - cycles * period) / period;
+            float hr = (float)(frac * 24.0) + 17.2f;
+            if (hr >= 24f) hr -= 24f;
+            if (hr < 0f) hr += 24f;
+            return hr;
+        }
+
+        private void EvaluateWeatherField(
+            double serverSec,
+            out float rainTarget, out float snowTarget,
+            out float gust, out float cloudWobble)
+        {
+            // Non-uniform incommensurate-wave synced weather field (avoid predictable repeating timers)
+            float sig =
+                0.48f * Mathf.Sin(PhaseRadians(serverSec, 417.0)) +
+                0.34f * Mathf.Sin(PhaseRadians(serverSec + 113.0, 739.0)) +
+                0.18f * Mathf.Sin(PhaseRadians(serverSec + 271.0, 1291.0));
+
+            float coldFront =
+                0.62f * Mathf.Sin(PhaseRadians(serverSec + 41.0, 1933.0)) +
+                0.38f * Mathf.Sin(PhaseRadians(serverSec + 503.0, 3119.0));
+
+            float g1 = PhaseRadians(serverSec, 19.0);
+            float g2 = PhaseRadians(serverSec + 7.0, 43.0);
+            float g3 = PhaseRadians(serverSec + 23.0, 97.0);
+            gust = Mathf.Clamp01(0.50f + 0.30f * Mathf.Sin(g1) + 0.20f * Mathf.Cos(g2));
+            cloudWobble = Mathf.Clamp01(0.50f + 0.30f * Mathf.Sin(g2) + 0.20f * Mathf.Cos(g3));
+
+            rainTarget = 0f;
+            snowTarget = 0f;
+
+            if (weatherOverride == 1)
             {
-                zenith = new Color(0.24f, 0.52f, 0.86f);
-                horizon = new Color(0.76f, 0.88f, 0.96f);
-                ground = new Color(0.24f, 0.28f, 0.25f);
-                sunCol = new Color(1.0f, 0.96f, 0.86f);
-                cloudTint = new Color(0.98f, 0.98f, 0.99f);
-                sunDir = new Vector4(-0.28f, 0.62f, 0.73f, 0f);
-                sunSize = 0.045f;
-                horizonGlow = 0.25f;
-                stars = 0.0f;
-                clouds = 0.42f;
-                sunRot = new Vector3(50f, 155f, 0f);
-                sunIntensity = 1.25f;
-                lampBoost = 0.22f;
-                villageWinGlow = 0.0f;
-                modeTitle = "맑은 오후";
+                return;
             }
-            else if (currentMode == 1)
+            if (weatherOverride == 2)
             {
-                zenith = new Color(0.18f, 0.22f, 0.44f);
-                horizon = new Color(0.96f, 0.54f, 0.32f);
-                ground = new Color(0.16f, 0.13f, 0.18f);
-                sunCol = new Color(1.0f, 0.78f, 0.44f);
-                cloudTint = new Color(1.0f, 0.68f, 0.48f);
-                sunDir = new Vector4(-0.22f, 0.19f, 0.95f, 0f);
-                sunSize = 0.065f;
-                horizonGlow = 0.85f;
-                stars = 0.12f;
-                clouds = 0.45f;
-                sunRot = new Vector3(17f, 162f, 0f);
-                sunIntensity = 0.95f;
-                lampBoost = 0.95f;
-                villageWinGlow = 1.4f;
-                modeTitle = "해 질 녘 노을";
+                rainTarget = 0.72f + 0.28f * gust;
+                return;
             }
-            else if (currentMode == 2)
+            if (weatherOverride == 3)
             {
-                zenith = new Color(0.03f, 0.05f, 0.14f);
-                horizon = new Color(0.10f, 0.17f, 0.32f);
-                ground = new Color(0.04f, 0.05f, 0.08f);
-                sunCol = new Color(0.84f, 0.90f, 1.0f);
-                cloudTint = new Color(0.14f, 0.20f, 0.34f);
-                sunDir = new Vector4(0.30f, 0.42f, 0.85f, 0f);
-                sunSize = 0.035f;
-                horizonGlow = 0.20f;
-                stars = 1.0f;
-                clouds = 0.22f;
-                sunRot = new Vector3(30f, 200f, 0f);
-                sunIntensity = 0.28f;
-                lampBoost = 1.05f;
-                villageWinGlow = 2.4f;
-                modeTitle = "별빛 맑은 밤";
+                snowTarget = 0.72f + 0.28f * gust;
+                return;
+            }
+
+            float stormStrength = Mathf.InverseLerp(0.24f, 0.54f, sig);
+            if (stormStrength > 0.001f)
+            {
+                float snowRatio = Mathf.InverseLerp(0.06f, -0.34f, coldFront);
+                rainTarget = stormStrength * (1f - snowRatio);
+                snowTarget = stormStrength * snowRatio;
+            }
+        }
+
+        private void SimulateInitialInertia(double nowSec)
+        {
+            _surfaceWetness = 0f;
+            _snowAccumulation = 0f;
+            float r, s, g, cw;
+            for (int step = 18; step >= 0; step--)
+            {
+                double tSample = nowSec - (double)step * 5.0;
+                EvaluateWeatherField(tSample, out r, out s, out g, out cw);
+                StepSurfaceInertia(r, s, 5.0f);
+                _smoothRain = r;
+                _smoothSnow = s;
+            }
+        }
+
+        private void StepSurfaceInertia(float r, float s, float dt)
+        {
+            float wetTarget = Mathf.Clamp01(Mathf.Max(r * 1.12f, s * 0.26f));
+            if (wetTarget > _surfaceWetness)
+            {
+                _surfaceWetness = Mathf.Min(wetTarget, _surfaceWetness + 0.085f * dt);
             }
             else
             {
-                zenith = new Color(0.04f, 0.08f, 0.15f);
-                horizon = new Color(0.09f, 0.18f, 0.24f);
-                ground = new Color(0.04f, 0.06f, 0.09f);
-                sunCol = new Color(0.55f, 0.70f, 0.80f);
-                cloudTint = new Color(0.10f, 0.16f, 0.22f);
-                sunDir = new Vector4(0.15f, 0.35f, 0.92f, 0f);
-                sunSize = 0.025f;
-                horizonGlow = 0.18f;
-                stars = 0.0f;
-                clouds = 0.85f;
-                sunRot = new Vector3(38f, 185f, 0f);
-                sunIntensity = 0.18f;
-                lampBoost = 1.15f;
-                villageWinGlow = 2.6f;
-                isRain = true;
-                modeTitle = "비 오는 밤";
+                // Melted snow leaves ground gently damp until clear & dry
+                float dampFloor = _snowAccumulation * 0.22f;
+                float target = Mathf.Max(wetTarget, dampFloor);
+                _surfaceWetness = Mathf.Max(target, _surfaceWetness - 0.016f * dt);
             }
+
+            if (s > 0.12f)
+            {
+                _snowAccumulation = Mathf.Min(Mathf.Clamp01(0.35f + s * 0.70f), _snowAccumulation + (0.025f + 0.025f * s) * dt);
+            }
+            else
+            {
+                float meltRate = 0.015f + r * 0.035f;
+                _snowAccumulation = Mathf.Max(0f, _snowAccumulation - meltRate * dt);
+            }
+        }
+
+        private void EvaluateCycleAndApply(double serverSec, float dt, bool forceClock)
+        {
+            float gameHour = ComputeGameHour(serverSec);
+
+            float rainTarget, snowTarget, gust, cloudWobble;
+            EvaluateWeatherField(serverSec, out rainTarget, out snowTarget, out gust, out cloudWobble);
+
+            float blendStep = Mathf.Clamp01(dt * 0.65f);
+            _smoothRain = Mathf.Lerp(_smoothRain, rainTarget, blendStep);
+            _smoothSnow = Mathf.Lerp(_smoothSnow, snowTarget, blendStep);
+            StepSurfaceInertia(_smoothRain, _smoothSnow, dt);
+
+            float precip = Mathf.Clamp01(_smoothRain + _smoothSnow);
+            float overcast = Mathf.Clamp01(Mathf.Pow(precip, 0.72f) * 0.94f + cloudWobble * 0.06f * precip);
+            float snowTint = precip > 0.02f ? Mathf.Clamp01(_smoothSnow / precip) : 0f;
+
+            // Smooth Sunrise/Noon/Sunset/Night Weights & Solar Orbit
+            float dawnGlow = Mathf.Exp(-Mathf.Pow((gameHour - 6.30f) / 1.15f, 2f));
+            float duskGlow = Mathf.Exp(-Mathf.Pow((gameHour - 18.00f) / 1.35f, 2f));
+            float sunsetW = Mathf.Clamp01(Mathf.Max(dawnGlow, duskGlow) * 1.12f);
+
+            float eveningFall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18.55f, 20.30f, gameHour));
+            float morningLift = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4.80f, 6.60f, gameHour));
+            float nightW = gameHour >= 12f ? eveningFall : morningLift;
+            nightW = Mathf.Clamp01(nightW);
+
+            float clearVis = 1f - overcast * 0.85f;
+            float dayVis = Mathf.Clamp01(1f - nightW - sunsetW * 0.75f);
+
+            // Continuous Sun/Moon Trajectory
+            float elevRad = (gameHour - 6.0f) / 12.6f * Mathf.PI;
+            bool isDayArc = gameHour >= 5.5f && gameHour <= 18.8f;
+            float sunElevDeg;
+            float sunAzimDeg;
+            if (isDayArc)
+            {
+                sunElevDeg = Mathf.Lerp(6f, 54f, Mathf.Clamp01(Mathf.Sin(elevRad)));
+                sunAzimDeg = Mathf.Lerp(112f, 212f, Mathf.InverseLerp(5.5f, 18.8f, gameHour));
+            }
+            else
+            {
+                float nightPhase = gameHour > 18.8f ? (gameHour - 18.8f) / 10.7f : (gameHour + 5.2f) / 10.7f;
+                sunElevDeg = Mathf.Lerp(18f, 38f, Mathf.Sin(Mathf.Clamp01(nightPhase) * Mathf.PI));
+                sunAzimDeg = Mathf.Lerp(160f, 225f, Mathf.Clamp01(nightPhase));
+            }
+
+            Quaternion celRot = Quaternion.Euler(sunElevDeg, sunAzimDeg, 0f);
+            Vector3 toLight = -(celRot * Vector3.forward);
+
+            Color daySunCol = new Color(1.0f, 0.94f, 0.84f);
+            Color sunsetSunCol = new Color(1.0f, 0.70f, 0.44f);
+            Color nightMoonCol = new Color(0.58f, 0.72f, 0.96f);
+            Color stormCol = Color.Lerp(new Color(0.56f, 0.68f, 0.78f), new Color(0.76f, 0.82f, 0.92f), snowTint);
+
+            Color celCol = Color.Lerp(daySunCol, sunsetSunCol, sunsetW);
+            celCol = Color.Lerp(celCol, nightMoonCol, nightW);
+            celCol = Color.Lerp(celCol, stormCol, overcast * 0.82f);
+
+            // Cloud & gust solar modulation for organic sunlight feel
+            float sunCloudDim = Mathf.Lerp(1.0f, 0.86f + 0.14f * cloudWobble, dayVis);
+            float baseSunIntensity = isDayArc ? Mathf.Lerp(0.84f, 0.66f, sunsetW) : 0.22f;
+            baseSunIntensity = Mathf.Lerp(baseSunIntensity, isDayArc ? 0.24f : 0.14f, overcast);
+            float finalSun = baseSunIntensity * sunCloudDim * _brightnessMultiplier;
+
+            Color zenithCol = Color.Lerp(new Color(0.20f, 0.46f, 0.82f), new Color(0.16f, 0.20f, 0.42f), sunsetW);
+            zenithCol = Color.Lerp(zenithCol, new Color(0.03f, 0.05f, 0.14f), nightW);
+            Color horizonCol = Color.Lerp(new Color(0.76f, 0.88f, 0.96f), new Color(0.92f, 0.54f, 0.34f), sunsetW);
+            horizonCol = Color.Lerp(horizonCol, new Color(0.10f, 0.16f, 0.30f), nightW);
 
             if (skyboxMaterial != null)
             {
-                skyboxMaterial.SetColor("_ZenithColor", zenith * _brightnessMultiplier);
-                skyboxMaterial.SetColor("_HorizonColor", horizon * _brightnessMultiplier);
-                skyboxMaterial.SetColor("_GroundColor", ground * _brightnessMultiplier);
-                skyboxMaterial.SetColor("_SunColor", sunCol);
-                skyboxMaterial.SetColor("_CloudTint", cloudTint * _brightnessMultiplier);
-                skyboxMaterial.SetVector("_SunDir", sunDir);
-                skyboxMaterial.SetFloat("_SunSize", sunSize);
-                skyboxMaterial.SetFloat("_HorizonGlow", horizonGlow);
-                skyboxMaterial.SetFloat("_StarIntensity", stars);
-                skyboxMaterial.SetFloat("_CloudCoverage", clouds);
+                skyboxMaterial.SetColor("_ZenithColor", zenithCol * _brightnessMultiplier);
+                skyboxMaterial.SetColor("_HorizonColor", horizonCol * _brightnessMultiplier);
+                skyboxMaterial.SetColor("_GroundColor", Color.Lerp(new Color(0.18f, 0.20f, 0.22f), new Color(0.04f, 0.05f, 0.08f), nightW) * _brightnessMultiplier);
+                skyboxMaterial.SetColor("_SunColor", celCol);
+                skyboxMaterial.SetVector("_SunDir", new Vector4(toLight.x, toLight.y, toLight.z, 0f));
+                skyboxMaterial.SetFloat("_SunSize", Mathf.Lerp(0.045f, 0.064f, sunsetW));
+                skyboxMaterial.SetFloat("_HorizonGlow", Mathf.Lerp(0.32f, 0.74f, sunsetW) * (1f - overcast * 0.7f));
+                skyboxMaterial.SetFloat("_StarIntensity", Mathf.Clamp01(nightW * (1f - overcast * 0.92f)));
+                skyboxMaterial.SetColor("_CloudTint", Color.Lerp(new Color(1.0f, 0.96f, 0.92f), new Color(0.98f, 0.68f, 0.48f), sunsetW) * _brightnessMultiplier);
+                skyboxMaterial.SetColor("_CloudShadowTint", Color.Lerp(new Color(0.64f, 0.72f, 0.84f), new Color(0.42f, 0.36f, 0.48f), sunsetW) * _brightnessMultiplier);
+                skyboxMaterial.SetFloat("_CloudCoverage", Mathf.Clamp01(0.30f + cloudWobble * 0.22f + overcast * 0.42f));
+                skyboxMaterial.SetFloat("_SunsetWeight", sunsetW);
+                skyboxMaterial.SetFloat("_NightWeight", nightW);
+                skyboxMaterial.SetFloat("_OvercastWeight", overcast);
+                skyboxMaterial.SetFloat("_SnowTint", snowTint);
+                skyboxMaterial.SetFloat("_Exposure", Mathf.Clamp(0.88f * _brightnessMultiplier, 0.35f, 1.10f));
                 RenderSettings.skybox = skyboxMaterial;
             }
 
-            Quaternion qRot = Quaternion.Euler(sunRot);
-            float finalSun = sunIntensity * _brightnessMultiplier;
             if (sunLightComfort != null)
             {
-                sunLightComfort.transform.rotation = qRot;
-                sunLightComfort.color = sunCol;
+                sunLightComfort.transform.rotation = celRot;
+                sunLightComfort.color = celCol;
                 sunLightComfort.intensity = finalSun;
             }
             if (sunLightHighSpec != null)
             {
-                sunLightHighSpec.transform.rotation = qRot;
-                sunLightHighSpec.color = sunCol;
-                sunLightHighSpec.intensity = finalSun;
+                sunLightHighSpec.transform.rotation = celRot;
+                sunLightHighSpec.color = celCol;
+                sunLightHighSpec.intensity = finalSun * 1.10f;
             }
 
+            Color ambCol = Color.Lerp(new Color(0.42f, 0.44f, 0.46f), new Color(0.34f, 0.30f, 0.31f), sunsetW);
+            ambCol = Color.Lerp(ambCol, new Color(0.11f, 0.14f, 0.21f), nightW);
+            Color stormAmb = Color.Lerp(new Color(0.16f, 0.21f, 0.27f), new Color(0.28f, 0.31f, 0.38f), snowTint);
+            stormAmb *= Mathf.Lerp(1.0f, 0.48f, nightW);
+            ambCol = Color.Lerp(ambCol, stormAmb, overcast * 0.85f);
+            RenderSettings.ambientLight = ambCol * _brightnessMultiplier;
+
+            Color fogCol = Color.Lerp(new Color(0.68f, 0.80f, 0.90f), new Color(0.74f, 0.54f, 0.42f), sunsetW);
+            fogCol = Color.Lerp(fogCol, new Color(0.08f, 0.12f, 0.20f), nightW);
+            fogCol = Color.Lerp(fogCol, Color.Lerp(new Color(0.12f, 0.18f, 0.24f), new Color(0.44f, 0.49f, 0.56f), snowTint) * Mathf.Lerp(1.0f, 0.42f, nightW), overcast);
+            RenderSettings.fogColor = fogCol;
+            RenderSettings.fogDensity = Mathf.Lerp(0.0022f, 0.0068f, overcast);
+
+            if (outdoorWeatherMaterials != null)
+            {
+                Color skyGlowTint = Color.Lerp(horizonCol, stormAmb * 1.35f, overcast) * _brightnessMultiplier;
+                for (int i = 0; i < outdoorWeatherMaterials.Length; i++)
+                {
+                    Material om = outdoorWeatherMaterials[i];
+                    if (om != null)
+                    {
+                        om.SetFloat("_Wetness", _surfaceWetness);
+                        om.SetFloat("_SnowAmount", _snowAccumulation);
+                        om.SetFloat("_RainIntensity", Mathf.Clamp01(_smoothRain * (0.7f + 0.3f * gust)));
+                        om.SetColor("_SkyTint", skyGlowTint);
+                    }
+                }
+            }
+
+            // Interior Lamps + Hanji + Fairy Bulbs + Distant Concept-2 Village Windows
+            float lampBoost = Mathf.Lerp(0.20f, 0.72f, Mathf.Clamp01(sunsetW * 0.85f + nightW + overcast * 0.65f));
             float finalLamp = _interiorLampsOn ? (lampBoost * _brightnessMultiplier) : 0.0f;
             if (interiorLights != null)
             {
@@ -287,15 +409,14 @@ namespace JejuCozyLoft
                 {
                     if (interiorLights[i] != null)
                     {
-                        interiorLights[i].intensity = finalLamp * 1.45f;
+                        interiorLights[i].intensity = finalLamp * 1.05f;
                         interiorLights[i].enabled = finalLamp > 0.02f;
                     }
                 }
             }
-
             if (hanjiGlowMaterials != null)
             {
-                Color emCol = new Color(1.0f, 0.78f, 0.45f) * (finalLamp * 1.15f);
+                Color emCol = new Color(1.0f, 0.78f, 0.45f) * (finalLamp * 0.85f);
                 for (int i = 0; i < hanjiGlowMaterials.Length; i++)
                 {
                     if (hanjiGlowMaterials[i] != null)
@@ -304,52 +425,92 @@ namespace JejuCozyLoft
                     }
                 }
             }
-
             if (fairyLightsRoot != null)
             {
-                fairyLightsRoot.SetActive(_interiorLampsOn && currentMode != 0);
+                fairyLightsRoot.SetActive(_interiorLampsOn && (sunsetW + nightW + overcast) > 0.25f);
             }
-
             if (villageWindowMaterial != null)
             {
-                villageWindowMaterial.SetColor("_EmissionColor", new Color(1.0f, 0.78f, 0.38f) * villageWinGlow);
+                float villageGlow = Mathf.Clamp01(sunsetW * 0.65f + nightW * 0.92f + overcast * 0.45f) * 0.95f;
+                villageWindowMaterial.SetColor("_EmissionColor", new Color(1.0f, 0.52f, 0.14f) * villageGlow);
             }
 
-            if (rainParticles != null)
-            {
-                if (isRain && !rainParticles.isPlaying) rainParticles.Play();
-                else if (!isRain && rainParticles.isPlaying) rainParticles.Stop();
-            }
+            // Weather-Reactive Outdoor Atmospheric Particle Layers (Zero indoor particle clutter!)
+            bool activeRain = _smoothRain > 0.14f;
+            bool activeSnow = _smoothSnow > 0.14f;
+            bool activeFireflies = !activeRain && !activeSnow && (sunsetW > 0.32f || nightW > 0.32f);
+            bool activePetals = !activeRain && !activeSnow && dayVis > 0.20f;
+
+            ToggleParticle(rainParticles, activeRain);
+            ToggleParticle(rainSplashParticles, activeRain);
+            ToggleParticle(snowParticles, activeSnow);
+            ToggleParticle(dustMotesParticles, false);
+            ToggleParticle(firefliesParticles, activeFireflies);
+            ToggleParticle(breezePetalsParticles, activePetals);
 
             if (rainWindowOverlay != null)
             {
-                rainWindowOverlay.SetActive(isRain);
+                rainWindowOverlay.SetActive(activeRain);
             }
 
-            ApplyAudioMix();
-
-            if (statusLabel != null)
-            {
-                string prefix = autoKstMode ? "[자동 KST] " : "[수동 고정] ";
-                statusLabel.text = prefix + modeTitle;
-            }
+            ApplyAudioMix(_smoothRain, _smoothSnow, gameHour, gust);
+            UpdateClockAndLabels(gameHour, sunsetW, nightW, _smoothRain, _smoothSnow, forceClock);
         }
 
-        private void ApplyAudioMix()
+        private void ToggleParticle(ParticleSystem ps, bool active)
         {
-            bool isRain = currentMode == 3;
-            bool isNight = currentMode == 2;
+            if (ps == null) return;
+            if (active && !ps.isPlaying) ps.Play();
+            else if (!active && ps.isPlaying) ps.Stop();
+        }
+
+        private void ApplyAudioMix(float rainAmt, float snowAmt, float gameHour, float gust)
+        {
             if (rainAudio != null)
             {
-                rainAudio.volume = isRain ? (0.48f * _rainVolumeScale) : 0.0f;
+                rainAudio.volume = rainAmt > 0.10f ? (0.48f * rainAmt * _rainVolumeScale) : 0.0f;
             }
+            bool isNightOrDusk = gameHour >= 17.5f || gameHour <= 5.5f;
             if (cricketsAudio != null)
             {
-                cricketsAudio.volume = isNight ? (0.35f * _natureVolumeScale) : (currentMode == 1 ? 0.14f * _natureVolumeScale : 0.0f);
+                float calmFactor = Mathf.Clamp01(1f - (rainAmt + snowAmt));
+                cricketsAudio.volume = isNightOrDusk ? (0.30f * calmFactor * _natureVolumeScale) : 0.0f;
             }
             if (breezeAudio != null)
             {
-                breezeAudio.volume = isRain ? (0.12f * _natureVolumeScale) : (0.34f * _natureVolumeScale);
+                breezeAudio.volume = (0.20f + 0.18f * gust + 0.12f * snowAmt) * _natureVolumeScale;
+            }
+        }
+
+        private void UpdateClockAndLabels(float gameHour, float sunsetW, float nightW, float rainAmt, float snowAmt, bool force)
+        {
+            int totalMins = Mathf.FloorToInt(gameHour * 60f);
+            if (!force && totalMins == _lastMinuteInt) return;
+            _lastMinuteInt = totalMins;
+
+            int hh = (totalMins / 60) % 24;
+            int mm = totalMins % 60;
+            if (clockLabel != null)
+            {
+                string hStr = hh < 10 ? "0" + hh.ToString() : hh.ToString();
+                string mStr = mm < 10 ? "0" + mm.ToString() : mm.ToString();
+                clockLabel.text = (globalTimeMode ? "GAME  " : "FIXED  ") + hStr + ":" + mStr;
+            }
+
+            string todTitle = nightW > 0.55f ? "밤" : (sunsetW > 0.42f ? (gameHour < 12f ? "새벽" : "노을") : "낮");
+            string wxTitle = snowAmt > 0.14f ? "눈" : (rainAmt > 0.14f ? "비" : "맑음");
+            if (statusLabel != null)
+            {
+                string prefix = globalTimeMode ? "GLOBAL · " : "FIXED · ";
+                statusLabel.text = prefix + todTitle + " · " + wxTitle;
+            }
+            if (weatherButtonLabel != null)
+            {
+                string ovStr = "자동";
+                if (weatherOverride == 1) ovStr = "맑음";
+                else if (weatherOverride == 2) ovStr = "비";
+                else if (weatherOverride == 3) ovStr = "눈";
+                weatherButtonLabel.text = "날씨: " + ovStr;
             }
         }
     }

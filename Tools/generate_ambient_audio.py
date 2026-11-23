@@ -143,10 +143,139 @@ def gen_cozy_lofi(duration_sec: float = 16.0) -> list[float]:
     return crossfade_loop(buf, 1.0)
 
 
+def gen_door_open() -> list[float]:
+    rng = random.Random(511)
+    n = int(0.85 * SAMPLE_RATE)
+    buf = [0.0] * n
+    # Crisp handle latch release (t=0..0.14) + low dampened door mass thump
+    for i in range(int(0.14 * SAMPLE_RATE)):
+        t = i / float(SAMPLE_RATE)
+        buf[i] += math.exp(-t / 0.015) * (0.45 * math.sin(2.0 * math.pi * 1450.0 * t) + 0.35 * math.sin(2.0 * math.pi * 320.0 * t))
+    lp = 0.0
+    for i in range(int(0.06 * SAMPLE_RATE), int(0.58 * SAMPLE_RATE)):
+        t = (i - int(0.06 * SAMPLE_RATE)) / float(SAMPLE_RATE)
+        lp = lp * 0.965 + rng.uniform(-1.0, 1.0) * 0.035
+        buf[i] += lp * math.exp(-t / 0.16) * 0.70
+    return buf
+
+
+def gen_door_close() -> list[float]:
+    n = int(0.75 * SAMPLE_RATE)
+    buf = [0.0] * n
+    # Soft damped heavy door frame bump + crisp latch click
+    for i in range(int(0.28 * SAMPLE_RATE)):
+        t = i / float(SAMPLE_RATE)
+        buf[i] += math.exp(-t / 0.038) * 0.75 * math.sin(2.0 * math.pi * (82.0 - 20.0 * t) * t)
+    click_off = int(0.085 * SAMPLE_RATE)
+    for i in range(int(0.12 * SAMPLE_RATE)):
+        t = i / float(SAMPLE_RATE)
+        buf[click_off + i] += math.exp(-t / 0.012) * 0.42 * math.sin(2.0 * math.pi * 1780.0 * t)
+    return buf
+
+
+def gen_sliding_door() -> list[float]:
+    rng = random.Random(622)
+    n = int(0.95 * SAMPLE_RATE)
+    buf = [0.0] * n
+    lp = 0.0
+    hp = 0.0
+    # Smooth anodized track brush glide + damped stopper thump at end
+    for i in range(n):
+        t = i / float(SAMPLE_RATE)
+        w = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.92 + w * 0.08
+        hp = hp * 0.80 + (w - lp) * 0.20
+        glide_env = math.sin(min(1.0, t / 0.85) * math.pi)
+        buf[i] = (lp * 0.45 + hp * 0.22) * glide_env * 0.40
+        if i >= int(0.74 * SAMPLE_RATE):
+            dt = (i - int(0.74 * SAMPLE_RATE)) / float(SAMPLE_RATE)
+            buf[i] += math.exp(-dt / 0.028) * 0.35 * math.sin(2.0 * math.pi * 98.0 * dt)
+    return buf
+
+
+def gen_shower_loop(duration_sec: float = 8.0) -> list[float]:
+    rng = random.Random(733)
+    n = int(duration_sec * SAMPLE_RATE)
+    buf = [0.0] * n
+    lp1, lp2 = 0.0, 0.0
+    for i in range(n):
+        w = rng.uniform(-1.0, 1.0)
+        lp1 = lp1 * 0.86 + w * 0.14
+        lp2 = lp2 * 0.55 + w * 0.45
+        mod = 0.94 + 0.06 * math.sin(2.0 * math.pi * i / (SAMPLE_RATE * 2.5))
+        buf[i] = (lp1 * 0.42 + lp2 * 0.58) * mod
+    # Soft water drops hitting wet ceramic tile
+    for _ in range(55):
+        start = rng.randint(0, n - 3000)
+        f = rng.uniform(950.0, 2200.0)
+        for j in range(1800):
+            buf[start + j] += 0.09 * math.exp(-j / 220.0) * math.sin(2.0 * math.pi * f * j / SAMPLE_RATE)
+    return crossfade_loop(buf, 1.4)
+
+
+def gen_bath_fill_loop(duration_sec: float = 8.0) -> list[float]:
+    rng = random.Random(844)
+    n = int(duration_sec * SAMPLE_RATE)
+    buf = [0.0] * n
+    lp1 = 0.0
+    for i in range(n):
+        w = rng.uniform(-1.0, 1.0)
+        lp1 = lp1 * 0.93 + w * 0.07
+        buf[i] = lp1 * 0.65
+    # Warm rising bubbles & deep ceramic water resonance
+    for _ in range(70):
+        start = rng.randint(0, n - 4000)
+        f0 = rng.uniform(260.0, 520.0)
+        for j in range(2800):
+            t = j / float(SAMPLE_RATE)
+            freq = f0 * (1.0 + 4.5 * t)
+            buf[start + j] += 0.18 * math.exp(-j / 620.0) * math.sin(2.0 * math.pi * freq * t)
+    return crossfade_loop(buf, 1.4)
+
+
+def gen_washer_loop(duration_sec: float = 6.0) -> list[float]:
+    rng = random.Random(955)
+    n = int(duration_sec * SAMPLE_RATE)
+    buf = [0.0] * n
+    lp = 0.0
+    # Gentle low inverter drum tumble + soft swishing water cycle
+    for i in range(n):
+        t = i / float(SAMPLE_RATE)
+        w = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.96 + w * 0.04
+        swish = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t / 1.5))
+        motor = 0.18 * math.sin(2.0 * math.pi * 62.0 * t) + 0.08 * math.sin(2.0 * math.pi * 124.0 * t)
+        buf[i] = lp * swish * 0.72 + motor
+    return crossfade_loop(buf, 1.2)
+
+
+def gen_washer_chime() -> list[float]:
+    # Gentle Korean smart appliance 4-note startup/finish bell (C5 -> E5 -> G5 -> C6)
+    n = int(1.6 * SAMPLE_RATE)
+    buf = [0.0] * n
+    notes = [(0.02, 523.25), (0.20, 659.25), (0.38, 783.99), (0.58, 1046.50)]
+    for t0, f in notes:
+        i0 = int(t0 * SAMPLE_RATE)
+        dur = int(0.85 * SAMPLE_RATE)
+        for j in range(dur):
+            if i0 + j < n:
+                t = j / float(SAMPLE_RATE)
+                env = min(1.0, t / 0.012) * math.exp(-t / 0.28)
+                buf[i0 + j] += 0.30 * env * (math.sin(2.0 * math.pi * f * t) + 0.22 * math.sin(4.0 * math.pi * f * t) * math.exp(-t / 0.1))
+    return buf
+
+
 if __name__ == "__main__":
     os.makedirs(OUT_AUDIO_DIR, exist_ok=True)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "ambient_rain.wav"), gen_rain(), peak=0.50)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "ambient_night_crickets.wav"), gen_crickets(), peak=0.45)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "ambient_jeju_breeze.wav"), gen_jeju_breeze(), peak=0.50)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "bgm_cozy_lofi.wav"), gen_cozy_lofi(), peak=0.55)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_door_open.wav"), gen_door_open(), peak=0.55)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_door_close.wav"), gen_door_close(), peak=0.58)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_sliding_door.wav"), gen_sliding_door(), peak=0.52)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_shower_loop.wav"), gen_shower_loop(), peak=0.46)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_bath_fill_loop.wav"), gen_bath_fill_loop(), peak=0.48)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_washer_loop.wav"), gen_washer_loop(), peak=0.44)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_washer_chime.wav"), gen_washer_chime(), peak=0.52)
     print("[generate_ambient_audio] COMPLETE")

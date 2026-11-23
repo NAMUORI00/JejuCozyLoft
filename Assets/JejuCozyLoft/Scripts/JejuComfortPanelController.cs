@@ -5,15 +5,16 @@ using UnityEngine.UI;
 namespace JejuCozyLoft
 {
     /// <summary>
-    /// Spawn-area Eye-Comfort & PC High-Spec / Photo Mode control panel,
-    /// plus indoor lighting, ambient audio mixer, and seat station toggles.
+    /// Controls Eye-Comfort brightness, 4-mode Post-Processing color filters (OFF / Film / Dreamy / BlueHour),
+    /// interior lighting, ambient audio mixer, and VRCStation seat toggles.
     /// </summary>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class JejuComfortPanelController : UdonSharpBehaviour
     {
         public JejuTimeWeatherController timeWeatherController;
 
-        [Header("High-Spec PC Visuals (Default OFF for Eye-Comfort)")]
+        [Header("Post-Processing Filters (0=Film, 1=Dreamy, 2=BlueHour)")]
+        public GameObject[] filterVolumes;
         public GameObject pcPostProcessObject;
         public GameObject sunLightComfortObject;
         public GameObject sunLightHighSpecObject;
@@ -32,7 +33,8 @@ namespace JejuCozyLoft
         public Text seatsButtonLabel;
         public Text audioButtonLabel;
 
-        private bool _highSpecEnabled = false;
+        // 0 = OFF, 1 = 필름, 2 = 몽환, 3 = 블루아워
+        private int _filterMode = 0;
         private bool _lampsEnabled = true;
         private bool _seatsEnabled = true;
         private float _brightness = 0.85f;
@@ -61,10 +63,15 @@ namespace JejuCozyLoft
             ApplyAll();
         }
 
+        public void CycleFilterMode()
+        {
+            _filterMode = (_filterMode + 1) % 4;
+            ApplyAll();
+        }
+
         public void ToggleHighSpec()
         {
-            _highSpecEnabled = !_highSpecEnabled;
-            ApplyAll();
+            CycleFilterMode();
         }
 
         public void ToggleInteriorLamps()
@@ -93,19 +100,30 @@ namespace JejuCozyLoft
                 timeWeatherController.SetInteriorLampsEnabled(_lampsEnabled);
             }
 
-            if (pcPostProcessObject != null)
+            bool hasFilter = _filterMode > 0;
+            if (filterVolumes != null && filterVolumes.Length > 0)
             {
-                pcPostProcessObject.SetActive(_highSpecEnabled);
+                for (int i = 0; i < filterVolumes.Length; i++)
+                {
+                    if (filterVolumes[i] != null)
+                    {
+                        filterVolumes[i].SetActive(_filterMode == (i + 1));
+                    }
+                }
+            }
+            else if (pcPostProcessObject != null)
+            {
+                pcPostProcessObject.SetActive(hasFilter);
             }
 
             if (sunLightComfortObject != null)
             {
-                sunLightComfortObject.SetActive(!_highSpecEnabled);
+                sunLightComfortObject.SetActive(!hasFilter);
             }
 
             if (sunLightHighSpecObject != null)
             {
-                sunLightHighSpecObject.SetActive(_highSpecEnabled);
+                sunLightHighSpecObject.SetActive(hasFilter);
             }
 
             if (pcPhotoAccentObjects != null)
@@ -114,7 +132,7 @@ namespace JejuCozyLoft
                 {
                     if (pcPhotoAccentObjects[i] != null)
                     {
-                        pcPhotoAccentObjects[i].SetActive(_highSpecEnabled);
+                        pcPhotoAccentObjects[i].SetActive(hasFilter);
                     }
                 }
             }
@@ -133,43 +151,47 @@ namespace JejuCozyLoft
             float bgmVol = 0.16f;
             float rainScale = 0.65f;
             float natureScale = 0.60f;
-            string audioStr = "환경음: 은은함";
+            string audioStr = "사운드: 보통";
 
             if (_audioPreset == 0)
             {
                 bgmVol = 0.0f;
                 rainScale = 0.0f;
                 natureScale = 0.0f;
-                audioStr = "환경음: 음소거";
+                audioStr = "사운드: 끔";
             }
             else if (_audioPreset == 2)
             {
                 bgmVol = 0.34f;
                 rainScale = 1.0f;
                 natureScale = 1.0f;
-                audioStr = "환경음: 선명함";
+                audioStr = "사운드: 크게";
             }
 
             if (bgmSource != null) bgmSource.volume = bgmVol;
             if (timeWeatherController != null) timeWeatherController.SetAmbientScales(rainScale, natureScale);
 
+            string filterName = "OFF";
+            if (_filterMode == 1) filterName = "필름";
+            else if (_filterMode == 2) filterName = "몽환";
+            else if (_filterMode == 3) filterName = "블루아워";
+
             if (highSpecButtonLabel != null)
-                highSpecButtonLabel.text = _highSpecEnabled ? "PC 최고사양: ON" : "PC 최고사양: OFF";
+                highSpecButtonLabel.text = "필터: " + filterName;
 
             if (lampsButtonLabel != null)
-                lampsButtonLabel.text = _lampsEnabled ? "실내 무드등: ON" : "실내 무드등: OFF";
+                lampsButtonLabel.text = _lampsEnabled ? "조명: ON" : "조명: OFF";
 
             if (seatsButtonLabel != null)
-                seatsButtonLabel.text = _seatsEnabled ? "의자·방석 착석: ON" : "의자·방석 착석: OFF";
+                seatsButtonLabel.text = _seatsEnabled ? "착석: ON" : "착석: OFF";
 
             if (audioButtonLabel != null)
                 audioButtonLabel.text = audioStr;
 
             if (comfortStatusLabel != null)
             {
-                string brightStr = _brightness < 0.7f ? "어둡게" : (_brightness > 0.98f ? "밝게" : "눈편안함");
-                string specStr = _highSpecEnabled ? "최고사양·포토" : "VR 눈보호";
-                comfortStatusLabel.text = "밝기: " + brightStr + "  |  화질: " + specStr;
+                string brightStr = _brightness < 0.7f ? "어둡게" : (_brightness > 0.98f ? "밝게" : "보통");
+                comfortStatusLabel.text = "밝기: " + brightStr + "  |  필터: " + filterName;
             }
         }
     }

@@ -15,10 +15,12 @@ namespace JejuCozyLoft
         public GameObject mirrorHQ;
         public GameObject mirrorCutout;
         public Text[] mirrorStatusLabels;
+        public bool startEnabledLQ = true;
 
         private void Start()
         {
-            SetMirrorLQ();
+            if (startEnabledLQ) SetMirrorLQ();
+            else SetMirrorOff();
         }
 
         public void SetMirrorOff()
@@ -26,7 +28,7 @@ namespace JejuCozyLoft
             if (mirrorLQ != null) mirrorLQ.SetActive(false);
             if (mirrorHQ != null) mirrorHQ.SetActive(false);
             if (mirrorCutout != null) mirrorCutout.SetActive(false);
-            UpdateLabels("거울: OFF");
+            UpdateLabels("거울 · OFF");
         }
 
         public void SetMirrorLQ()
@@ -34,7 +36,7 @@ namespace JejuCozyLoft
             if (mirrorLQ != null) mirrorLQ.SetActive(true);
             if (mirrorHQ != null) mirrorHQ.SetActive(false);
             if (mirrorCutout != null) mirrorCutout.SetActive(false);
-            UpdateLabels("거울: 저화질(LQ)");
+            UpdateLabels("거울 · LQ");
         }
 
         public void SetMirrorHQ()
@@ -42,7 +44,7 @@ namespace JejuCozyLoft
             if (mirrorLQ != null) mirrorLQ.SetActive(false);
             if (mirrorHQ != null) mirrorHQ.SetActive(true);
             if (mirrorCutout != null) mirrorCutout.SetActive(false);
-            UpdateLabels("거울: 고화질(HQ)");
+            UpdateLabels("거울 · HQ");
         }
 
         public void SetMirrorCutout()
@@ -50,7 +52,7 @@ namespace JejuCozyLoft
             if (mirrorLQ != null) mirrorLQ.SetActive(false);
             if (mirrorHQ != null) mirrorHQ.SetActive(false);
             if (mirrorCutout != null) mirrorCutout.SetActive(true);
-            UpdateLabels("거울: 아바타 투명");
+            UpdateLabels("거울 · 투명");
         }
 
         private void UpdateLabels(string txt)

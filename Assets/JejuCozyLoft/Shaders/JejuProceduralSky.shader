@@ -2,16 +2,26 @@ Shader "Custom/JejuProceduralSky"
 {
     Properties
     {
-        _ZenithColor ("Zenith Color", Color) = (0.18, 0.24, 0.42, 1)
-        _HorizonColor ("Horizon Color", Color) = (0.96, 0.56, 0.34, 1)
-        _GroundColor ("Ground Color", Color) = (0.18, 0.16, 0.20, 1)
-        _SunDir ("Sun Direction", Vector) = (0.2, 0.22, 0.95, 0)
-        _SunColor ("Sun Color", Color) = (1.0, 0.85, 0.58, 1)
-        _SunSize ("Sun Size", Range(0.01, 0.25)) = 0.045
-        _HorizonGlow ("Horizon Glow", Range(0, 2)) = 0.65
+        _ZenithColor ("Zenith Color", Color) = (0.18, 0.44, 0.80, 1)
+        _HorizonColor ("Horizon Color", Color) = (0.76, 0.88, 0.96, 1)
+        _GroundColor ("Ground Color", Color) = (0.18, 0.20, 0.22, 1)
+        _SunDir ("Sun Direction", Vector) = (-0.25, 0.42, 0.85, 0)
+        _SunColor ("Sun Color", Color) = (1.0, 0.88, 0.68, 1)
+        _SunSize ("Sun Size", Range(0.01, 0.25)) = 0.048
+        _HorizonGlow ("Horizon Glow", Range(0, 2)) = 0.55
         _StarIntensity ("Star Intensity", Range(0, 1)) = 0.0
-        _CloudTint ("Cloud Tint", Color) = (1.0, 0.72, 0.52, 1)
-        _CloudCoverage ("Cloud Coverage", Range(0, 1)) = 0.35
+        _CloudTint ("Cloud Sunlit Tint", Color) = (1.0, 0.96, 0.92, 1)
+        _CloudShadowTint ("Cloud Shadow Tint", Color) = (0.64, 0.72, 0.84, 1)
+        _CloudCoverage ("Cloud Coverage", Range(0, 1)) = 0.42
+        [NoScaleOffset] _SunsetTex ("Sunset Panoramic", 2D) = "black" {}
+        [NoScaleOffset] _StarryTex ("Starry Panoramic", 2D) = "black" {}
+        [NoScaleOffset] _RainyTex ("Rainy Panoramic", 2D) = "black" {}
+        _SunsetWeight ("Sunset Blend", Range(0, 1)) = 0.0
+        _NightWeight ("Night Blend", Range(0, 1)) = 0.0
+        _OvercastWeight ("Weather Overcast", Range(0, 1)) = 0.0
+        _SnowTint ("Snow Overcast Tint", Range(0, 1)) = 0.0
+        _SkyRotation ("Sky Rotation", Range(0, 1)) = 0.5
+        _Exposure ("Sky Exposure", Range(0.2, 1.6)) = 0.90
     }
     SubShader
     {
@@ -34,7 +44,17 @@ Shader "Custom/JejuProceduralSky"
             half _HorizonGlow;
             half _StarIntensity;
             fixed4 _CloudTint;
+            fixed4 _CloudShadowTint;
             half _CloudCoverage;
+            sampler2D _SunsetTex;
+            sampler2D _StarryTex;
+            sampler2D _RainyTex;
+            half _SunsetWeight;
+            half _NightWeight;
+            half _OvercastWeight;
+            half _SnowTint;
+            half _SkyRotation;
+            half _Exposure;
 
             struct appdata
             {
@@ -59,6 +79,13 @@ Shader "Custom/JejuProceduralSky"
                 return o;
             }
 
+            float hash21(float2 p)
+            {
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return frac(p.x * p.y);
+            }
+
             float hash31(float3 p)
             {
                 p = frac(p * float3(443.897, 441.423, 437.195));
@@ -66,50 +93,106 @@ Shader "Custom/JejuProceduralSky"
                 return frac((p.x + p.y) * p.z);
             }
 
+            float vnoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                float a = hash21(i);
+                float b = hash21(i + float2(1.0, 0.0));
+                float c = hash21(i + float2(0.0, 1.0));
+                float d = hash21(i + float2(1.0, 1.0));
+                return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+            }
+
+            float fbm4(float2 p)
+            {
+                float s = 0.0;
+                float a = 0.5;
+                float2x2 rot = float2x2(0.80, -0.60, 0.60, 0.80);
+                for (int k = 0; k < 4; k++)
+                {
+                    s += a * vnoise(p);
+                    p = mul(rot, p) * 2.05 + float2(17.3, 9.7);
+                    a *= 0.5;
+                }
+                return s;
+            }
+
             fixed4 frag(v2f i) : SV_Target
             {
                 float3 d = normalize(i.dir);
                 float y = d.y;
 
-                // Sky / Ground 3-stop gradient
-                float upT = saturate(pow(max(y, 0.0), 0.55));
-                fixed3 sky = lerp(_HorizonColor.rgb, _ZenithColor.rgb, upT);
+                // 1. Base Procedural Sky Gradient + Atmospheric Mie Sun Scattering
+                float upT = saturate(pow(max(y, 0.0), 0.52));
+                fixed3 daySky = lerp(_HorizonColor.rgb, _ZenithColor.rgb, upT);
                 float downT = saturate(-y * 3.0);
-                sky = lerp(sky, _GroundColor.rgb, step(y, 0.0) * downT);
+                daySky = lerp(daySky, _GroundColor.rgb, step(y, 0.0) * downT);
 
-                // Warm horizon band glow
-                float hGlow = exp(-abs(y) * 7.0) * _HorizonGlow;
-                sky += _HorizonColor.rgb * hGlow * 0.35;
+                float hGlow = exp(-abs(y) * 7.5) * _HorizonGlow;
+                daySky += _HorizonColor.rgb * hGlow * 0.34;
 
-                // Sun / Moon disc & halo
                 float3 sdir = normalize(_SunDir.xyz);
                 float sunDot = max(dot(d, sdir), 0.0);
-                float disc = smoothstep(1.0 - _SunSize * 0.08, 1.0 - _SunSize * 0.02, sunDot);
-                float halo = pow(sunDot, 22.0) * 0.45 + pow(sunDot, 6.0) * 0.14;
-                sky += _SunColor.rgb * (disc * 1.15 + halo) * smoothstep(-0.08, 0.05, y);
+                float mieHalo = pow(sunDot, 16.0) * 0.42 + pow(sunDot, 5.0) * 0.14;
+                daySky += _SunColor.rgb * mieHalo * smoothstep(-0.10, 0.12, y);
 
-                // Stylized soft horizon cloud wisps
-                if (y > 0.01 && _CloudCoverage > 0.01)
+                // 2. Animated 4-Octave FBM Cumulus + High Cirrus Clouds (Sunlit Rim + Shaded Base)
+                if (y > 0.005 && _CloudCoverage > 0.01)
                 {
-                    float2 cuv = d.xz / (y + 0.18);
-                    float wave = sin(cuv.x * 1.6 + _Time.y * 0.02) * cos(cuv.y * 1.4 - _Time.y * 0.015);
-                    float wave2 = sin(cuv.x * 3.1 - cuv.y * 2.2 + 1.3);
-                    float cMask = smoothstep(0.22 - _CloudCoverage * 0.45, 0.78, (wave * 0.5 + wave2 * 0.25 + 0.5));
-                    cMask *= smoothstep(0.01, 0.14, y) * smoothstep(0.75, 0.18, y);
-                    sky = lerp(sky, _CloudTint.rgb, saturate(cMask * 0.55));
+                    float2 cuv = d.xz / (y + 0.19);
+                    float cumulus = fbm4(cuv * 0.62 + float2(_Time.y * 0.008, -_Time.y * 0.004));
+                    float cirrus = fbm4(float2(cuv.x * 1.45, cuv.y * 0.42) - float2(_Time.y * 0.014, _Time.y * 0.003));
+                    float rimSample = fbm4(cuv * 0.62 + sdir.xz * 0.14 + float2(_Time.y * 0.008, -_Time.y * 0.004));
+
+                    float thLow = 0.66 - _CloudCoverage * 0.38;
+                    float cMask = smoothstep(thLow, thLow + 0.24, cumulus);
+                    float wispMask = smoothstep(0.56, 0.84, cirrus) * 0.55;
+                    float totalCloud = saturate(max(cMask, wispMask)) * smoothstep(0.005, 0.12, y) * smoothstep(0.92, 0.28, y);
+
+                    float litFactor = saturate(0.45 + (cumulus - rimSample) * 3.2 + sunDot * 0.35);
+                    fixed3 cloudCol = lerp(_CloudShadowTint.rgb, _CloudTint.rgb, litFactor);
+                    daySky = lerp(daySky, cloudCol, totalCloud * 0.82);
                 }
 
-                // Crisp subtle stars at night
+                // 3. Seam-Free Equirectangular Panoramic Skybox Blending via tex2Dlod
+                float u = frac(atan2(d.z, d.x) * 0.15915494 + 0.5 + _SkyRotation);
+                float v = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;
+                float4 panoUV = float4(u, v, 0.0, 0.0);
+
+                fixed3 colSunset = tex2Dlod(_SunsetTex, panoUV).rgb * (_Exposure * 0.96);
+                fixed3 colStarry = tex2Dlod(_StarryTex, panoUV).rgb * (_Exposure * 0.94);
+                fixed3 colRainy = tex2Dlod(_RainyTex, panoUV).rgb;
+
+                fixed3 clearSky = lerp(daySky, colSunset, saturate(_SunsetWeight));
+                clearSky = lerp(clearSky, colStarry, saturate(_NightWeight));
+
+                // Subtle Live Sun / Moon Disc + Extra Sparkle Stars Over Clear Skies
+                float clearVis = 1.0 - saturate(_OvercastWeight * 0.92);
+                float disc = smoothstep(1.0 - _SunSize * 0.08, 1.0 - _SunSize * 0.02, sunDot);
+                clearSky += _SunColor.rgb * (disc * 0.85 + pow(sunDot, 28.0) * 0.28) * smoothstep(-0.04, 0.06, y) * clearVis;
+
                 if (y > 0.03 && _StarIntensity > 0.01)
                 {
-                    float3 cell = floor(d * 145.0);
+                    float3 p = d * 155.0;
+                    float3 cell = floor(p);
+                    float3 localOff = frac(p) - 0.5;
                     float h = hash31(cell);
-                    float star = step(0.9925, h) * smoothstep(0.05, 0.30, y);
-                    float twinkle = 0.75 + 0.25 * sin(_Time.y * 2.2 + h * 40.0);
-                    sky += fixed3(0.95, 0.96, 1.0) * star * twinkle * _StarIntensity;
+                    float d2 = dot(localOff, localOff);
+                    float star = step(0.992, h) * exp(-d2 * 28.0) * smoothstep(0.05, 0.28, y);
+                    float twinkle = 0.65 + 0.35 * sin(_Time.y * 2.4 + h * 45.0);
+                    clearSky += fixed3(0.94, 0.96, 1.0) * star * twinkle * (_StarIntensity * 0.55) * clearVis;
                 }
 
-                return fixed4(sky, 1.0);
+                // 4. Rainy / Snowy Overcast Sky Blend (Day/Twilight/Night Luminance Responsive)
+                float diurnalDim = lerp(1.05, 0.42, saturate(_NightWeight));
+                fixed3 rainSky = colRainy * (_Exposure * 0.82 * diurnalDim);
+                fixed3 snowSky = (colRainy * fixed3(1.06, 1.12, 1.24) + fixed3(0.11, 0.13, 0.17)) * (_Exposure * 0.92 * diurnalDim);
+                fixed3 weatherSky = lerp(rainSky, snowSky, saturate(_SnowTint));
+
+                fixed3 finalSky = lerp(clearSky, weatherSky, saturate(_OvercastWeight));
+                return fixed4(saturate(finalSky), 1.0);
             }
             ENDCG
         }

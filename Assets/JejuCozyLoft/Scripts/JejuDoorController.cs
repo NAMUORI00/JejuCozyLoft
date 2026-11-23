@@ -1,0 +1,143 @@
+using UdonSharp;
+using UnityEngine;
+using VRC.SDKBase;
+using VRC.Udon;
+
+namespace JejuCozyLoft
+{
+    [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
+    public class JejuDoorController : UdonSharpBehaviour
+    {
+        [Header("Mode")]
+        public bool isSlidingDoor = false;
+        public bool startOpen = false;
+
+        [Header("Swinging Door")]
+        public Transform pivotTransform;
+        public float closedAngle = 0f;
+        public float openAngle = -80f;
+
+        [Header("Sliding Leaves / Curtains")]
+        public Transform slideLeafMid;
+        public Transform slideLeafLead;
+        public Vector3 midClosedLocalPos;
+        public Vector3 midOpenLocalPos;
+        public Vector3 leadClosedLocalPos;
+        public Vector3 leadOpenLocalPos;
+        public bool alsoScaleLeaves = false;
+        public Vector3 midClosedLocalScale = Vector3.one;
+        public Vector3 midOpenLocalScale = Vector3.one;
+        public Vector3 leadClosedLocalScale = Vector3.one;
+        public Vector3 leadOpenLocalScale = Vector3.one;
+
+        [Header("Colliders & Audio")]
+        public Collider[] doorBlockingColliders;
+        public AudioSource sfxSource;
+        public AudioClip openClip;
+        public AudioClip closeClip;
+
+        [Header("Prompt Strings")]
+        public string closedInteractionText = "문 열기";
+        public string openInteractionText = "문 닫기";
+
+        [UdonSynced] public bool isOpen;
+
+        private float _blend;
+        private float _targetBlend;
+        private bool _hasInitialized;
+
+        private void Start()
+        {
+            isOpen = startOpen;
+            _targetBlend = isOpen ? 1f : 0f;
+            _blend = _targetBlend;
+            _hasInitialized = true;
+            ApplyDoorTransform(_blend);
+            InteractionText = isOpen ? openInteractionText : closedInteractionText;
+        }
+
+        public override void Interact()
+        {
+            if (Networking.LocalPlayer != null && !Networking.IsOwner(gameObject))
+            {
+                Networking.SetOwner(Networking.LocalPlayer, gameObject);
+            }
+            isOpen = !isOpen;
+            ApplyStateChange(true);
+            RequestSerialization();
+        }
+
+        public override void OnDeserialization()
+        {
+            ApplyStateChange(false);
+        }
+
+        private void ApplyStateChange(bool playSfx)
+        {
+            _targetBlend = isOpen ? 1f : 0f;
+            InteractionText = isOpen ? openInteractionText : closedInteractionText;
+
+            if (playSfx && sfxSource != null)
+            {
+                AudioClip clip = isOpen ? openClip : (closeClip != null ? closeClip : openClip);
+                if (clip != null) sfxSource.PlayOneShot(clip, 0.85f);
+            }
+        }
+
+        private void Update()
+        {
+            if (!_hasInitialized) return;
+            if (Mathf.Abs(_blend - _targetBlend) < 0.001f)
+            {
+                if (_blend != _targetBlend)
+                {
+                    _blend = _targetBlend;
+                    ApplyDoorTransform(_blend);
+                }
+                return;
+            }
+            float step = Time.deltaTime * 3.4f;
+            _blend = _targetBlend > _blend
+                ? Mathf.Min(_targetBlend, _blend + step)
+                : Mathf.Max(_targetBlend, _blend - step);
+            ApplyDoorTransform(_blend);
+        }
+
+        private void ApplyDoorTransform(float t)
+        {
+            float smooth = t * t * (3f - 2f * t);
+            if (!isSlidingDoor && pivotTransform != null)
+            {
+                float ang = Mathf.Lerp(closedAngle, openAngle, smooth);
+                pivotTransform.localRotation = Quaternion.Euler(0f, ang, 0f);
+            }
+            else if (isSlidingDoor)
+            {
+                if (slideLeafMid != null)
+                {
+                    slideLeafMid.localPosition = Vector3.Lerp(midClosedLocalPos, midOpenLocalPos, smooth);
+                    if (alsoScaleLeaves)
+                        slideLeafMid.localScale = Vector3.Lerp(midClosedLocalScale, midOpenLocalScale, smooth);
+                }
+                if (slideLeafLead != null)
+                {
+                    slideLeafLead.localPosition = Vector3.Lerp(leadClosedLocalPos, leadOpenLocalPos, smooth);
+                    if (alsoScaleLeaves)
+                        slideLeafLead.localScale = Vector3.Lerp(leadClosedLocalScale, leadOpenLocalScale, smooth);
+                }
+            }
+
+            if (doorBlockingColliders != null)
+            {
+                bool block = smooth < 0.40f;
+                for (int i = 0; i < doorBlockingColliders.Length; i++)
+                {
+                    if (doorBlockingColliders[i] != null && doorBlockingColliders[i].enabled != block)
+                    {
+                        doorBlockingColliders[i].enabled = block;
+                    }
+                }
+            }
+        }
+    }
+}

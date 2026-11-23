@@ -40,6 +40,10 @@ POLYHAVEN_MODELS = [
     ("wall_clock", "gltf"),
     ("ceramic_vase_01", "gltf"),
     ("tree_small_02", "gltf"),
+    ("shrub_01", "gltf"),
+    ("shrub_03", "gltf"),
+    ("exterior_aircon_unit", "gltf"),
+    ("mid_century_lounge_chair", "gltf"),
 ]
 
 

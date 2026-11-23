@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/JejuCozyLoft/Scenes/JejuCozyLoft.unity
+    guid: 35e114b21ff439f4a980404eb2acda21
   m_configObjects: {}

@@ -1,7 +1,7 @@
 {
-  "Mat_CC0_chinese_tea_table_0": {
-    "diff": "cc0_chinese_tea_table_0_diff.jpg",
-    "norm": "cc0_chinese_tea_table_0_norm.jpg",
+  "Mat_CC0_sh3d_sunflower_shower_0": {
+    "diff": "cc0_sh3d_sunflower_shower_0_diff.jpg",
+    "norm": null,
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": false,
@@ -13,9 +13,23 @@
       1.0
     ]
   },
-  "Mat_CC0_tea_set_01_0": {
-    "diff": "cc0_tea_set_01_0_diff.jpg",
-    "norm": "cc0_tea_set_01_0_norm.jpg",
+  "Mat_CC0_sh3d_sunflower_shower_1": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.644478976726532,
+      0.644478976726532,
+      0.6444799900054932,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_sunflower_shower_2": {
+    "diff": "cc0_sh3d_sunflower_shower_2_diff.jpg",
+    "norm": null,
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": false,
@@ -27,13 +41,69 @@
       1.0
     ]
   },
-  "Mat_CC0_potted_plant_01_0": {
-    "diff": "cc0_potted_plant_01_0_diff.jpg",
-    "norm": "cc0_potted_plant_01_0_norm.jpg",
-    "alphaCutout": true,
+  "Mat_CC0_sh3d_sunflower_shower_3": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
     "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.644478976726532,
+      0.644478976726532,
+      0.6444799900054932,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_sunflower_shower_4": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.644478976726532,
+      0.644478976726532,
+      0.6444799900054932,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_sunflower_shower_5": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.016096999868750572,
+      0.05020799860358238,
+      0.3800489902496338,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_sunflower_shower_6": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.3800489902496338,
+      0.003951000049710274,
+      0.0060800001956522465,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_sunflower_shower_7": {
+    "diff": "cc0_sh3d_sunflower_shower_7_diff.jpg",
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
     "color": [
       1.0,
       1.0,
@@ -41,13 +111,321 @@
       1.0
     ]
   },
-  "Mat_CC0_potted_plant_01_1": {
-    "diff": "cc0_potted_plant_01_1_diff.jpg",
-    "norm": "cc0_potted_plant_01_1_norm.jpg",
+  "Mat_CC0_sh3d_sunflower_shower_8": {
+    "diff": null,
+    "norm": null,
     "alphaCutout": false,
     "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.010329999960958958,
+      0.010329999960958958,
+      0.010329999960958958,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_sunflower_shower_9": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.006238999776542187,
+      0.006238999776542187,
+      0.006238999776542187,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_sunflower_shower_10": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.644478976726532,
+      0.644478976726532,
+      0.6444799900054932,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_0": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.9402390122413635,
+      0.9402390122413635,
+      0.9402390122413635,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_1": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.5457159876823425,
+      0.5457159876823425,
+      0.5457159876823425,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_2": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.5457159876823425,
+      0.5457159876823425,
+      0.5457159876823425,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_3": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.5457159876823425,
+      0.5457159876823425,
+      0.5457159876823425,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_4": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.05000000074505806,
+      0.05000000074505806,
+      0.05000000074505806,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_5": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.05000000074505806,
+      0.05000000074505806,
+      0.05000000074505806,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_6": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.5457159876823425,
+      0.5457159876823425,
+      0.5457159876823425,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_7": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.5457159876823425,
+      0.5457159876823425,
+      0.5457159876823425,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_island_bath_8": {
+    "diff": "cc0_sh3d_island_bath_8_diff.png",
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_ac_split_0": {
+    "diff": "cc0_sh3d_ac_split_0_diff.png",
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_exterior_aircon_unit_0": {
+    "diff": "cc0_exterior_aircon_unit_0_diff.jpg",
+    "norm": "cc0_exterior_aircon_unit_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_exterior_aircon_unit_1": {
+    "diff": "cc0_exterior_aircon_unit_1_diff.jpg",
+    "norm": "cc0_exterior_aircon_unit_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": true,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_shoes_0": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.023649999871850014,
+      0.023649999871850014,
+      0.023649999871850014,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_shoes_1": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.006370000075548887,
+      0.006370000075548887,
+      0.006370000075548887,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_shoes_2": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.4575299918651581,
+      0.4575299918651581,
+      0.4575299918651581,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_shoes_3": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.023649999871850014,
+      0.023649999871850014,
+      0.023649999871850014,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_shoes_4": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.006370000075548887,
+      0.006370000075548887,
+      0.006370000075548887,
+      1.0
+    ]
+  },
+  "Mat_CC0_sh3d_shoes_5": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      0.4575299918651581,
+      0.4575299918651581,
+      0.4575299918651581,
+      1.0
+    ]
+  },
+  "Mat_CC0_vintage_electric_kettle_0": {
+    "diff": "cc0_vintage_electric_kettle_0_diff.jpg",
+    "norm": "cc0_vintage_electric_kettle_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_vintage_electric_kettle_1": {
+    "diff": "cc0_vintage_electric_kettle_1_diff.jpg",
+    "norm": "cc0_vintage_electric_kettle_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": true,
+    "isFoliage": false,
+    "outline": true,
     "color": [
       1.0,
       1.0,
@@ -83,9 +461,9 @@
       1.0
     ]
   },
-  "Mat_CC0_book_encyclopedia_set_01_0": {
-    "diff": "cc0_book_encyclopedia_set_01_0_diff.jpg",
-    "norm": "cc0_book_encyclopedia_set_01_0_norm.jpg",
+  "Mat_CC0_cassette_player_0": {
+    "diff": "cc0_cassette_player_0_diff.jpg",
+    "norm": "cc0_cassette_player_0_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": false,
@@ -97,11 +475,11 @@
       1.0
     ]
   },
-  "Mat_CC0_book_encyclopedia_set_01_1": {
-    "diff": "cc0_book_encyclopedia_set_01_1_diff.jpg",
-    "norm": "cc0_book_encyclopedia_set_01_1_norm.jpg",
+  "Mat_CC0_cassette_player_1": {
+    "diff": "cc0_cassette_player_1_diff.jpg",
+    "norm": "cc0_cassette_player_1_norm.jpg",
     "alphaCutout": false,
-    "alphaTransparent": false,
+    "alphaTransparent": true,
     "isFoliage": false,
     "outline": true,
     "color": [
@@ -111,9 +489,9 @@
       1.0
     ]
   },
-  "Mat_CC0_ceramic_vase_01_0": {
-    "diff": "cc0_ceramic_vase_01_0_diff.jpg",
-    "norm": "cc0_ceramic_vase_01_0_norm.jpg",
+  "Mat_CC0_cassette_player_2": {
+    "diff": "cc0_cassette_player_2_diff.jpg",
+    "norm": "cc0_cassette_player_2_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": false,
@@ -153,83 +531,27 @@
       1.0
     ]
   },
-  "Mat_CC0_vintage_electric_kettle_0": {
-    "diff": "cc0_vintage_electric_kettle_0_diff.jpg",
-    "norm": "cc0_vintage_electric_kettle_0_norm.jpg",
+  "Mat_CC0_potted_plant_01_0": {
+    "diff": "cc0_potted_plant_01_0_diff.jpg",
+    "norm": "cc0_potted_plant_01_0_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_potted_plant_01_1": {
+    "diff": "cc0_potted_plant_01_1_diff.jpg",
+    "norm": "cc0_potted_plant_01_1_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_vintage_electric_kettle_1": {
-    "diff": "cc0_vintage_electric_kettle_1_diff.jpg",
-    "norm": "cc0_vintage_electric_kettle_1_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": true,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_chinese_console_table_0": {
-    "diff": "cc0_chinese_console_table_0_diff.jpg",
-    "norm": "cc0_chinese_console_table_0_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": false,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_cassette_player_0": {
-    "diff": "cc0_cassette_player_0_diff.jpg",
-    "norm": "cc0_cassette_player_0_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": false,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_cassette_player_1": {
-    "diff": "cc0_cassette_player_1_diff.jpg",
-    "norm": "cc0_cassette_player_1_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": true,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_cassette_player_2": {
-    "diff": "cc0_cassette_player_2_diff.jpg",
-    "norm": "cc0_cassette_player_2_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": false,
-    "isFoliage": false,
-    "outline": true,
+    "isFoliage": true,
+    "outline": false,
     "color": [
       1.0,
       1.0,
@@ -293,9 +615,9 @@
       1.0
     ]
   },
-  "Mat_CC0_desk_lamp_arm_01_0": {
-    "diff": "cc0_desk_lamp_arm_01_0_diff.jpg",
-    "norm": "cc0_desk_lamp_arm_01_0_norm.jpg",
+  "Mat_CC0_book_encyclopedia_set_01_0": {
+    "diff": "cc0_book_encyclopedia_set_01_0_diff.jpg",
+    "norm": "cc0_book_encyclopedia_set_01_0_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": false,
@@ -307,9 +629,65 @@
       1.0
     ]
   },
-  "Mat_CC0_desk_lamp_arm_01_1": {
-    "diff": "cc0_desk_lamp_arm_01_1_diff.jpg",
-    "norm": "cc0_desk_lamp_arm_01_1_norm.jpg",
+  "Mat_CC0_book_encyclopedia_set_01_1": {
+    "diff": "cc0_book_encyclopedia_set_01_1_diff.jpg",
+    "norm": "cc0_book_encyclopedia_set_01_1_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_ceramic_vase_01_0": {
+    "diff": "cc0_ceramic_vase_01_0_diff.jpg",
+    "norm": "cc0_ceramic_vase_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": true,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_quest_pro_left_0": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": false,
+    "color": [
+      0.14,
+      0.15,
+      0.17,
+      1.0
+    ]
+  },
+  "Mat_CC0_quest_pro_right_0": {
+    "diff": null,
+    "norm": null,
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": false,
+    "color": [
+      0.14,
+      0.15,
+      0.17,
+      1.0
+    ]
+  },
+  "Mat_CC0_chinese_tea_table_0": {
+    "diff": "cc0_chinese_tea_table_0_diff.jpg",
+    "norm": "cc0_chinese_tea_table_0_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": false,
@@ -391,38 +769,10 @@
       1.0
     ]
   },
-  "Mat_CC0_tree_small_02_0": {
-    "diff": "cc0_tree_small_02_0_diff.jpg",
-    "norm": "cc0_tree_small_02_0_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_tree_small_02_1": {
-    "diff": "cc0_tree_small_02_1_diff.jpg",
-    "norm": "cc0_tree_small_02_1_norm.jpg",
+  "Mat_CC0_shrub_03_0": {
+    "diff": "cc0_shrub_03_0_diff.jpg",
+    "norm": "cc0_shrub_03_0_norm.jpg",
     "alphaCutout": true,
-    "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_tree_small_02_2": {
-    "diff": "cc0_tree_small_02_2_diff.jpg",
-    "norm": "cc0_tree_small_02_2_norm.jpg",
-    "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": true,
     "outline": false,
