@@ -55,8 +55,9 @@ git clone <YOUR_REPO_URL>
 
 ---
 
-## 오픈소스 & 무료 에셋 크레딧
+## 오픈소스 & 무료 에셋 크레딧 & 사양 요약
+- **모델링 총 폴리곤**: **12,662 Triangles** (`Architecture` 1,408 / `Furniture_1F` 1,328 / `Furniture_2F_Loft` 660 / `VRSetup_Desk` 1,320 / `Jeju_Terrace_Props` 5,224 / `Jeju_Neighborhood_Vista` 2,722 — Quest 크로스플랫폼 권장 한도 대비 매우 쾌적)
 - **Textures (CC0)**: [Poly Haven](https://polyhaven.com/) (`laminate_floor_02`, `brown_planks_09`, `clay_plaster`, `coral_stone_wall`, `poly_wool_herringbone`, `clay_roof_tiles`)
-- **Fonts (SIL OFL 1.1)**: NanumGothic (`Google Fonts`)
-- **VPM Packages**: VRChat Worlds SDK3, ClientSim, QvPen (`net.ureishi.qvpen`), ProTV (`dev.architech.protv` / built-in fallback)
-- **Ambient Audio**: Python 표준 라이브러리 합성 무료 루프(`ambient_rain.wav`, `ambient_night_crickets.wav`, `ambient_jeju_breeze.wav`, `bgm_cozy_lofi.wav`)
+- **Fonts (SIL OFL 1.1)**: `NanumGothic-Regular.ttf`, `NanumGothic-Bold.ttf` (`Google Fonts`)
+- **VPM Packages**: `com.vrchat.worlds` (`3.10.6`), `com.vrchat.base` (`3.10.6`), `com.vrchat.clientsim` (`1.2.7`), `net.ureishi.qvpen` (`3.3.15`), `dev.architech.protv` (`3.0.0-beta.31`)
+- **Ambient Audio**: Python 표준 라이브러리 합성 무료 무결점 루프 4종 (`ambient_rain.wav`, `ambient_night_crickets.wav`, `ambient_jeju_breeze.wav`, `bgm_cozy_lofi.wav`, 총 4.54 MB)

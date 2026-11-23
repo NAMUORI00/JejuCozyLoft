@@ -1019,7 +1019,7 @@ def export_collections(collections: list) -> None:
             axis_forward="-Z",
             axis_up="Y",
             mesh_smooth_type="FACE",
-            path_mode="COPY",
+            path_mode="AUTO",
             embed_textures=False,
         )
         print(f"[FBX] Exported {fbx_name}: {tris} tris ({os.path.getsize(fbx_path) // 1024} KB)")

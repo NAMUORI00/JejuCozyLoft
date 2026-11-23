@@ -1,0 +1,20 @@
+{
+  "name": "JejuCozyLoft.Udon",
+  "rootNamespace": "JejuCozyLoft",
+  "references": [
+    "VRC.Udon",
+    "UdonSharp.Runtime",
+    "VRC.SDKBase",
+    "VRC.SDK3",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
