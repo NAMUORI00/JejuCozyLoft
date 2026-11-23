@@ -323,10 +323,36 @@ def build_materials() -> dict:
         emission_color=(1.0, 0.78, 0.38, 1.0), emission_strength=2.6
     )
     m["HillsideGrass"] = make_material(
-        "Mat_HillsideGrass", base_color=(0.24, 0.36, 0.20, 1), roughness=0.92
+        "Mat_HillsideGrass", base_color=(0.38, 0.48, 0.34, 1), roughness=0.92,
+        direct_tex="jeju_hillside_grass_diff.png"
     )
     m["OreumFar"] = make_material(
-        "Mat_OreumFar", base_color=(0.25, 0.29, 0.36, 1), roughness=0.95
+        "Mat_OreumFar", base_color=(0.40, 0.46, 0.54, 1), roughness=0.95,
+        direct_tex="jeju_oreum_mountain_diff.png"
+    )
+    m["CobbleLane"] = make_material(
+        "Mat_CobbleLane", base_color=(0.48, 0.50, 0.54, 1), roughness=0.82,
+        direct_tex="jeju_cobble_lane_diff.png"
+    )
+    m["CamelliaRed"] = make_material(
+        "Mat_CamelliaRed", base_color=(0.78, 0.16, 0.20, 1), roughness=0.58
+    )
+    m["PampasGold"] = make_material(
+        "Mat_PampasGold", base_color=(0.84, 0.76, 0.58, 1), roughness=0.86
+    )
+    m["BuckwheatWhite"] = make_material(
+        "Mat_BuckwheatWhite", base_color=(0.96, 0.96, 0.92, 1), roughness=0.74
+    )
+    m["FilamentPLA"] = make_material(
+        "Mat_FilamentPLA", base_color=(0.30, 0.32, 0.36, 1), roughness=0.58
+    )
+    m["ChargeAmberLED"] = make_material(
+        "Mat_ChargeAmberLED", base_color=(1.0, 0.58, 0.12, 1), roughness=0.20,
+        emission_color=(1.0, 0.52, 0.08, 1.0), emission_strength=3.8
+    )
+    m["StreetLampGlow"] = make_material(
+        "Mat_StreetLampGlow", base_color=(1.0, 0.86, 0.54, 1), roughness=0.18,
+        emission_color=(1.0, 0.78, 0.38, 1.0), emission_strength=5.4
     )
     m["SeaFar"] = make_material(
         "Mat_SeaFar", base_color=(0.22, 0.33, 0.44, 1), roughness=0.22
@@ -2274,30 +2300,35 @@ def build_vr_setup(col, mats):
     gask_pts = [qpt(0.012 - 0.018 * math.cos(th) ** 2, 0.076 * math.sin(th), 0.036 * math.cos(th)) for th in [2.0 * math.pi * k / 32.0 for k in range(32)]]
     create_tube_polyline("VR_Quest3_FacialCushion", col, gask_pts, 0.014, mats["ObsidianBlack"], segs=12, closed=True)
 
-    # Signature Quest 3 Flush Oval Glossy Camera Pills (Left, Center, Right)
+    # Signature Quest 3 Flush Oval Glossy Camera Pills (Left, Center, Right) + Bottom IPD Wheel & Volume Rocker
     for pill_name, py_off, px_off, pz_rot in [("L", -0.044, 0.071, -18), ("C", 0.0, 0.079, 0), ("R", 0.044, 0.071, 18)]:
         pill = create_cylinder(f"VR_Quest3_CamPill_{pill_name}", col, qpt(px_off, py_off, 0.002), 0.0085, 0.006, mats["LensGloss"], segs=18, rot_deg=(0, 90, qy + pz_rot))
         for v in pill.data.vertices:
             v.co = Vector((v.co.x, v.co.y, v.co.z * 1.95))
         pill.data.update()
+    create_cylinder("VR_Quest3_IPDWheel", col, qpt(0.036, -0.042, -0.039), 0.007, 0.006, mats["MetalDark"], segs=12, rot_deg=(0, 0, qy))
+    create_box("VR_Quest3_VolRocker", col, qpt(0.036, 0.042, -0.039), (0.007, 0.024, 0.005), mats["QuestWhite"], rot_deg=(0, 0, qy), bevel=0.0015)
 
-    # Custom DIY Zip-Tied Project Babble / Paper Tracker IR Face-Tracking Camera under Nose Bridge!
-    create_box("VR_PaperTracker_Housing", col, qpt(0.042, 0.0, -0.052), (0.030, 0.048, 0.018), mats["ObsidianBlack"], rot_deg=(0, 8, qy), bevel=0.005)
-    create_decal_quad("VR_PaperTracker_OLED", col, qpt(0.058, 0.0, -0.052), 0.026, 0.012, Vector((1.0, 0.0, 0.0)), mats["PaperOLED"], rot_z_deg=qy)
-    create_cylinder("VR_Babble_IRCamLens", col, qpt(0.036, 0.0, -0.062), 0.0075, 0.009, mats["LensGloss"], segs=16, rot_deg=(0, -35, qy))
-    for ir_dy in (-0.011, 0.011):
-        create_sphere(f"VR_Babble_IRLed_{ir_dy:+.3f}", col, qpt(0.044, ir_dy, -0.061), (0.0025, 0.0025, 0.0025), mats["IRLedRed"], subdiv=1)
-    # Two Visible Black Nylon Zip-Ties + Locking Ratchet Heads Cinching the DIY Camera Pod under the HMD!
-    for zt_i, zt_y in enumerate((-0.014, 0.014)):
-        zt_loop = [
-            qpt(0.024, zt_y, -0.040), qpt(0.058, zt_y, -0.042),
-            qpt(0.059, zt_y, -0.062), qpt(0.024, zt_y, -0.061),
-        ]
-        create_tube_polyline(f"VR_Cam_ZipTie_{zt_i}", col, zt_loop, 0.0022, mats["ObsidianBlack"], segs=6, closed=True)
-        create_box(f"VR_Cam_ZipHead_{zt_i}", col, qpt(0.024, zt_y, -0.058), (0.007, 0.005, 0.006), mats["ObsidianBlack"], rot_deg=(0, 0, qy))
-    create_tube_polyline("VR_Babble_USBC", col, [qpt(0.042, -0.024, -0.052), qpt(0.034, -0.070, -0.044), qpt(0.022, -0.090, -0.014), qpt(0.018, -0.084, 0.002)], 0.0024, mats["ObsidianBlack"], segs=8)
+    # Official Open-Source Project Babble 3D-Printed Quest 3 Adapter Mount (`babble_q3_mount`) + FDM Case (`babble_fdm_case`)!
+    m_pos = qpt(0.034, 0.0, -0.056)
+    babble_mnt = import_cc0_prop("babble_q3_mount", col, "VR_Babble_3DPrintAdapter", (m_pos.x, m_pos.y, m_pos.z - 0.012), target_width=0.068, rot_deg=(90, 0, qy + 90), max_tris=2704, do_outline=False)
+    if babble_mnt is not None:
+        babble_mnt.data.materials.clear()
+        babble_mnt.data.materials.append(mats["FilamentPLA"])
+    # 3D-Printed Clip Collar + Brass M3 Screw + Official Babble FDM Tracker Case + IR Camera + Dual IR LEDs + 0.91" OLED
+    create_box("VR_Babble_AdapterClip", col, qpt(0.042, 0.0, -0.041), (0.036, 0.058, 0.009), mats["FilamentPLA"], rot_deg=(0, 6, qy), bevel=0.002)
+    create_cylinder("VR_Babble_M3Bolt", col, qpt(0.044, 0.022, -0.049), 0.0032, 0.014, mats["MetalBrass"], segs=8, rot_deg=(90, 0, qy))
+    babble_case = import_cc0_prop("babble_fdm_case", col, "VR_Babble_3DPrintCase", (qpt(0.045, 0.0, -0.070).x, qpt(0.045, 0.0, -0.070).y, qpt(0.045, 0.0, -0.070).z), target_width=0.048, rot_deg=(8, 0, qy), max_tris=2460, do_outline=False)
+    if babble_case is not None:
+        babble_case.data.materials.clear()
+        babble_case.data.materials.append(mats["FilamentPLA"])
+    create_decal_quad("VR_PaperTracker_OLED", col, qpt(0.062, 0.0, -0.056), 0.025, 0.012, Vector((1.0, 0.0, 0.0)), mats["PaperOLED"], rot_z_deg=qy)
+    create_cylinder("VR_Babble_IRCamLens", col, qpt(0.038, 0.0, -0.065), 0.0075, 0.009, mats["LensGloss"], segs=16, rot_deg=(0, -35, qy))
+    for ir_dy in (-0.012, 0.012):
+        create_sphere(f"VR_Babble_IRLed_{ir_dy:+.3f}", col, qpt(0.046, ir_dy, -0.064), (0.0026, 0.0026, 0.0026), mats["IRLedRed"], subdiv=1)
+    create_tube_polyline("VR_Babble_USBC", col, [qpt(0.042, -0.024, -0.055), qpt(0.034, -0.072, -0.044), qpt(0.022, -0.092, -0.014), qpt(0.018, -0.084, 0.002)], 0.0024, mats["ObsidianBlack"], segs=8)
 
-    # Ergonomic Halo Strap + Zip-Tied Slim Auxiliary Powerbank (보조배터리 케이블타이 커스텀!) + Smooth Curved USB-C Power Cable
+    # Ergonomic Halo Strap + Matte-Black Auxiliary Powerbank Cinch-Strapped with Visible Nylon Zip-Ties (케이블타이 + 래칫 헤드 + 꼬리!)
     for arm_tag, ay_sgn in [("L", -1.0), ("R", 1.0)]:
         create_tube_polyline(
             f"VR_Strap_Arm_{arm_tag}", col,
@@ -2307,37 +2338,44 @@ def build_vr_setup(col, mats):
     create_tube_polyline("VR_Top_Strap", col, [qpt(0.028, 0.0, 0.038), qpt(-0.040, 0.0, 0.072), qpt(-0.118, 0.0, 0.018)], 0.010, mats["ObsidianBlack"], segs=10)
     create_sculpted_cushion("VR_Strap_BackPad", col, qpt(-0.122, 0.0, -0.008), (0.024, 0.114, 0.048), mats["ObsidianBlack"], rot_deg=(0, 0, qy), pinch=0.02)
     # Matte-Black Auxiliary Powerbank (Anker-style) Zip-Tied onto Rear Halo Strap!
-    create_box("VR_AuxPowerbank_Body", col, qpt(-0.146, 0.0, -0.006), (0.024, 0.096, 0.058), mats["ObsidianBlack"], rot_deg=(0, 0, qy), bevel=0.006)
+    create_box("VR_AuxPowerbank_Body", col, qpt(-0.148, 0.0, -0.006), (0.026, 0.098, 0.060), mats["ObsidianBlack"], rot_deg=(0, 0, qy), bevel=0.006)
     for led_i in range(4):
-        create_sphere(f"VR_Battery_LED_{led_i}", col, qpt(-0.159, -0.018 + led_i * 0.012, 0.014), (0.0026, 0.0026, 0.0026), mats["VRGear_LED"], subdiv=1)
+        create_sphere(f"VR_Battery_LED_{led_i}", col, qpt(-0.162, -0.018 + led_i * 0.012, 0.014), (0.0028, 0.0028, 0.0028), mats["VRGear_LED"], subdiv=1)
+    # Two Bold Visible Nylon Zip-Ties Wrapping Tightly Around Rear Strap + Powerbank with Ratchet Lock Blocks & Trimmed Tails!
     for pzt_i, pzt_y in enumerate((-0.028, 0.028)):
         pzt_loop = [
-            qpt(-0.112, pzt_y, 0.022), qpt(-0.160, pzt_y, 0.025),
-            qpt(-0.160, pzt_y, -0.037), qpt(-0.112, pzt_y, -0.035),
+            qpt(-0.108, pzt_y, 0.024), qpt(-0.164, pzt_y, 0.027),
+            qpt(-0.164, pzt_y, -0.039), qpt(-0.108, pzt_y, -0.037),
         ]
-        create_tube_polyline(f"VR_Powerbank_ZipTie_{pzt_i}", col, pzt_loop, 0.0024, mats["MetalDark"], segs=6, closed=True)
-        create_box(f"VR_Powerbank_ZipHead_{pzt_i}", col, qpt(-0.160, pzt_y, -0.010), (0.006, 0.006, 0.007), mats["ObsidianBlack"], rot_deg=(0, 0, qy))
+        create_tube_polyline(f"VR_Powerbank_ZipTie_{pzt_i}", col, pzt_loop, 0.0032, mats["MetalDark"], segs=6, closed=True)
+        create_box(f"VR_Powerbank_ZipHead_{pzt_i}", col, qpt(-0.164, pzt_y, -0.014), (0.008, 0.008, 0.009), mats["ObsidianBlack"], rot_deg=(0, 0, qy))
+        create_box(f"VR_Powerbank_ZipTail_{pzt_i}", col, qpt(-0.171, pzt_y, -0.022), (0.014, 0.003, 0.005), mats["MetalDark"], rot_deg=(0, 32, qy))
     create_tube_polyline(
         "VR_AuxPower_USBC", col,
-        [qpt(-0.146, -0.048, -0.006), qpt(-0.118, -0.088, -0.012), qpt(-0.055, -0.096, 0.008), qpt(0.008, -0.086, 0.002)],
-        0.0028, mats["WireRed"], segs=8,
+        [qpt(-0.148, -0.049, -0.006), qpt(-0.118, -0.090, -0.012), qpt(-0.055, -0.098, 0.008), qpt(0.008, -0.086, 0.002)],
+        0.0030, mats["WireRed"], segs=8,
     )
 
-    # 3. Official Real Meta Quest Pro Touch Pro Controllers Charging in V-Formation on Dedicated Workbench Dock!
+    # 3. Official Meta Quest Touch Pro Compact Charging Dock (Authentic Rounded Puck Base + Horizontal Amber/Green Bar LEDs + Outward V-Seated Controllers!)
     dk_x, dk_y = -3.14, 2.44
-    create_box("VR_TouchPro_DockBase", col, (dk_x, dk_y, 0.772), (0.28, 0.16, 0.022), mats["ObsidianBlack"], bevel=0.010)
-    create_box("VR_TouchPro_DockPadL", col, (dk_x - 0.068, dk_y + 0.004, 0.785), (0.092, 0.120, 0.008), mats["MetalDark"], rot_deg=(0, 0, 26), bevel=0.003)
-    create_box("VR_TouchPro_DockPadR", col, (dk_x + 0.068, dk_y + 0.004, 0.785), (0.092, 0.120, 0.008), mats["MetalDark"], rot_deg=(0, 0, -26), bevel=0.003)
-    for l_i, l_x in enumerate((-0.072, 0.072)):
-        create_sphere(f"VR_TouchPro_ChargeLED_{l_i}", col, (dk_x + l_x, dk_y - 0.076, 0.774), (0.0042, 0.0042, 0.0042), mats["VRGear_LED"], subdiv=1)
+    # Rounded stadium/puck-shaped matte-obsidian charging base (2 cylinders + center bridge)
+    create_box("VR_TouchPro_DockBase", col, (dk_x, dk_y, 0.772), (0.145, 0.118, 0.022), mats["ObsidianBlack"], bevel=0.008)
+    create_cylinder("VR_TouchPro_DockCapL", col, (dk_x - 0.072, dk_y, 0.772), 0.059, 0.022, mats["ObsidianBlack"], segs=24)
+    create_cylinder("VR_TouchPro_DockCapR", col, (dk_x + 0.072, dk_y, 0.772), 0.059, 0.022, mats["ObsidianBlack"], segs=24)
+    # Recessed magnetic pogo-pin cradle wells angled outward in V-formation
+    create_cylinder("VR_TouchPro_WellL", col, (dk_x - 0.068, dk_y + 0.004, 0.783), 0.042, 0.006, mats["MetalDark"], segs=20)
+    create_cylinder("VR_TouchPro_WellR", col, (dk_x + 0.068, dk_y + 0.004, 0.783), 0.042, 0.006, mats["MetalDark"], segs=20)
+    # Signature Meta Compact Dock Horizontal Linear Bar Status LEDs (Amber = Charging, Green = Full!)
+    create_box("VR_TouchPro_ChargeBarL", col, (dk_x - 0.068, dk_y - 0.058, 0.773), (0.024, 0.005, 0.0045), mats["ChargeAmberLED"])
+    create_box("VR_TouchPro_ChargeBarR", col, (dk_x + 0.068, dk_y - 0.058, 0.773), (0.024, 0.005, 0.0045), mats["VRGear_LED"])
     create_tube_polyline(
         "VR_TouchPro_DockCable", col,
-        [Vector((dk_x, dk_y + 0.080, 0.768)), Vector((dk_x + 0.04, dk_y + 0.16, 0.766)), Vector((dk_x + 0.12, 2.68, 0.766)), Vector((dk_x + 0.14, 2.74, 0.72))],
+        [Vector((dk_x, dk_y + 0.059, 0.768)), Vector((dk_x + 0.03, dk_y + 0.14, 0.766)), Vector((dk_x + 0.10, 2.68, 0.766)), Vector((dk_x + 0.12, 2.74, 0.72))],
         0.0028, mats["ObsidianBlack"], segs=8,
     )
-    # Matte-obsidian tinted Touch Pro controllers docked in clean symmetrical V-shape (`+26°` / `-26°`)
-    import_cc0_prop("quest_pro_left", col, "CC0_QuestPro_Touch_L", (dk_x - 0.068, dk_y + 0.006, 0.790), target_width=0.132, rot_deg=(0, 0, 26), max_tris=4200, do_outline=False, tint_override=(0.14, 0.15, 0.17, 1.0))
-    import_cc0_prop("quest_pro_right", col, "CC0_QuestPro_Touch_R", (dk_x + 0.068, dk_y + 0.006, 0.790), target_width=0.132, rot_deg=(0, 0, -26), max_tris=4200, do_outline=False, tint_override=(0.14, 0.15, 0.17, 1.0))
+    # Official WebXR Touch Pro controllers seated upright-slanted outward in authentic V-posture (handles nested into magnetic charging cradle!)
+    import_cc0_prop("quest_pro_left", col, "CC0_QuestPro_Touch_L", (dk_x - 0.068, dk_y + 0.004, 0.784), target_width=0.132, rot_deg=(58, -28, 14), max_tris=4200, do_outline=False, tint_override=(0.14, 0.15, 0.17, 1.0))
+    import_cc0_prop("quest_pro_right", col, "CC0_QuestPro_Touch_R", (dk_x + 0.068, dk_y + 0.004, 0.784), target_width=0.132, rot_deg=(58, 28, -14), max_tris=4200, do_outline=False, tint_override=(0.14, 0.15, 0.17, 1.0))
 
     # =====================================================================
     # F. 3 ASSEMBLED SLIMEVR IMU TRACKERS + DIY SOLDERING/MULTIMETER WORKBENCH + BAMBU LAB X1C/AMS
@@ -2634,26 +2672,33 @@ def build_terrace_and_props(col, mats, table_top_z: float):
 
 
 # =====================================================================
-# 6. CONCEPT-2 HILLSIDE VILLAGE & PROMINENT MISTY VOLCANIC OREUM VISTA
+# 6. MODERN JEJU ROADVIEW COASTAL VISTA: OPEN OCEAN, WHITE BUCKWHEAT FIELDS (메밀밭),
+#    LUSH GRASS MEADOWS (풀밭), LIGHTHOUSE & DISTINCT MODERN JEJU ARCHITECTURE
 # =====================================================================
 def build_jeju_vista(col, mats):
+    # Coastal terrain sloping gracefully from veranda (Y=5.4, Z=-0.22) down to shimmering Jeju shoreline (Y=42, Z=-6.8)!
     bm = bmesh.new()
-    nx, ny = 28, 24
-    x_min, x_max = -95.0, 95.0
-    y_min, y_max = -22.0, 98.0
+    nx, ny = 52, 40
+    x_min, x_max = -98.0, 98.0
+    y_min, y_max = -24.0, 56.0
     grid = []
+
+    def hill_z(px: float, py: float) -> float:
+        if py < 6.0 and abs(px) < 11.5:
+            return -0.22
+        st = max(0.0, (py - 5.4) / 39.0)
+        # Gentle coastal slope dropping cleanly below sea level (Z=-6.8) past Y=42, rising slightly on left/right flanks
+        flank_lift = 1.65 * min(1.0, (abs(px) / 34.0) ** 1.6) * min(1.0, st * 1.4)
+        base = -0.22 - 7.4 * (st ** 1.08) + flank_lift
+        undul = 0.34 * math.sin(px * 0.09 + py * 0.05) + 0.16 * math.cos(px * 0.19 - py * 0.11) * min(1.0, st)
+        return base + undul
+
     for iy in range(ny):
-        ty = iy / float(ny - 1)
-        y = y_min + ty * (y_max - y_min)
+        y = y_min + (iy / float(ny - 1)) * (y_max - y_min)
         row = []
         for ix in range(nx):
-            tx = ix / float(nx - 1)
-            x = x_min + tx * (x_max - x_min)
-            slope_t = max(0.0, (y - 5.2) / (y_max - 5.2))
-            z = -0.25 - 14.5 * (slope_t ** 0.88) + 0.85 * math.sin(x * 0.08 + slope_t * 2.5)
-            if y < 6.2 and abs(x) < 10.0:
-                z = -0.22
-            row.append(bm.verts.new((x, y, z)))
+            x = x_min + (ix / float(nx - 1)) * (x_max - x_min)
+            row.append(bm.verts.new((x, y, hill_z(x, y))))
         grid.append(row)
     for iy in range(ny - 1):
         for ix in range(nx - 1):
@@ -2664,158 +2709,402 @@ def build_jeju_vista(col, mats):
     tobj = bpy.data.objects.new("Jeju_Hillside_Terrain", tmesh)
     tobj.data.materials.append(mats["HillsideGrass"])
     link_to_collection(tobj, col)
-    add_uvs(tobj, box_scale=0.05)
+    for p in tobj.data.polygons:
+        p.use_smooth = True
+    add_uvs(tobj, box_scale=0.16)
 
-    def hill_z(px: float, py: float) -> float:
-        st = max(0.0, (py - 5.2) / (y_max - 5.2))
-        return -0.25 - 14.5 * (st ** 0.88) + 0.85 * math.sin(px * 0.08 + st * 2.5)
+    # Winding Basalt Cobblestone Olle-gil Coastal Road curving gracefully through the buckwheat fields down to the sea!
+    bm_lane = bmesh.new()
+    lane_steps = 30
+    lane_rows = []
+    for li in range(lane_steps):
+        t = li / float(lane_steps - 1)
+        ly = 7.4 + t * 33.0
+        lx = -2.0 + 4.4 * math.sin(t * 2.4) + 1.8 * t
+        lw = 2.5
+        lz_l = hill_z(lx - lw * 0.5, ly) + 0.08
+        lz_r = hill_z(lx + lw * 0.5, ly) + 0.08
+        lane_rows.append((bm_lane.verts.new((lx - lw * 0.5, ly, lz_l)), bm_lane.verts.new((lx + lw * 0.5, ly, lz_r))))
+    for li in range(lane_steps - 1):
+        bm_lane.faces.new((lane_rows[li][0], lane_rows[li][1], lane_rows[li + 1][1], lane_rows[li + 1][0]))
+    lmesh = bpy.data.meshes.new("Jeju_Olle_CobbleLane")
+    bm_lane.to_mesh(lmesh)
+    bm_lane.free()
+    lobj = bpy.data.objects.new("Jeju_Olle_CobbleLane", lmesh)
+    lobj.data.materials.append(mats["CobbleLane"])
+    link_to_collection(lobj, col)
+    add_uvs(lobj, box_scale=0.45)
 
-    create_box("Jeju_Sea_Far", col, (0.0, 125.0, -17.5), (260.0, 110.0, 0.5), mats["SeaFar"], uv_scale=0.02)
+    # Wide-Open Shimmering Jeju Sea Directly Visible from Veranda (Z = -6.80, Y = 36..220!)
+    bm_sea = bmesh.new()
+    sx_n, sy_n = 42, 24
+    s_grid = []
+    for iy in range(sy_n):
+        sy_v = 36.0 + (iy / float(sy_n - 1)) * 184.0
+        srow = []
+        for ix in range(sx_n):
+            sx_v = -165.0 + (ix / float(sx_n - 1)) * 330.0
+            srow.append(bm_sea.verts.new((sx_v, sy_v, -6.80)))
+        s_grid.append(srow)
+    for iy in range(sy_n - 1):
+        for ix in range(sx_n - 1):
+            bm_sea.faces.new((s_grid[iy][ix], s_grid[iy][ix + 1], s_grid[iy + 1][ix + 1], s_grid[iy + 1][ix]))
+    sea_mesh = bpy.data.meshes.new("Jeju_Sea_Far")
+    bm_sea.to_mesh(sea_mesh)
+    bm_sea.free()
+    sea_obj = bpy.data.objects.new("Jeju_Sea_Far", sea_mesh)
+    sea_obj.data.materials.append(mats["SeaFar"])
+    link_to_collection(sea_obj, col)
+    add_uvs(sea_obj, box_scale=0.02)
 
-    # Prominent Misty Volcanic Oreum Silhouettes matching Concept-2 horizon
+    # Coastal Basalt Breakwater + Iconic Jeju Red-and-White Lighthouse with Glowing Warm Beacon + 2 Distant Fishing Boats!
+    lh_x, lh_y, lh_z = 16.5, 54.0, -6.55
+    create_box("Jeju_Breakwater", col, (lh_x - 6.8, lh_y + 0.8, lh_z - 0.15), (15.5, 2.8, 1.8), mats["JejuBasalt"], rot_deg=(0, 0, -10), bevel=0.16)
+    create_cylinder("Jeju_Lighthouse_Base", col, (lh_x, lh_y, lh_z + 1.25), 1.25, 1.9, mats["JejuBasalt"], segs=16)
+    create_cylinder("Jeju_Lighthouse_ShaftA", col, (lh_x, lh_y, lh_z + 3.65), 1.00, 3.0, mats["CeramicWhite"], segs=18, radius2=0.80)
+    create_cylinder("Jeju_Lighthouse_Stripe", col, (lh_x, lh_y, lh_z + 5.85), 0.80, 1.55, mats["CamelliaRed"], segs=18, radius2=0.70)
+    create_cylinder("Jeju_Lighthouse_Gallery", col, (lh_x, lh_y, lh_z + 6.75), 0.98, 0.24, mats["ObsidianBlack"], segs=18)
+    create_cylinder("Jeju_Lighthouse_Beacon", col, (lh_x, lh_y, lh_z + 7.40), 0.58, 1.10, mats["StreetLampGlow"], segs=16)
+    create_cylinder("Jeju_Lighthouse_Dome", col, (lh_x, lh_y, lh_z + 8.15), 0.68, 0.65, mats["CamelliaRed"], segs=16, radius2=0.08)
+
+    for b_i, (bx_b, by_b, byaw) in enumerate([(-6.5, 68.0, 18), (6.0, 82.0, -24)]):
+        create_box(f"Jeju_FishingBoat_Hull_{b_i}", col, (bx_b, by_b, -6.55), (3.4, 1.25, 0.68), mats["CeramicWhite"], rot_deg=(0, 0, byaw), bevel=0.12)
+        create_box(f"Jeju_FishingBoat_Cabin_{b_i}", col, (bx_b, by_b, -5.92), (1.3, 0.90, 0.80), mats["RoofTile_Blue"], rot_deg=(0, 0, byaw), bevel=0.05)
+        create_sphere(f"Jeju_FishingBoat_Lamp_{b_i}", col, (bx_b, by_b, -5.25), (0.22, 0.22, 0.22), mats["StreetLampGlow"], subdiv=1)
+
+    # Volcanic Oreum Silhouettes Framing Left & Far-Right Horizons (leaving the Center-to-East Ocean & Skybox Wide Open!)
     for idx, (oname, opos, osc) in enumerate([
-        ("Oreum_Center", (2.0, 92.0, -10.0), (58.0, 26.0, 31.0)),
-        ("Oreum_Left", (-52.0, 110.0, -13.0), (48.0, 24.0, 24.0)),
-        ("Oreum_Right", (56.0, 108.0, -13.0), (46.0, 22.0, 22.0)),
+        ("Oreum_Left", (-54.0, 96.0, -8.0), (48.0, 24.0, 23.5)),
+        ("Oreum_FarLeft", (-102.0, 122.0, -9.0), (54.0, 26.0, 27.0)),
+        ("Oreum_Right", (66.0, 102.0, -8.5), (46.0, 24.0, 21.0)),
     ]):
         o_obj = create_sphere(oname, col, opos, (1.0, 1.0, 1.0), mats["OreumFar"], subdiv=4, smooth=True)
         for v in o_obj.data.vertices:
             r2 = v.co.x * v.co.x + v.co.y * v.co.y
-            crater = 0.22 * math.exp(-r2 * 16.0) if v.co.z > 0.35 else 0.0
-            ridge = 0.08 * math.sin(v.co.x * 5.0 + idx) * math.cos(v.co.y * 4.5 - idx)
+            crater = 0.20 * math.exp(-r2 * 14.0) if v.co.z > 0.35 else 0.0
+            ridge = 0.11 * math.sin(v.co.x * 6.5 + idx * 1.4) * math.cos(v.co.y * 5.2 - idx) + 0.05 * math.sin(v.co.x * 13.0 + v.co.z * 9.0)
             v.co = Vector((v.co.x * osc[0] * (1.0 + ridge), v.co.y * osc[1] * (1.0 + ridge), max(0.0, v.co.z - crater) * osc[2]))
         o_obj.data.update()
+        add_uvs(o_obj, box_scale=0.045)
 
-    # 24 Multi-Part Detailed Jeju Coastal Cottages + Stone Alley Walls + Lush Layered Coastal Trees
+    # =====================================================================
+    # ICONIC JEJU WHITE BUCKWHEAT BLOSSOM FIELDS (제주 메밀밭) + LUSH GRASS MEADOWS (풀밭)!
+    # =====================================================================
     rng = random.Random(909)
-    roof_mats = [
-        mats["RoofTile_Dark"], mats["RoofTile_Dark"], mats["RoofTile_Blue"],
-        mats["RoofTile_Dark"], mats["RoofTile_Orange"], mats["RoofTile_Green"],
+    bm_bw_leaves = bmesh.new()
+    bm_bw_flowers = bmesh.new()
+
+    # 3 Sweeping Terraced Buckwheat Blossom Plots framing the Olle-gil road & overlooking the open ocean!
+    buckwheat_plots = [
+        (-14.5, -1.6, 10.2, 29.5, 250),  # West rolling buckwheat meadow
+        (2.4, 15.5, 10.8, 32.0, 290),    # Center-East foreground-to-coast buckwheat field!
+        (-10.5, 13.5, 25.0, 36.2, 185),  # Coastal overlook buckwheat terrace right above the sea!
     ]
-    house_positions = [
-        (-12.0, 14.0), (-4.0, 16.5), (5.5, 15.0), (14.0, 17.5),
-        (-22.0, 22.0), (-10.5, 25.0), (1.0, 26.0), (11.5, 24.5), (23.0, 26.0),
-        (-28.0, 35.0), (-15.0, 37.0), (-3.5, 36.0), (8.0, 38.0), (19.5, 35.0), (31.0, 38.0),
-        (-20.0, 50.0), (-7.0, 52.0), (6.0, 50.0), (18.0, 53.0),
-        (-14.0, 66.0), (2.0, 68.0), (16.0, 65.0), (-26.0, 60.0), (26.0, 58.0),
+    for x0, x1, y0, y1, n_tufts in buckwheat_plots:
+        # Subtle lush dark-emerald buckwheat foliage carpet base
+        for _ in range(n_tufts):
+            fx = rng.uniform(x0, x1)
+            fy = rng.uniform(y0, y1)
+            # Keep Olle-gil cobble lane clear
+            lane_t = max(0.0, min(1.0, (fy - 7.4) / 33.0))
+            lane_cx = -2.0 + 4.4 * math.sin(lane_t * 2.4) + 1.8 * lane_t
+            if abs(fx - lane_cx) < 1.95:
+                continue
+            fz = hill_z(fx, fy)
+            # Green leafy clump base
+            rl = rng.uniform(0.36, 0.62)
+            res_l = bmesh.ops.create_icosphere(bm_bw_leaves, subdivisions=1, radius=1.0)
+            for v in res_l["verts"]:
+                v.co = Vector((fx + v.co.x * rl, fy + v.co.y * rl, fz + 0.14 + v.co.z * 0.14))
+            # 4 delicate snow-white buckwheat blossom caps blooming above the emerald leaves
+            for bi in range(4):
+                ba = rng.uniform(0, 6.283)
+                br = rng.uniform(0.04, rl * 0.72)
+                bfx, bfy = fx + math.cos(ba) * br, fy + math.sin(ba) * br
+                bfz = fz + rng.uniform(0.24, 0.38)
+                rb = rng.uniform(0.14, 0.25)
+                res_b = bmesh.ops.create_icosphere(bm_bw_flowers, subdivisions=1, radius=1.0)
+                for v in res_b["verts"]:
+                    v.co = Vector((bfx + v.co.x * rb, bfy + v.co.y * rb, bfz + v.co.z * (rb * 0.42)))
+
+    bw_l_mesh = bpy.data.meshes.new("Jeju_Buckwheat_Foliage")
+    bm_bw_leaves.to_mesh(bw_l_mesh)
+    bm_bw_leaves.free()
+    bw_l_obj = bpy.data.objects.new("Jeju_Buckwheat_Foliage", bw_l_mesh)
+    bw_l_obj.data.materials.append(mats["FoliageGreen"])
+    link_to_collection(bw_l_obj, col)
+    add_uvs(bw_l_obj, box_scale=1.2)
+
+    bw_f_mesh = bpy.data.meshes.new("Jeju_Buckwheat_Blossoms")
+    bm_bw_flowers.to_mesh(bw_f_mesh)
+    bm_bw_flowers.free()
+    bw_f_obj = bpy.data.objects.new("Jeju_Buckwheat_Blossoms", bw_f_mesh)
+    bw_f_obj.data.materials.append(mats["BuckwheatWhite"])
+    link_to_collection(bw_f_obj, col)
+    add_uvs(bw_f_obj, box_scale=1.6)
+
+    # Lush Natural Jeju Meadow Grass Tufts (풀밭) + Delicate Arched Coastal Silver Grass Plumes (억새)
+    bm_grass_a = bmesh.new()
+    bm_grass_b = bmesh.new()
+    for gi in range(340):
+        gx = rng.uniform(-24.0, 26.0)
+        gy = rng.uniform(6.2, 37.0)
+        lane_t = max(0.0, min(1.0, (gy - 7.4) / 33.0))
+        lane_cx = -2.0 + 4.4 * math.sin(lane_t * 2.4) + 1.8 * lane_t
+        if abs(gx - lane_cx) < 1.65:
+            continue
+        gz = hill_z(gx, gy)
+        tgt_bm = bm_grass_a if (gi % 3 != 0) else bm_grass_b
+        for bl in range(5):
+            ang_g = bl * 1.25 + rng.uniform(-0.3, 0.3)
+            gh = rng.uniform(0.22, 0.48)
+            gw = rng.uniform(0.032, 0.055)
+            lean_g = rng.uniform(0.10, 0.24)
+            dx_g, dy_g = math.cos(ang_g), math.sin(ang_g)
+            px_g, py_g = -dy_g * gw, dx_g * gw
+            p0 = Vector((gx, gy, gz - 0.02))
+            p_mid = Vector((gx + dx_g * lean_g * 0.45, gy + dy_g * lean_g * 0.45, gz + gh * 0.62))
+            p_tip = Vector((gx + dx_g * lean_g, gy + dy_g * lean_g, gz + gh))
+            v0 = tgt_bm.verts.new(p0 - Vector((px_g, py_g, 0)))
+            v1 = tgt_bm.verts.new(p0 + Vector((px_g, py_g, 0)))
+            v2 = tgt_bm.verts.new(p_mid + Vector((px_g * 0.65, py_g * 0.65, 0)))
+            v3 = tgt_bm.verts.new(p_mid - Vector((px_g * 0.65, py_g * 0.65, 0)))
+            v4 = tgt_bm.verts.new(p_tip)
+            tgt_bm.faces.new((v0, v1, v2, v3))
+            tgt_bm.faces.new((v3, v2, v4))
+
+    for m_name, bm_g, gmat in [
+        ("Jeju_MeadowGrass_Emerald", bm_grass_a, mats["FoliageGreen"]),
+        ("Jeju_MeadowGrass_Sunlit", bm_grass_b, mats["FoliageLight"]),
+    ]:
+        gm = bpy.data.meshes.new(m_name)
+        bm_g.to_mesh(gm)
+        bm_g.free()
+        go = bpy.data.objects.new(m_name, gm)
+        go.data.materials.append(gmat)
+        link_to_collection(go, col)
+        add_uvs(go, box_scale=1.5)
+
+    # =====================================================================
+    # 10 DISTINCT MODERN JEJU ROADVIEW HOUSES (4 ARCHITECTURAL STYLES, ZERO CLUTTER!)
+    # Placed gracefully on Left & Right coastal flanks so Center-to-East Ocean & Buckwheat Fields stay wide open!
+    # =====================================================================
+    modern_jeju_houses = [
+        # (x, y, style, yaw_deg, accent_roof_mat)
+        (-16.5, 15.5, "modern_villa", 14.0, mats["RoofTile_Dark"]),      # Left foreground: Modern White Stucco & Basalt Cube Villa/Cafe
+        (-25.5, 25.0, "doljip", 8.0, mats["RoofTile_Dark"]),             # Left mid: Authentic Renovated Jeju Basalt Stone House (돌집)
+        (-15.0, 29.5, "rural_tin", 18.0, mats["RoofTile_Blue"]),         # Left coastal: Pastel-Blue Tin-Roof Jeju House + Greenhouse
+        (-28.0, 38.0, "modern_2f", 12.0, mats["RoofTile_Dark"]),         # Far-left cliff: 2-Story Modern Jeju Pension
+        (-6.2, 23.5, "doljip", -12.0, mats["RoofTile_Orange"]),          # Mid-left nestled by buckwheat field: Low Jeju Stone Cottage
+        (20.5, 16.0, "modern_2f", -16.0, mats["RoofTile_Dark"]),         # Right foreground: Modern 2F Jeju Coastal Villa & Glass Balcony
+        (28.5, 24.5, "modern_villa", -20.0, mats["RoofTile_Dark"]),      # Right mid: Modern White Cube Jeju Cafe
+        (19.5, 30.5, "rural_tin", -10.0, mats["RoofTile_Green"]),        # Right coastal: Sage-Green Roof Jeju Farmhouse
+        (33.5, 36.0, "doljip", -14.0, mats["RoofTile_Dark"]),            # Far-right ridge: Traditional Basalt Jeju Dol-Jip
+        (-36.0, 17.0, "rural_tin", 22.0, mats["RoofTile_Orange"]),       # Outer-left meadow farmhouse
     ]
-    for idx, (hx, hy) in enumerate(house_positions):
+
+    for idx, (hx, hy, style, yaw, rmat) in enumerate(modern_jeju_houses):
         hz = hill_z(hx, hy)
-        w, d, h = rng.uniform(4.4, 5.9), rng.uniform(3.5, 4.7), rng.uniform(2.4, 3.1)
-        yaw = rng.uniform(-22.0, 22.0)
         yr = math.radians(yaw)
         cy, sy = math.cos(yr), math.sin(yr)
         def hpt(lx: float, ly: float, lz: float):
             return (hx + lx * cy - ly * sy, hy + lx * sy + ly * cy, hz + lz)
 
-        rmat = roof_mats[idx % len(roof_mats)]
-        is_near = hy < 32.0
-        # 1. Basalt Stone Foundation Plinth + Timber Main Body
-        create_box(f"VillageHouse_Plinth_{idx:02d}", col, (hx, hy, hz - 0.15), (w + 0.35, d + 0.35, 0.90), mats["JejuBasalt"], rot_deg=(0, 0, yaw), bevel=0.04)
-        create_box(f"VillageHouse_Body_{idx:02d}", col, (hx, hy, hz + h * 0.5 + 0.08), (w, d, h - 0.08), mats["PlasterWall"], rot_deg=(0, 0, yaw))
-        # 2. Pitched Tile Roof + Dark Ridge Cap + Timber Fascia
-        create_wedge_prism(f"VillageHouse_Roof_{idx:02d}", col, (hx, hy, hz + h + 0.04), w + 0.85, d + 0.85, 1.48, rmat, rot_deg=(0, 0, yaw), gable_mat=mats["PlasterWall"])
-        create_box(f"VillageHouse_Ridge_{idx:02d}", col, (hx, hy, hz + h + 1.54), (0.28, d + 0.90, 0.14), mats["RoofTile_Dark"], rot_deg=(0, 0, yaw))
+        if style == "modern_villa":
+            # Modern Jeju White-Stucco & Basalt Cube Villa / Cafe (flat parapet roof + huge warm floor-to-ceiling glass + wood terrace)
+            w, d, h = 7.2, 4.8, 3.25
+            create_box(f"JejuModVilla_Plinth_{idx}", col, (hx, hy, hz - 0.15), (w + 0.8, d + 0.9, 0.95), mats["JejuBasalt"], rot_deg=(0, 0, yaw), bevel=0.04)
+            create_box(f"JejuModVilla_Main_{idx}", col, hpt(-0.8, 0.0, h * 0.5 + 0.12), (w * 0.72, d, h), mats["CeramicWhite"], rot_deg=(0, 0, yaw), bevel=0.03)
+            create_box(f"JejuModVilla_StoneWing_{idx}", col, hpt(w * 0.30, 0.25, h * 0.52 + 0.12), (w * 0.36, d * 0.86, h * 1.06), mats["JejuBasalt"], rot_deg=(0, 0, yaw), bevel=0.03)
+            create_box(f"JejuModVilla_RoofCap_{idx}", col, (hx, hy, hz + h + 0.22), (w + 0.55, d + 0.65, 0.22), mats["ObsidianBlack"], rot_deg=(0, 0, yaw), bevel=0.02)
+            # Huge modern cafe-style glowing floor-to-ceiling panoramic windows + sleek black aluminum mullions
+            create_box(f"JejuModVilla_WinFrame_{idx}", col, hpt(-0.85, -d * 0.50, 1.52), (4.10, 0.14, 2.25), mats["ObsidianBlack"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuModVilla_WinGlow_{idx}", col, hpt(-0.85, -d * 0.52, 1.52), (3.92, 0.06, 2.08), mats["VillageWindows"], rot_deg=(0, 0, yaw))
+            for mx in (-1.3, 0.0, 1.3):
+                create_box(f"JejuModVilla_Mull_{idx}_{mx:+.1f}", col, hpt(-0.85 + mx, -d * 0.545, 1.52), (0.045, 0.04, 2.12), mats["ObsidianBlack"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuModVilla_Deck_{idx}", col, hpt(-0.5, -d * 0.68, 0.22), (w * 0.88, 1.45, 0.14), mats["WoodDeck"], rot_deg=(0, 0, yaw), bevel=0.01)
+            create_box(f"JejuModVilla_EaveLED_{idx}", col, hpt(-0.85, -d * 0.56, h + 0.06), (4.20, 0.05, 0.04), mats["StreetLampGlow"], rot_deg=(0, 0, yaw))
+            import_cc0_prop("exterior_aircon_unit", col, f"CC0_ModVillaAC_{idx}", hpt(w * 0.52, -0.4, 0.30), target_height=0.55, rot_deg=(0, 0, yaw + 180), max_tris=900, reuse_mesh=True, do_outline=False)
 
-        # 3. Recessed Framed Korean Lattice Windows + Door + Chimney (rich detail on near/mid rows)
-        for wx_off in (-w * 0.24, w * 0.24):
-            create_box(f"VillageHouse_WinF_{idx:02d}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.50, h * 0.54), (w * 0.22, 0.12, 0.62), mats["WoodDark"], rot_deg=(0, 0, yaw))
-            create_box(f"VillageHouse_Win_{idx:02d}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.525, h * 0.54), (w * 0.17, 0.06, 0.52), mats["VillageWindows"], rot_deg=(0, 0, yaw))
-            if is_near:
-                create_box(f"VillageHouse_MullH_{idx:02d}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.545, h * 0.54), (w * 0.18, 0.03, 0.035), mats["WoodDark"], rot_deg=(0, 0, yaw))
-                create_box(f"VillageHouse_MullV_{idx:02d}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.545, h * 0.54), (0.035, 0.03, 0.53), mats["WoodDark"], rot_deg=(0, 0, yaw))
+        elif style == "modern_2f":
+            # Two-Story Modern Jeju Coastal Pension (Basalt 1F + Cantilevered White 2F + Glass Balcony!)
+            w, d = 6.8, 4.6
+            create_box(f"JejuPen_Base_{idx}", col, (hx, hy, hz + 1.15), (w, d, 2.75), mats["JejuBasalt"], rot_deg=(0, 0, yaw), bevel=0.04)
+            create_box(f"JejuPen_2F_{idx}", col, hpt(0.45, -0.25, 3.85), (w * 0.92, d * 1.06, 2.65), mats["CeramicWhite"], rot_deg=(0, 0, yaw), bevel=0.03)
+            create_box(f"JejuPen_Roof_{idx}", col, hpt(0.45, -0.25, 5.24), (w * 0.98, d * 1.14, 0.18), mats["ObsidianBlack"], rot_deg=(0, 0, yaw))
+            # 1F & 2F wide glowing architectural windows + glass balcony railing
+            create_box(f"JejuPen_Win1F_{idx}", col, hpt(-0.4, -d * 0.51, 1.35), (3.4, 0.08, 1.75), mats["VillageWindows"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuPen_Win2F_{idx}", col, hpt(0.45, -d * 0.78, 3.88), (4.4, 0.08, 1.85), mats["VillageWindows"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuPen_BalcRail_{idx}", col, hpt(0.45, -d * 0.92, 3.05), (4.8, 0.04, 0.85), mats["GlassClear"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuPen_BalcTop_{idx}", col, hpt(0.45, -d * 0.92, 3.48), (4.84, 0.06, 0.05), mats["ObsidianBlack"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuPen_PorchLamp_{idx}", col, hpt(2.1, -d * 0.52, 1.85), (0.14, 0.14, 0.22), mats["StreetLampGlow"], rot_deg=(0, 0, yaw))
 
-        if is_near:
-            # Wooden Porch 툇마루, Corner Posts, Side Chimney & Outdoor Condenser Unit
-            create_box(f"VillageHouse_Porch_{idx:02d}", col, hpt(0.0, -d * 0.58, 0.22), (w * 0.86, 0.72, 0.12), mats["WoodFloor"], rot_deg=(0, 0, yaw))
-            create_box(f"VillageHouse_Door_{idx:02d}", col, hpt(0.0, -d * 0.50, 0.96), (0.68, 0.08, 1.56), mats["WoodDark"], rot_deg=(0, 0, yaw))
-            for cx_s in (-w * 0.48, w * 0.48):
-                create_box(f"VillageHouse_Post_{idx:02d}_{cx_s:+.1f}", col, hpt(cx_s, -d * 0.48, h * 0.5 + 0.04), (0.14, 0.14, h), mats["WoodDark"], rot_deg=(0, 0, yaw))
-            create_box(f"VillageHouse_Chimney_{idx:02d}", col, hpt(w * 0.34, d * 0.22, h + 1.15), (0.34, 0.34, 0.95), mats["JejuBasalt"], rot_deg=(0, 0, yaw))
-            import_cc0_prop("exterior_aircon_unit", col, f"CC0_VillageAC_{idx:02d}", hpt(w * 0.50 + 0.12, -d * 0.18, 0.28), target_height=0.52, rot_deg=(0, 0, yaw + 180), max_tris=900, reuse_mesh=True, do_outline=False)
+        elif style == "doljip":
+            # Renovated Authentic Jeju Dol-Jip (Low volcanic basalt walls + hipped dark zinc/terracotta roof + warm wood glass doors)
+            w, d, h = 6.2, 4.0, 2.35
+            create_box(f"JejuDoljip_Wall_{idx}", col, (hx, hy, hz + h * 0.5), (w, d, h + 0.55), mats["JejuBasalt"], rot_deg=(0, 0, yaw), bevel=0.06)
+            create_wedge_prism(f"JejuDoljip_Roof_{idx}", col, (hx, hy, hz + h + 0.15), w + 1.15, d + 1.15, 1.38, rmat, rot_deg=(0, 0, yaw), gable_mat=rmat)
+            create_box(f"JejuDoljip_Ridge_{idx}", col, (hx, hy, hz + h + 1.56), (0.28, d + 1.18, 0.14), mats["RoofTile_Dark"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuDoljip_Porch_{idx}", col, hpt(0.0, -d * 0.62, 0.18), (w * 0.86, 0.95, 0.14), mats["WoodFloor"], rot_deg=(0, 0, yaw))
+            for wx_off in (-1.55, 0.0, 1.55):
+                create_box(f"JejuDoljip_WinF_{idx}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.50, 1.24), (1.18, 0.14, 1.48), mats["WoodDark"], rot_deg=(0, 0, yaw))
+                create_box(f"JejuDoljip_Win_{idx}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.525, 1.24), (1.02, 0.06, 1.32), mats["VillageWindows"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuDoljip_Sconce_{idx}", col, hpt(2.45, -d * 0.53, 1.72), (0.12, 0.12, 0.18), mats["StreetLampGlow"], rot_deg=(0, 0, yaw))
 
+        else:
+            # Rural Jeju Colored Tin-Roof Farm Cottage + Arched White Jeju Citrus Greenhouse (감귤 비닐하우스)
+            w, d, h = 5.4, 3.8, 2.55
+            create_box(f"JejuRural_Plinth_{idx}", col, (hx, hy, hz - 0.12), (w + 0.35, d + 0.35, 0.80), mats["JejuBasalt"], rot_deg=(0, 0, yaw), bevel=0.04)
+            create_box(f"JejuRural_Body_{idx}", col, (hx, hy, hz + h * 0.5 + 0.10), (w, d, h), mats["PlasterWall"], rot_deg=(0, 0, yaw))
+            create_wedge_prism(f"JejuRural_Roof_{idx}", col, (hx, hy, hz + h + 0.08), w + 0.90, d + 0.90, 1.35, rmat, rot_deg=(0, 0, yaw), gable_mat=mats["PlasterWall"])
+            create_box(f"JejuRural_Ridge_{idx}", col, (hx, hy, hz + h + 1.46), (0.26, d + 0.94, 0.12), rmat, rot_deg=(0, 0, yaw))
+            for wx_off in (-1.35, 1.35):
+                create_box(f"JejuRural_WinF_{idx}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.50, 1.38), (1.15, 0.12, 0.72), mats["WoodDark"], rot_deg=(0, 0, yaw))
+                create_box(f"JejuRural_Win_{idx}_{wx_off:+.1f}", col, hpt(wx_off, -d * 0.525, 1.38), (0.98, 0.06, 0.58), mats["VillageWindows"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuRural_Door_{idx}", col, hpt(0.0, -d * 0.50, 1.00), (0.76, 0.08, 1.65), mats["WoodDark"], rot_deg=(0, 0, yaw))
+            create_box(f"JejuRural_Mail_{idx}", col, hpt(-2.8, -d * 0.78, 1.02), (0.24, 0.16, 0.28), mats["CamelliaRed"], rot_deg=(0, 0, yaw), bevel=0.02)
+            # Signature Jeju Arched Translucent Citrus Greenhouse (비닐하우스) beside rural house!
+            gh_c = hpt(w * 0.78 + 1.6, 0.8, 0.85)
+            create_cylinder(f"JejuGreenhouse_{idx}", col, gh_c, 1.35, 5.2, mats["HanjiPaper"], segs=14, rot_deg=(90, 0, yaw))
+
+    # Low Volcanic Basalt Stone Field Dividers (제주 밭담) Framing the Buckwheat Fields + Natural Coastal Basalt Shoreline Rocks
+    bm_alleys = bmesh.new()
     for widx, (wx, wy, wlen, wyaw) in enumerate([
-        (-8.0, 11.5, 8.5, 8), (6.5, 12.2, 9.0, -6), (-14.0, 20.0, 11.0, 14),
-        (4.0, 21.0, 10.5, -10), (16.5, 22.0, 9.5, 18), (-1.5, 31.0, 12.0, 5),
-        (-18.0, 13.0, 7.5, -12), (12.5, 13.5, 8.0, 10),
+        (-8.8, 10.6, 7.6, 6), (8.2, 11.2, 8.8, -5), (-11.5, 22.0, 9.0, 10),
+        (10.8, 22.5, 9.5, -8), (-6.0, 32.5, 10.0, 4), (9.0, 33.5, 10.0, -6),
     ]):
-        wz = hill_z(wx, wy)
-        create_box(f"Village_AlleyStoneWall_{widx:02d}", col, (wx, wy, wz + 0.42), (wlen, 0.36, 0.88), mats["JejuBasalt"], rot_deg=(0, 0, wyaw), bevel=0.05)
+        wrad = math.radians(wyaw)
+        c_w, s_w = math.cos(wrad), math.sin(wrad)
+        n_seg = int(wlen / 0.44)
+        step = wlen / float(max(1, n_seg))
+        for r_idx, row_z in enumerate((0.15, 0.37)):
+            stagger = 0.5 * step if (r_idx % 2 == 1) else 0.0
+            for si in range(n_seg):
+                t_off = -wlen * 0.5 + (si + 0.5) * step + stagger
+                if t_off > wlen * 0.52:
+                    continue
+                sx = wx + t_off * c_w + rng.uniform(-0.04, 0.04)
+                sy = wy + t_off * s_w + rng.uniform(-0.04, 0.04)
+                sz = hill_z(sx, sy) + row_z + rng.uniform(-0.02, 0.02)
+                res = bmesh.ops.create_icosphere(bm_alleys, subdivisions=1, radius=1.0)
+                rx, ry_s, rz_s = rng.uniform(0.28, 0.36), rng.uniform(0.22, 0.30), rng.uniform(0.14, 0.19)
+                rmat_s = Euler((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), wrad + rng.uniform(-0.25, 0.25)), "XYZ").to_matrix()
+                for v in res["verts"]:
+                    v.co = Vector((sx, sy, sz)) + rmat_s @ Vector((v.co.x * rx, v.co.y * ry_s, v.co.z * rz_s))
+    # Organic Jeju black volcanic basalt shoreline rocks where meadow meets the ocean (Y = 36..39)
+    for si in range(44):
+        rx_s = -34.0 + si * 1.65 + rng.uniform(-0.45, 0.45)
+        ry_s = 36.8 + rng.uniform(-1.0, 1.8)
+        rz_s = -6.72 + rng.uniform(-0.18, 0.32)
+        res = bmesh.ops.create_icosphere(bm_alleys, subdivisions=1, radius=1.0)
+        sx_r, sy_r, sz_r = rng.uniform(0.65, 1.45), rng.uniform(0.55, 1.15), rng.uniform(0.35, 0.72)
+        rmat_r = Euler((rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), rng.uniform(0, 6.28)), "XYZ").to_matrix()
+        for v in res["verts"]:
+            v.co = Vector((rx_s, ry_s, rz_s)) + rmat_r @ Vector((v.co.x * sx_r, v.co.y * sy_r, v.co.z * sz_r))
+    am = bpy.data.meshes.new("Village_AlleyStoneWalls")
+    bm_alleys.to_mesh(am)
+    bm_alleys.free()
+    aobj = bpy.data.objects.new("Village_AlleyStoneWalls", am)
+    aobj.data.materials.append(mats["JejuBasalt"])
+    link_to_collection(aobj, col)
+    add_uvs(aobj, box_scale=0.8)
 
-    # Full Lush Stylized-Natural Coastal Trees (organic gnarled trunks + rich overlapping canopy clusters + crisp CC0 shrubs)
-    _tree_cache: dict[int, tuple] = {}
-
-    def spawn_lush_jeju_tree(tname: str, base_pos, height: float, yaw_deg: float, variant: int):
+    # Cinema-Grade Multi-Layer Botanical Coastal Pine & Camellia Trees (placed to frame flanks, never blocking ocean!)
+    def spawn_lush_jeju_tree(tname: str, base_pos, height: float, yaw_deg: float, variant: int, has_camellias: bool = False):
         bx, by, bz = base_pos
         sc = height / 4.2
         ry = math.radians(yaw_deg)
         cy, sy = math.cos(ry), math.sin(ry)
         tr_rng = random.Random(3100 + variant * 73)
 
-        # Tapered gnarled coastal pine/camellia trunk & 3 upper limbs
-        trunk_h = 2.0 * sc
-        lean_x = tr_rng.uniform(-0.18, 0.22) * sc
+        trunk_h = 2.05 * sc
+        lean_x = tr_rng.uniform(-0.22, 0.24) * sc
         trunk_pts = [
-            Vector((bx, by, bz - 0.12)),
-            Vector((bx + lean_x * 0.3, by + 0.05 * sc, bz + trunk_h * 0.50)),
+            Vector((bx, by, bz - 0.15)),
+            Vector((bx + lean_x * 0.35, by + 0.06 * sc, bz + trunk_h * 0.48)),
             Vector((bx + lean_x, by + 0.08 * sc, bz + trunk_h)),
         ]
-        create_tube_polyline(f"{tname}_Trunk", col, trunk_pts, 0.13 * sc, mats["WoodDark"], segs=8)
+        create_tube_polyline(f"{tname}_Trunk", col, trunk_pts, 0.14 * sc, mats["WoodDark"], segs=8)
         top_pt = trunk_pts[-1]
-        for b_i, ang_b in enumerate((0.0, 2.1, 4.2)):
-            ba = ang_b + ry
-            blen = (0.72 + b_i * 0.10) * sc
-            b_end = Vector((top_pt.x + math.cos(ba) * blen, top_pt.y + math.sin(ba) * blen, top_pt.z + 0.72 * sc))
-            create_tube_polyline(f"{tname}_Limb_{b_i}", col, [top_pt, b_end], 0.068 * sc, mats["WoodDark"], segs=6)
+        for b_i, ang_b in enumerate((0.0, 1.55, 3.15, 4.70)):
+            ba = ang_b + ry + tr_rng.uniform(-0.25, 0.25)
+            blen = (0.76 + (b_i % 2) * 0.16) * sc
+            b_mid = Vector((top_pt.x + math.cos(ba) * blen * 0.55, top_pt.y + math.sin(ba) * blen * 0.55, top_pt.z + 0.42 * sc))
+            b_end = Vector((top_pt.x + math.cos(ba) * blen, top_pt.y + math.sin(ba) * blen, top_pt.z + 0.78 * sc))
+            create_tube_polyline(f"{tname}_Limb_{b_i}", col, [top_pt, b_mid, b_end], 0.064 * sc, mats["WoodDark"], segs=6)
 
-        # Painterly multi-tiered coastal pine/camellia foliage clusters (3 natural shades, zero big balloon spheres!)
         fol_mats = [mats["FoliageDark"], mats["FoliageGreen"], mats["FoliageLight"]]
+        bms = [bmesh.new(), bmesh.new(), bmesh.new()]
         crown_specs = [
-            # Lower dark inner canopy pads
-            (-0.78, 0.25, 2.15, 0.62, 0.56, 0.34, 0),
-            (0.74, -0.28, 2.22, 0.64, 0.58, 0.36, 0),
-            (0.15, 0.72, 2.28, 0.60, 0.54, 0.34, 0),
-            (-0.22, -0.68, 2.18, 0.58, 0.52, 0.32, 0),
-            (0.0, 0.0, 2.42, 0.78, 0.74, 0.42, 0),
-            # Mid-layer lush emerald clusters
-            (-0.56, 0.50, 2.65, 0.58, 0.54, 0.35, 1),
-            (0.58, 0.42, 2.72, 0.60, 0.55, 0.36, 1),
-            (0.45, -0.52, 2.62, 0.56, 0.50, 0.34, 1),
-            (-0.52, -0.44, 2.58, 0.58, 0.52, 0.34, 1),
-            (0.08, -0.06, 2.86, 0.66, 0.62, 0.38, 1),
-            # Upper sunlit dappled tips
-            (-0.34, 0.16, 3.16, 0.50, 0.46, 0.30, 2),
-            (0.36, -0.14, 3.22, 0.48, 0.44, 0.30, 2),
-            (0.04, 0.32, 3.34, 0.44, 0.42, 0.28, 2),
-            (-0.02, -0.04, 3.55, 0.46, 0.44, 0.28, 2),
+            (-0.88, 0.30, 2.08, 0.58, 0.52, 0.28, 0), (0.84, -0.32, 2.16, 0.60, 0.54, 0.30, 0),
+            (0.18, 0.82, 2.22, 0.56, 0.50, 0.28, 0), (-0.26, -0.78, 2.12, 0.54, 0.48, 0.26, 0),
+            (0.02, 0.02, 2.38, 0.74, 0.68, 0.34, 0), (-0.62, -0.54, 2.26, 0.52, 0.46, 0.26, 0),
+            (-0.64, 0.54, 2.60, 0.56, 0.50, 0.30, 1), (0.66, 0.46, 2.68, 0.58, 0.52, 0.32, 1),
+            (0.50, -0.58, 2.58, 0.54, 0.48, 0.30, 1), (-0.56, -0.46, 2.54, 0.54, 0.48, 0.28, 1),
+            (0.10, -0.08, 2.86, 0.64, 0.58, 0.34, 1), (0.82, 0.08, 2.48, 0.48, 0.44, 0.26, 1),
+            (-0.80, -0.06, 2.44, 0.48, 0.44, 0.26, 1), (-0.40, 0.20, 3.16, 0.48, 0.44, 0.26, 2),
+            (0.42, -0.18, 3.22, 0.46, 0.42, 0.26, 2), (0.06, 0.38, 3.34, 0.44, 0.40, 0.24, 2),
+            (-0.14, -0.26, 3.30, 0.42, 0.38, 0.24, 2), (0.00, 0.02, 3.58, 0.44, 0.42, 0.24, 2),
         ]
         for c_i, (lx, ly, lz, rx, ry_s, rz_s, m_i) in enumerate(crown_specs):
             wx = bx + lean_x * 0.6 + (lx * cy - ly * sy) * sc
             wy = by + (lx * sy + ly * cy) * sc
             wz = bz + lz * sc
-            cobj = create_sphere(f"{tname}_Canopy_{c_i}", col, (wx, wy, wz), (rx * sc, ry_s * sc, rz_s * sc), fol_mats[m_i], subdiv=2, smooth=True)
-            for v in cobj.data.vertices:
-                bump = 1.0 + 0.18 * math.sin(v.co.x * 7.5 + c_i * 1.7) * math.cos(v.co.y * 6.8 - variant)
-                v.co = Vector((v.co.x * bump, v.co.y * bump, v.co.z * (1.0 + 0.14 * math.sin(v.co.z * 8.0 + c_i))))
-            cobj.data.update()
+            res = bmesh.ops.create_icosphere(bms[m_i], subdivisions=2, radius=1.0)
+            for v in res["verts"]:
+                lobe = 1.0 + 0.24 * math.sin(v.co.x * 6.4 + c_i * 1.9) * math.cos(v.co.y * 5.8 - variant) + 0.14 * math.sin(v.co.z * 9.0 + c_i)
+                v.co = Vector((wx + v.co.x * rx * sc * lobe, wy + v.co.y * ry_s * sc * lobe, wz + v.co.z * rz_s * sc * (0.95 + 0.16 * math.cos(v.co.x * 7.0))))
+        for m_i, bm_c in enumerate(bms):
+            cm = bpy.data.meshes.new(f"{tname}_Canopy_{m_i}")
+            bm_c.to_mesh(cm)
+            bm_c.free()
+            co = bpy.data.objects.new(f"{tname}_Canopy_{m_i}", cm)
+            co.data.materials.append(fol_mats[m_i])
+            link_to_collection(co, col)
+            for p in co.data.polygons:
+                p.use_smooth = True
+            add_uvs(co, box_scale=1.2)
 
-    # Foreground Garden Perimeter & Entrance Courtyard Lush Trees + CC0 Bush Shrubs
+        if has_camellias:
+            bm_fl = bmesh.new()
+            for fi in range(14):
+                ang_f = fi * 2.39996 + ry
+                rad_f = tr_rng.uniform(0.55, 1.08) * sc
+                fz = bz + tr_rng.uniform(2.15, 3.30) * sc
+                fx = bx + lean_x * 0.5 + math.cos(ang_f) * rad_f
+                fy = by + math.sin(ang_f) * rad_f
+                res_f = bmesh.ops.create_icosphere(bm_fl, subdivisions=1, radius=0.068 * sc)
+                for v in res_f["verts"]:
+                    v.co += Vector((fx, fy, fz))
+            fm = bpy.data.meshes.new(f"{tname}_Camellias")
+            bm_fl.to_mesh(fm)
+            bm_fl.free()
+            fo = bpy.data.objects.new(f"{tname}_Camellias", fm)
+            fo.data.materials.append(mats["CamelliaRed"])
+            link_to_collection(fo, col)
+            add_uvs(fo)
+
+    # Lush Coastal Garden Trees framing Left & Right borders (keeping central ocean view wide open!)
     foreground_trees = [
-        ((-7.4, 8.2), 4.4, 22, 0),
-        ((7.2, 8.4), 4.6, -38, 1),
-        ((-5.8, 6.9), 3.7, 110, 2),
-        ((4.9, 6.8), 3.9, -75, 3),
-        ((-6.5, -4.8), 3.8, 15, 4),
-        ((-0.9, -6.2), 4.2, 82, 0),
-        ((7.4, -4.8), 4.3, 140, 1),
-        ((-9.6, 11.4), 5.0, 52, 2),
-        ((9.8, 11.8), 4.8, -18, 3),
+        ((-8.2, 8.2), 4.5, 22, 0, True),
+        ((9.2, 8.4), 4.6, -38, 1, True),
+        ((-6.2, 6.8), 3.7, 110, 2, True),
+        ((6.4, 6.9), 3.8, -75, 3, True),
+        ((-6.5, -4.8), 3.8, 15, 4, False),
+        ((-0.9, -6.2), 4.2, 82, 0, False),
+        ((7.4, -4.8), 4.3, 140, 1, False),
+        ((-12.5, 12.2), 5.0, 52, 2, True),
+        ((14.5, 12.8), 4.8, -18, 3, True),
+        ((-21.0, 19.5), 4.6, 40, 1, True),
+        ((24.5, 20.5), 4.7, -55, 0, True),
+        ((-19.0, 33.5), 4.4, 88, 3, False),
+        ((24.0, 33.0), 4.5, -28, 2, False),
     ]
-    for tidx, ((tx, ty), th, tyaw, tvar) in enumerate(foreground_trees):
+    for tidx, ((tx, ty), th, tyaw, tvar, has_cam) in enumerate(foreground_trees):
         tz = hill_z(tx, ty) if ty > 5.0 else -0.24
-        spawn_lush_jeju_tree(f"JejuGardenTree_{tidx:02d}", (tx, ty, tz), th, tyaw, tvar)
+        spawn_lush_jeju_tree(f"JejuGardenTree_{tidx:02d}", (tx, ty, tz), th, tyaw, tvar, has_camellias=has_cam)
 
-    # Low-Poly Intact Poly Haven CC0 Shrubs along Stone Wall & Courtyard (strictly outside all exterior walls!)
+    # Compact Poly Haven CC0 Shrubs along Stone Wall & Courtyard (strictly outside all exterior walls!)
     foreground_shrubs = [
         ("shrub_03", (-2.1, 5.65), 0.72, 12),
         ("shrub_03", (0.4, 5.72), 0.65, 88),
@@ -2830,31 +3119,34 @@ def build_jeju_vista(col, mats):
         fz = hill_z(fx, fy) if fy > 5.0 else -0.24
         import_cc0_prop(mid, col, f"CC0_GardenShrub_{fidx:02d}", (fx, fy, fz), target_height=fh, rot_deg=(0, 0, fyaw), max_tris=2600, is_foliage=True, do_outline=False, reuse_mesh=True)
 
-    # 18 Mid & Far Hillside Village Trees across lanes
-    for tidx in range(18):
-        tx_pos = rng.uniform(-32.0, 32.0)
-        ty_pos = rng.uniform(11.0, 56.0)
-        tz_pos = hill_z(tx_pos, ty_pos)
-        th = rng.uniform(3.6, 5.4)
-        spawn_lush_jeju_tree(f"JejuVillageTree_{tidx:02d}", (tx_pos, ty_pos, tz_pos), th, rng.uniform(0, 360), tidx % 5)
-
-    # Utility Poles + Draped Catenary Power Lines!
-    pole_coords = [(-16.0, 18.0), (-6.0, 21.5), (4.5, 22.5), (15.5, 21.0), (25.0, 23.0)]
+    # Vintage Korean Roadview Utility Poles + Transformers + Glowing Sodium Streetlamps along Coastal Road!
+    pole_coords = [(-18.5, 19.0), (-8.5, 22.0), (14.5, 21.5), (25.5, 23.0)]
     pole_tops = []
     for pidx, (px, py) in enumerate(pole_coords):
         pz = hill_z(px, py)
-        create_cylinder(f"UtilityPole_{pidx:02d}", col, (px, py, pz + 3.2), 0.10, 6.4, mats["MetalDark"], segs=10)
-        create_box(f"UtilityPole_Arm_{pidx:02d}", col, (px, py, pz + 5.8), (1.4, 0.08, 0.08), mats["MetalDark"])
-        pole_tops.append(Vector((px, py, pz + 5.8)))
+        create_cylinder(f"UtilityPole_{pidx:02d}", col, (px, py, pz + 3.1), 0.10, 6.2, mats["MetalDark"], segs=10, radius2=0.072)
+        create_box(f"UtilityPole_Arm_{pidx:02d}", col, (px, py, pz + 5.6), (1.35, 0.08, 0.08), mats["MetalDark"])
+        for ins_x in (-0.48, 0.0, 0.48):
+            create_cylinder(f"UtilityPole_Insulator_{pidx:02d}_{ins_x:+.1f}", col, (px + ins_x, py, pz + 5.70), 0.030, 0.11, mats["CeramicWhite"], segs=8)
+        if pidx in (1, 2):
+            create_cylinder(f"UtilityPole_Transformer_{pidx:02d}", col, (px + 0.26, py + 0.05, pz + 4.78), 0.16, 0.48, mats["SteelAnthracite"], segs=12)
+        create_tube_polyline(
+            f"StreetLamp_Arm_{pidx:02d}", col,
+            [Vector((px, py, pz + 4.35)), Vector((px, py - 0.52, pz + 4.66)), Vector((px, py - 0.98, pz + 4.60))],
+            0.020, mats["MetalDark"], segs=6,
+        )
+        create_box(f"StreetLamp_Hood_{pidx:02d}", col, (px, py - 1.00, pz + 4.62), (0.18, 0.30, 0.065), mats["MetalDark"], bevel=0.014)
+        create_sphere(f"StreetLamp_Bulb_{pidx:02d}", col, (px, py - 1.00, pz + 4.55), (0.10, 0.14, 0.055), mats["StreetLampGlow"], subdiv=1)
+        pole_tops.append(Vector((px, py, pz + 5.66)))
     for i in range(len(pole_tops) - 1):
         p0, p1 = pole_tops[i], pole_tops[i + 1]
-        for wire_off in (-0.45, 0.45):
+        for wire_off, sag_amt in ((-0.48, 0.50), (0.48, 0.48)):
             pts = []
             for k in range(7):
                 t = k / 6.0
-                pt = p0.lerp(p1, t) + Vector((0, wire_off, -0.55 * math.sin(math.pi * t)))
+                pt = p0.lerp(p1, t) + Vector((0, wire_off, -sag_amt * math.sin(math.pi * t)))
                 pts.append(pt)
-            create_tube_polyline(f"PowerWire_{i}_{wire_off:.1f}", col, pts, 0.015, mats["MetalDark"], segs=5)
+            create_tube_polyline(f"PowerWire_{i}_{wire_off:.2f}", col, pts, 0.013, mats["MetalDark"], segs=5)
 
 
 # =====================================================================

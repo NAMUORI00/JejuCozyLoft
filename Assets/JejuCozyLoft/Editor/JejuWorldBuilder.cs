@@ -95,17 +95,19 @@ namespace JejuCozyLoft.Editor
             // Interior Kill-Zone Collider ensuring Rain/Snow/Petals/Fireflies appear strictly OUTDOORS
             BoxCollider interiorKillBox = BuildInteriorParticleKillCollider(worldRoot);
 
-            // Weather-Reactive Outdoor Atmospheric Particle Layers + Rain Overlay (Zero indoor clutter!)
+            // Weather-Reactive Outdoor Atmospheric Particle Layers + Rain Overlay + Distant Coastal Wave Mist (Zero indoor clutter!)
             ParticleSystem rainPs = CreateRainParticles(deckBounds, loungeCenter, mats["ParticleRain"], interiorKillBox);
             ParticleSystem rainMistPs = CreateRainSplashMist(deckBounds, loungeCenter, mats["ParticleMist"], interiorKillBox);
             ParticleSystem snowPs = CreateSnowParticles(deckBounds, loungeCenter, mats["ParticleSnow"], interiorKillBox);
             GameObject rainOverlay = CreateRainWindowOverlay(worldRoot.transform, deckBounds, loungeCenter, mats["JejuWindowRain"]);
             ParticleSystem fireflyPs = CreateFirefliesParticles(deckBounds, loungeCenter, mats["ParticleFirefly"], interiorKillBox);
             ParticleSystem petalPs = CreateBreezePetalsParticles(deckBounds, loungeCenter, mats["ParticlePetal"], interiorKillBox);
+            ParticleSystem coastalSurfPs, breakwaterSprayPs;
+            CreateCoastalWaveParticles(worldRoot, deckBounds, loungeCenter, mats["ParticleCoastalMist"], out coastalSurfPs, out breakwaterSprayPs);
 
-            // Ambient Audio
-            AudioSource rainSrc, cricketsSrc, breezeSrc, bgmSrc;
-            CreateAudioRig(loungeCenter, deckBounds.center, out rainSrc, out cricketsSrc, out breezeSrc, out bgmSrc);
+            // Distant Spatial Coastal & Outdoor Ambient Audio
+            AudioSource rainSrc, cricketsSrc, breezeSrc, oceanWavesSrc, bgmSrc;
+            CreateAudioRig(loungeCenter, deckBounds, out rainSrc, out cricketsSrc, out breezeSrc, out oceanWavesSrc, out bgmSrc);
 
             // Controllers Holder
             GameObject systemsRoot = new GameObject("JejuSystems");
@@ -163,7 +165,8 @@ namespace JejuCozyLoft.Editor
                 mats["Mat_WoodDeck"], mats["Mat_JejuBasalt_Outdoor"],
                 mats["Mat_RoofTile_Dark"], mats["Mat_RoofTile_Blue"],
                 mats["Mat_RoofTile_Orange"], mats["Mat_RoofTile_Green"],
-                mats["Mat_HillsideGrass"], mats["Mat_OreumFar"]
+                mats["Mat_HillsideGrass"], mats["Mat_OreumFar"],
+                mats["Mat_CobbleLane"], mats["Mat_SeaFar"]
             };
 
             // Wire Controller Fields & Flush Proxy Serialization
@@ -176,6 +179,9 @@ namespace JejuCozyLoft.Editor
             timeCtrl.dustMotesParticles = null;
             timeCtrl.firefliesParticles = fireflyPs;
             timeCtrl.breezePetalsParticles = petalPs;
+            timeCtrl.coastalSurfMistParticles = coastalSurfPs;
+            timeCtrl.breakwaterSprayParticles = breakwaterSprayPs;
+            timeCtrl.coastalSprayMaterial = mats["ParticleCoastalMist"];
             timeCtrl.rainWindowOverlay = rainOverlay;
             timeCtrl.villageWindowMaterial = mats["Mat_VillageWindows"];
             timeCtrl.outdoorWeatherMaterials = outdoorMats;
@@ -185,6 +191,7 @@ namespace JejuCozyLoft.Editor
             timeCtrl.rainAudio = rainSrc;
             timeCtrl.cricketsAudio = cricketsSrc;
             timeCtrl.breezeAudio = breezeSrc;
+            timeCtrl.oceanWavesAudio = oceanWavesSrc;
             timeCtrl.statusLabel = weatherStatusTxt;
             timeCtrl.clockLabel = clockTxt;
             timeCtrl.weatherButtonLabel = weatherBtnTxt;
@@ -590,12 +597,33 @@ namespace JejuCozyLoft.Editor
             MakeOutdoor("Mat_RoofTile_Blue", new Color(0.40f, 0.62f, 0.86f), "roof_tiles_diff.jpg", null, 0.20f, 0.18f, 0.45f);
             MakeOutdoor("Mat_RoofTile_Orange", new Color(0.90f, 0.54f, 0.36f), "roof_tiles_diff.jpg", null, 0.20f, 0.18f, 0.45f);
             MakeOutdoor("Mat_RoofTile_Green", new Color(0.38f, 0.66f, 0.50f), "roof_tiles_diff.jpg", null, 0.20f, 0.18f, 0.45f);
-            MakeOutdoor("Mat_HillsideGrass", new Color(0.28f, 0.42f, 0.24f), null, null, 0.08f, 0.18f, 0.24f);
-            MakeOutdoor("Mat_OreumFar", new Color(0.30f, 0.35f, 0.44f), null, null, 0.06f, 0.22f, 0.12f);
-            MakeLil("Mat_SeaFar", lilOpaque, new Color(0.24f, 0.38f, 0.50f), null, null, 0.18f, true, 0.78f, 0.1f, true);
+            MakeOutdoor("Mat_HillsideGrass", new Color(0.76f, 0.86f, 0.72f), "jeju_hillside_grass_diff.png", null, 0.10f, 0.18f, 0.24f);
+            MakeOutdoor("Mat_OreumFar", new Color(0.68f, 0.76f, 0.84f), "jeju_oreum_mountain_diff.png", null, 0.08f, 0.22f, 0.12f);
+            MakeOutdoor("Mat_CobbleLane", new Color(0.72f, 0.74f, 0.78f), "jeju_cobble_lane_diff.png", null, 0.28f, 0.18f, 0.55f);
+
+            Shader seaShader = FindShaderOr("JejuCozyLoft/JejuCinemaSea", "Standard");
+            Material seaMat = LoadOrCreateMat($"{BasePath}/Materials/Mat_SeaFar.mat", seaShader);
+            seaMat.shader = seaShader;
+            seaMat.SetColor("_DeepColor", new Color(0.06f, 0.15f, 0.26f, 1f));
+            seaMat.SetColor("_ShallowColor", new Color(0.18f, 0.38f, 0.52f, 1f));
+            seaMat.SetColor("_SkyTint", new Color(0.76f, 0.54f, 0.40f, 1f));
+            seaMat.SetFloat("_Wetness", 0f);
+            seaMat.SetFloat("_SnowAmount", 0f);
+            seaMat.SetFloat("_RainIntensity", 0f);
+            EditorUtility.SetDirty(seaMat);
+            dict["Mat_SeaFar"] = seaMat;
+
             MakeLil("Mat_FoliageGreen", lilOpaque, new Color(0.24f, 0.45f, 0.22f), null, null, 0.25f, true, 0.16f, 0f, false, true, null, false, true);
             MakeLil("Mat_FoliageDark", lilOpaque, new Color(0.15f, 0.32f, 0.16f), null, null, 0.26f, true, 0.14f, 0f, false, true, null, false, true);
             MakeLil("Mat_FoliageLight", lilOpaque, new Color(0.34f, 0.54f, 0.26f), null, null, 0.22f, true, 0.18f, 0f, false, true, null, false, true);
+            MakeLil("Mat_CamelliaRed", lilOpaque, new Color(0.84f, 0.18f, 0.22f), null, null, 0.18f, true, 0.28f, 0f, false, true);
+            MakeLil("Mat_PampasGold", lilOpaque, new Color(0.88f, 0.80f, 0.62f), null, null, 0.16f, true, 0.14f, 0f, false, true, null, false, true);
+            MakeLil("Mat_BuckwheatWhite", lilOpaque, new Color(0.88f, 0.89f, 0.85f), null, null, 0.16f, true, 0.14f, 0f, false, true);
+            dict["Mat_BuckwheatWhite"].SetFloat("_LightMinLimit", 0.06f);
+            EditorUtility.SetDirty(dict["Mat_BuckwheatWhite"]);
+            MakeLil("Mat_FilamentPLA", lilOpaque, new Color(0.32f, 0.34f, 0.38f), null, null, 0.20f, true, 0.34f, 0.05f, false);
+            MakeLil("Mat_ChargeAmberLED", lilOpaque, new Color(1.0f, 0.60f, 0.14f), null, null, 0f, false, 0.5f, 0f, false, false, new Color(1.45f, 0.72f, 0.14f));
+            MakeLil("Mat_StreetLampGlow", lilOpaque, new Color(1.0f, 0.88f, 0.58f), null, null, 0f, false, 0.4f, 0f, false, false, new Color(1.55f, 1.12f, 0.52f));
 
             // Stylized Hero Props & Soft Textiles (delicate lilToonOutline)
             MakeLil("Mat_CushionA", lilOutline, new Color(0.86f, 0.56f, 0.38f), "woven_fabric_diff.jpg", "woven_fabric_norm.jpg", 0.22f, true, 0.12f, 0f, false, false, null, true);
@@ -720,7 +748,8 @@ namespace JejuCozyLoft.Editor
                 ("ParticleSnow",    particleAlpha, "fx_snowflake.png"),
                 ("ParticleDust",    particleAdd,   "fx_soft_glow.png"),
                 ("ParticleFirefly", particleAdd,   "fx_soft_glow.png"),
-                ("ParticlePetal",   particleAlpha, "fx_petal_leaf.png")
+                ("ParticlePetal",   particleAlpha, "fx_petal_leaf.png"),
+                ("ParticleCoastalMist", particleAlpha, "fx_soft_glow.png")
             })
             {
                 string pp = $"{BasePath}/Materials/{pspec.Item1}.mat";
@@ -1344,13 +1373,100 @@ namespace JejuCozyLoft.Editor
             return ps;
         }
 
+        private static void CreateCoastalWaveParticles(
+            GameObject worldRoot, Bounds deckBounds, Vector3 loungeCenter, Material coastalMistMat,
+            out ParticleSystem surfMistPs, out ParticleSystem breakwaterSprayPs)
+        {
+            Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
+
+            // Locate actual Unity world positions of the ocean shoreline & coastal breakwater
+            Vector3 shorePos = deckBounds.center + deckOut * 34.0f + new Vector3(0f, -6.3f, 0f);
+            GameObject seaObj = FindDescendantExact(worldRoot, "Jeju_Sea_Far");
+            if (seaObj != null && seaObj.GetComponent<MeshRenderer>() != null)
+            {
+                Bounds sb = seaObj.GetComponent<MeshRenderer>().bounds;
+                // Shoreline edge closest to our terrace along deckOut
+                float nearZ = Vector3.Dot(deckOut, Vector3.forward) >= 0f ? sb.min.z + 2.2f : sb.max.z - 2.2f;
+                shorePos = new Vector3(deckBounds.center.x, sb.center.y + 0.45f, nearZ);
+            }
+
+            Vector3 bwPos = shorePos + deckOut * 16.5f + new Vector3(-11.0f, 0.35f, 0f);
+            GameObject bwObj = FindDescendantExact(worldRoot, "Jeju_Breakwater");
+            if (bwObj != null && bwObj.GetComponent<MeshRenderer>() != null)
+            {
+                Bounds bwb = bwObj.GetComponent<MeshRenderer>().bounds;
+                bwPos = bwb.center + new Vector3(0f, 0.55f, 0f);
+            }
+
+            // 1. Distant Shoreline Wave Surf Mist (gentle rolling spray rising along Jeju basalt coast)
+            GameObject goSurf = new GameObject("Coastal_WaveSurf_Mist");
+            goSurf.transform.position = shorePos;
+            surfMistPs = goSurf.AddComponent<ParticleSystem>();
+            var sm = surfMistPs.main;
+            sm.loop = true;
+            sm.playOnAwake = true;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(4.6f, 7.2f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.28f, 0.65f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(2.8f, 5.2f);
+            sm.startColor = new Color(0.92f, 0.96f, 0.99f, 0.16f);
+            sm.maxParticles = 42;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            ApplyAlphaFadeOverLifetime(surfMistPs, Color.white);
+            var sem = surfMistPs.emission;
+            sem.rateOverTime = OrganicWaveCurve(6.5f);
+            var ssh = surfMistPs.shape;
+            ssh.shapeType = ParticleSystemShapeType.Box;
+            ssh.scale = new Vector3(54.0f, 0.5f, 4.2f);
+            ssh.rotation = new Vector3(-78f, 0f, 0f);
+            var svol = surfMistPs.velocityOverLifetime;
+            svol.enabled = true;
+            svol.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.55f);
+            svol.y = new ParticleSystem.MinMaxCurve(0.18f, 0.45f);
+            svol.z = new ParticleSystem.MinMaxCurve(-0.45f, -0.15f);
+            var ssz = surfMistPs.sizeOverLifetime;
+            ssz.enabled = true;
+            ssz.size = new ParticleSystem.MinMaxCurve(1.0f, AnimationCurve.EaseInOut(0f, 0.45f, 1f, 1.45f));
+            surfMistPs.GetComponent<ParticleSystemRenderer>().material = coastalMistMat;
+            surfMistPs.Play();
+
+            // 2. Distant Breakwater & Lighthouse Wave-Crash Spray (intermittent rhythmic coastal splashes!)
+            GameObject goBw = new GameObject("Coastal_Breakwater_Spray");
+            goBw.transform.position = bwPos;
+            breakwaterSprayPs = goBw.AddComponent<ParticleSystem>();
+            var bm = breakwaterSprayPs.main;
+            bm.loop = true;
+            bm.playOnAwake = true;
+            bm.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 4.4f);
+            bm.startSpeed = new ParticleSystem.MinMaxCurve(0.85f, 1.85f);
+            bm.startSize = new ParticleSystem.MinMaxCurve(1.8f, 3.6f);
+            bm.startColor = new Color(0.95f, 0.98f, 1.0f, 0.20f);
+            bm.gravityModifier = 0.08f;
+            bm.maxParticles = 30;
+            bm.simulationSpace = ParticleSystemSimulationSpace.World;
+            ApplyAlphaFadeOverLifetime(breakwaterSprayPs, Color.white);
+            var bem = breakwaterSprayPs.emission;
+            bem.rateOverTime = OrganicWaveCurve(5.2f);
+            var bsh = breakwaterSprayPs.shape;
+            bsh.shapeType = ParticleSystemShapeType.Box;
+            bsh.scale = new Vector3(15.5f, 0.6f, 2.8f);
+            bsh.rotation = new Vector3(-84f, 0f, 0f);
+            var bsz = breakwaterSprayPs.sizeOverLifetime;
+            bsz.enabled = true;
+            bsz.size = new ParticleSystem.MinMaxCurve(1.0f, AnimationCurve.EaseInOut(0f, 0.42f, 1f, 1.50f));
+            breakwaterSprayPs.GetComponent<ParticleSystemRenderer>().material = coastalMistMat;
+            breakwaterSprayPs.Play();
+        }
+
         private static void CreateAudioRig(
-            Vector3 loungeCenter, Vector3 deckCenter,
+            Vector3 loungeCenter, Bounds deckBounds,
             out AudioSource rainSrc, out AudioSource cricketsSrc,
-            out AudioSource breezeSrc, out AudioSource bgmSrc)
+            out AudioSource breezeSrc, out AudioSource oceanWavesSrc, out AudioSource bgmSrc)
         {
             GameObject audRoot = new GameObject("JejuAudio");
-            AudioSource MakeLoop(string name, string file, Vector3 pos, float spatial, float vol)
+            Vector3 deckCenter = deckBounds.center;
+            Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
+
+            AudioSource MakeLoop(string name, string file, Vector3 pos, float spatial, float vol, float minDist, float maxDist, float spread)
             {
                 GameObject go = new GameObject(name);
                 go.transform.SetParent(audRoot.transform);
@@ -1360,14 +1476,21 @@ namespace JejuCozyLoft.Editor
                 s.loop = true;
                 s.playOnAwake = true;
                 s.spatialBlend = spatial;
-                s.maxDistance = 18f;
+                s.rolloffMode = AudioRolloffMode.Logarithmic;
+                s.minDistance = minDist;
+                s.maxDistance = maxDist;
+                s.spread = spread;
+                s.dopplerLevel = 0f;
                 s.volume = vol;
                 return s;
             }
-            rainSrc = MakeLoop("Audio_Rain", "ambient_rain.wav", deckCenter + Vector3.up * 1.4f, 0.35f, 0.0f);
-            cricketsSrc = MakeLoop("Audio_Crickets", "ambient_night_crickets.wav", deckCenter + Vector3.up * 1.0f, 0.45f, 0.1f);
-            breezeSrc = MakeLoop("Audio_JejuBreeze", "ambient_jeju_breeze.wav", deckCenter + Vector3.up * 1.6f, 0.25f, 0.22f);
-            bgmSrc = MakeLoop("Audio_CozyLofiBGM", "bgm_cozy_lofi.wav", loungeCenter + Vector3.up * 1.2f, 0.0f, 0.16f);
+            // Outdoor weather & nature sounds placed naturally outside beyond the veranda so they sound soft indoors and open up on the terrace!
+            rainSrc = MakeLoop("Audio_Rain", "ambient_rain.wav", deckCenter + deckOut * 3.8f + Vector3.up * 2.2f, 0.68f, 0.0f, 4.5f, 34f, 92f);
+            cricketsSrc = MakeLoop("Audio_Crickets", "ambient_night_crickets.wav", deckCenter + deckOut * 6.5f + Vector3.up * 0.8f, 0.76f, 0.1f, 5.5f, 38f, 105f);
+            breezeSrc = MakeLoop("Audio_JejuBreeze", "ambient_jeju_breeze.wav", deckCenter + deckOut * 5.2f + Vector3.up * 2.4f, 0.62f, 0.18f, 5.0f, 38f, 100f);
+            // Distant Jeju Ocean Surf placed far out along the coastal slope with wide horizon stereo spread & logarithmic distance attenuation!
+            oceanWavesSrc = MakeLoop("Audio_OceanWaves_Distant", "ambient_ocean_waves_distant.wav", deckCenter + deckOut * 22.0f + Vector3.up * -1.8f, 0.88f, 0.22f, 12.5f, 72f, 120f);
+            bgmSrc = MakeLoop("Audio_CozyLofiBGM", "bgm_cozy_lofi.wav", loungeCenter + Vector3.up * 1.2f, 0.0f, 0.16f, 2f, 20f, 0f);
         }
 
         // =================================================================
@@ -2242,11 +2365,38 @@ namespace JejuCozyLoft.Editor
             Camera profCam = profCamObj.AddComponent<Camera>();
             profCam.enabled = false;
             profCam.clearFlags = CameraClearFlags.SolidColor;
-            profCam.backgroundColor = new Color(0.15f, 0.13f, 0.11f, 1f);
-            profCam.fieldOfView = 26f;
-            profCam.nearClipPlane = 0.05f;
-            profCam.farClipPlane = 6.0f;
+            profCam.backgroundColor = new Color(0.16f, 0.14f, 0.12f, 1f);
+            profCam.fieldOfView = 27f;
+            profCam.nearClipPlane = 0.03f;
+            profCam.farClipPlane = 1.6f;
+            profCam.cullingMask = (1 << 18);
             profCam.targetTexture = portraitRt;
+
+            GameObject fillLightObj = new GameObject("AvatarProfile_StudioLight");
+            fillLightObj.transform.SetParent(profCamObj.transform, false);
+            Light fillLight = fillLightObj.AddComponent<Light>();
+            fillLight.type = LightType.Point;
+            fillLight.range = 3.0f;
+            fillLight.intensity = 0.85f;
+            fillLight.color = new Color(1.0f, 0.96f, 0.90f);
+            fillLight.shadows = LightShadows.None;
+            fillLight.cullingMask = (1 << 18) | (1 << 9);
+            fillLight.enabled = false;
+
+            RenderTexture[] rowRts = new RenderTexture[6];
+            for (int r = 0; r < 6; r++)
+            {
+                string rowRtPath = $"{BasePath}/Textures/AvatarRow_RT_{r}.renderTexture";
+                RenderTexture rrt = AssetDatabase.LoadAssetAtPath<RenderTexture>(rowRtPath);
+                if (rrt == null)
+                {
+                    rrt = new RenderTexture(128, 128, 16, RenderTextureFormat.ARGB32);
+                    rrt.name = "AvatarRow_RT_" + r;
+                    AssetDatabase.CreateAsset(rrt, rowRtPath);
+                }
+                rowRts[r] = rrt;
+            }
+            AssetDatabase.SaveAssets();
 
             GameObject canvasObj = new GameObject("Entry_RosterPanel_Canvas");
             canvasObj.transform.position = rosterPanelBounds.center + inward * 0.018f;
@@ -2272,9 +2422,9 @@ namespace JejuCozyLoft.Editor
             Color slateInk = new Color(0.78f, 0.86f, 0.92f);
 
             MakeLabel(canvasObj.transform, font, "RosterTitle", "GUEST ROSTER  ·  입실자 현황 & 프로필", new Vector2(-190f, 286f), new Vector2(620f, 44f), 26, FontStyle.Bold, creamInk);
-            Text countHeaderTxt = MakeLabel(canvasObj.transform, font, "CountHeader", "접속 중  ·  실시간 플랫폼 & 아바타 동기화", new Vector2(290f, 286f), new Vector2(460f, 40f), 20, FontStyle.Bold, goldInk);
+            Text countHeaderTxt = MakeLabel(canvasObj.transform, font, "CountHeader", "접속 중  ·  아바타 얼굴 자동 인식", new Vector2(290f, 286f), new Vector2(460f, 40f), 20, FontStyle.Bold, goldInk);
 
-            // Left Profile Card (Live Avatar Portrait + Platform + Nickname + Eye Height Specs)
+            // Left Profile Card (Auto-Captured Live Avatar Face Portrait + Platform + Nickname + Eye Height Specs)
             GameObject portObj = new GameObject("ProfilePortraitFrame");
             portObj.transform.SetParent(canvasObj.transform, false);
             RectTransform prt = portObj.AddComponent<RectTransform>();
@@ -2284,20 +2434,21 @@ namespace JejuCozyLoft.Editor
             rawPort.texture = fallbackAvatarTex != null ? (Texture)fallbackAvatarTex : portraitRt;
 
             Text nickTxt = MakeLabel(canvasObj.transform, font, "ProfileNick", "Local Guest", new Vector2(-295f, -54f), new Vector2(360f, 40f), 25, FontStyle.Bold, creamInk);
-            Text badgeTxt = MakeLabel(canvasObj.transform, font, "ProfileBadges", "INSTANCE VISITOR", new Vector2(-295f, -94f), new Vector2(360f, 30f), 17, FontStyle.Bold, goldInk);
+            Text badgeTxt = MakeLabel(canvasObj.transform, font, "ProfileBadges", "INSTANCE VISITOR · AUTO FACE", new Vector2(-295f, -94f), new Vector2(360f, 30f), 17, FontStyle.Bold, goldInk);
             Text platTxt = MakeLabel(canvasObj.transform, font, "ProfilePlatform", "플랫폼: PC · VR / DESK", new Vector2(-295f, -132f), new Vector2(360f, 30f), 19, FontStyle.Normal, slateInk);
-            Text specTxt = MakeLabel(canvasObj.transform, font, "ProfileSpecs", "아바타 신장 · 체류 시간", new Vector2(-295f, -168f), new Vector2(360f, 30f), 18, FontStyle.Normal, new Color(0.80f, 0.88f, 0.78f));
+            Text specTxt = MakeLabel(canvasObj.transform, font, "ProfileSpecs", "아바타 신장 · 체류 시간 · AUTO", new Vector2(-295f, -168f), new Vector2(360f, 30f), 18, FontStyle.Normal, new Color(0.80f, 0.88f, 0.78f));
 
             MakeUdonButton(canvasObj.transform, font, "다음 유저 ▸", new Vector2(-385f, -242f), new Vector2(165f, 52f), new Color(0.25f, 0.36f, 0.44f), rosterCtrl, "NextPlayerProfile", pillSprite);
-            MakeUdonButton(canvasObj.transform, font, "프로필 촬영", new Vector2(-200f, -242f), new Vector2(165f, 52f), new Color(0.45f, 0.35f, 0.23f), rosterCtrl, "RefreshProfileNow", pillSprite);
+            MakeUdonButton(canvasObj.transform, font, "내 프로필", new Vector2(-200f, -242f), new Vector2(165f, 52f), new Color(0.45f, 0.35f, 0.23f), rosterCtrl, "SelectMyProfile", pillSprite);
 
-            // Right Connected Player List (6 interactive rows + page button)
+            // Right Connected Player List (6 interactive rows with live mini avatar face thumbnails + page button)
             Text[] rowTexts = new Text[6];
             Image[] rowBgs = new Image[6];
+            RawImage[] rowPortraits = new RawImage[6];
             float[] rowYs = { 164f, 100f, 36f, -28f, -92f, -156f };
             for (int r = 0; r < 6; r++)
             {
-                string defaultRow = r == 0 ? "[1] [PC · VR]  입실 시 자동 표시  ·  신발장 스폰" : "";
+                string defaultRow = r == 0 ? "[PC · VR]  입실 시 얼굴 프로필 자동 표시" : "";
                 Text rTxt = MakeUdonButton(
                     canvasObj.transform, font, defaultRow,
                     new Vector2(205f, rowYs[r]), new Vector2(590f, 52f),
@@ -2307,10 +2458,25 @@ namespace JejuCozyLoft.Editor
                 rTxt.fontStyle = FontStyle.Normal;
                 rTxt.alignment = TextAnchor.MiddleLeft;
                 RectTransform lrt = rTxt.GetComponent<RectTransform>();
-                lrt.offsetMin = new Vector2(18f, 4f);
+                lrt.offsetMin = new Vector2(64f, 4f);
                 lrt.offsetMax = new Vector2(-12f, -4f);
+
+                // Mini 44x44 live auto-captured avatar face thumbnail inside left side of each row
+                GameObject thumbObj = new GameObject("RowThumb_" + r);
+                thumbObj.transform.SetParent(rTxt.transform.parent, false);
+                RectTransform trt = thumbObj.AddComponent<RectTransform>();
+                trt.anchorMin = new Vector2(0f, 0.5f);
+                trt.anchorMax = new Vector2(0f, 0.5f);
+                trt.pivot = new Vector2(0.5f, 0.5f);
+                trt.anchoredPosition = new Vector2(32f, 0f);
+                trt.sizeDelta = new Vector2(42f, 42f);
+                RawImage rowRaw = thumbObj.AddComponent<RawImage>();
+                rowRaw.texture = fallbackAvatarTex != null ? (Texture)fallbackAvatarTex : rowRts[r];
+                rowRaw.enabled = (r == 0);
+
                 rowTexts[r] = rTxt;
                 rowBgs[r] = rTxt.transform.parent.GetComponent<Image>();
+                rowPortraits[r] = rowRaw;
             }
 
             Text pageTxt = MakeLabel(canvasObj.transform, font, "PageIndicator", "1 / 1", new Vector2(85f, -242f), new Vector2(160f, 44f), 20, FontStyle.Bold, goldInk);
@@ -2321,12 +2487,15 @@ namespace JejuCozyLoft.Editor
             rosterCtrl.fallbackPortraitTexture = fallbackAvatarTex;
             rosterCtrl.portraitRenderTexture = portraitRt;
             rosterCtrl.profileSnapshotCamera = profCam;
+            rosterCtrl.profileFillLight = fillLight;
             rosterCtrl.profileNicknameLabel = nickTxt;
             rosterCtrl.profileBadgesLabel = badgeTxt;
             rosterCtrl.profilePlatformLabel = platTxt;
             rosterCtrl.profileAvatarSpecLabel = specTxt;
             rosterCtrl.rowTextSlots = rowTexts;
             rosterCtrl.rowBackgrounds = rowBgs;
+            rosterCtrl.rowPortraitImages = rowPortraits;
+            rosterCtrl.rowPortraitRTs = rowRts;
             rosterCtrl.pageIndicatorLabel = pageTxt;
         }
 
@@ -2454,6 +2623,18 @@ namespace JejuCozyLoft.Editor
             Vector3 deckSide = Vector3.Cross(Vector3.up, deckOut).normalized;
             Vector3 heroPos = new Vector3(loungeCenter.x, 1.50f, loungeCenter.z) - deckOut * 2.05f - deckSide * 1.45f;
             Vector3 heroTarget = new Vector3(deckBounds.center.x - 0.10f, loungeCenter.y + 1.25f, deckBounds.center.z - 0.25f);
+
+            // Pre-warm distant coastal wave surf mist & breakwater spray for screenshot capture
+            foreach (string cName in new[] { "Coastal_WaveSurf_Mist", "Coastal_Breakwater_Spray" })
+            {
+                GameObject cGo = GameObject.Find(cName);
+                ParticleSystem cPs = cGo != null ? cGo.GetComponent<ParticleSystem>() : null;
+                if (cPs != null)
+                {
+                    cPs.Simulate(4.2f, true, true);
+                    cPs.Play();
+                }
+            }
 
             // 1. Sunset Eye-Comfort Default (Wide Spacious Open Carpet Living Room + Kitchen Island + Cafe Glass Doors + 2F Bunk Loft!)
             ApplyPresetToMaterialForCapture(skyMat, outdoorMats, villageWinMat, sunComfort, sunHighSpec, 17.80f, 0f, 0f);

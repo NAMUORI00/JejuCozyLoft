@@ -265,11 +265,50 @@ def gen_washer_chime() -> list[float]:
     return buf
 
 
+def gen_distant_ocean_waves(duration_sec: float = 18.0) -> list[float]:
+    """Distant Jeju coastal ocean surf: warm air-absorbed low-passed swells rolling across the hillside."""
+    rng = random.Random(2028)
+    n = int(duration_sec * SAMPLE_RATE)
+    buf = [0.0] * n
+    # Multi-stage cascaded low-pass filters simulate long-distance atmospheric HF absorption (~450-850 Hz)
+    lp_sub1, lp_sub2 = 0.0, 0.0
+    lp_mid1, lp_mid2, lp_mid3 = 0.0, 0.0, 0.0
+    lp_foam1, lp_foam2 = 0.0, 0.0
+    for i in range(n):
+        t = i / float(SAMPLE_RATE)
+        w = rng.uniform(-1.0, 1.0)
+        # Sub-bass distant coastal swell rumble
+        lp_sub1 = lp_sub1 * 0.992 + w * 0.008
+        lp_sub2 = lp_sub2 * 0.985 + lp_sub1 * 0.015
+        # Warm distant surf body (heavy air-absorbed low-pass)
+        lp_mid1 = lp_mid1 * 0.945 + w * 0.055
+        lp_mid2 = lp_mid2 * 0.920 + lp_mid1 * 0.080
+        lp_mid3 = lp_mid3 * 0.880 + lp_mid2 * 0.120
+        # Faint distant foam sigh (softened high-mid, never harsh hiss)
+        lp_foam1 = lp_foam1 * 0.78 + w * 0.22
+        lp_foam2 = lp_foam2 * 0.82 + (lp_foam1 - lp_mid2) * 0.18
+
+        # Two overlapping asymmetric natural ocean wave cycles (period 9.0s & 6.0s -> exact loop in 18.0s!)
+        ph1 = (t / 9.0) % 1.0
+        swell1 = math.pow(math.sin(math.pi * ph1), 1.65)
+        crest1 = math.exp(-((ph1 - 0.56) ** 2) / 0.022)
+
+        ph2 = ((t + 3.8) / 6.0) % 1.0
+        swell2 = math.pow(math.sin(math.pi * ph2), 1.90) * 0.58
+        crest2 = math.exp(-((ph2 - 0.52) ** 2) / 0.026) * 0.52
+
+        body_env = 0.30 + 0.52 * swell1 + 0.34 * swell2
+        crest_env = 0.14 + 0.65 * crest1 + 0.45 * crest2
+        buf[i] = lp_sub2 * (2.60 * body_env) + lp_mid3 * (1.85 * body_env) + lp_foam2 * (0.36 * crest_env)
+    return crossfade_loop(buf, 2.2)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT_AUDIO_DIR, exist_ok=True)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "ambient_rain.wav"), gen_rain(), peak=0.50)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "ambient_night_crickets.wav"), gen_crickets(), peak=0.45)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "ambient_jeju_breeze.wav"), gen_jeju_breeze(), peak=0.50)
+    save_mono_wav(os.path.join(OUT_AUDIO_DIR, "ambient_ocean_waves_distant.wav"), gen_distant_ocean_waves(), peak=0.52)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "bgm_cozy_lofi.wav"), gen_cozy_lofi(), peak=0.55)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_door_open.wav"), gen_door_open(), peak=0.55)
     save_mono_wav(os.path.join(OUT_AUDIO_DIR, "sfx_door_close.wav"), gen_door_close(), peak=0.58)

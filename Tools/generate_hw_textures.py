@@ -321,15 +321,14 @@ def prepare_equirect_skybox(img: Image.Image, horizon_src_frac: float, horizon_d
 
 
 def gen_skybox_and_surfaces() -> None:
-    # Concept-2 Rainy Twilight + New Golden Sunset + Starry Milky Way 2:1 Equirectangular Skyboxes
-    sky = _src("rainy_twilight_skybox_equirectangular_v2_1795413174596.jpg").resize((2048, 1024), Image.Resampling.LANCZOS)
-    sky = make_seamless_horizontal(sky, blend_frac=0.08)
+    # Modern Jeju Roadview Coastal Horizon 2:1 Equirectangular Skyboxes (Rainy Blue-Hour + Golden Sunset + Starry Milky Way)
+    sky = prepare_equirect_skybox(_src("jeju_rainy_bluehour_skybox_1795433336728.jpg"), 0.505, 0.50)
     sky.save(os.path.join(TEX_DIR, "skybox_rainy_concept2.png"))
 
-    sky_sunset = prepare_equirect_skybox(_src("golden_coastal_twilight_skybox_1795417510508.jpg"), 0.685, 0.52)
+    sky_sunset = prepare_equirect_skybox(_src("jeju_sunset_skybox_equirectangular_1795433331185.jpg"), 0.498, 0.50)
     sky_sunset.save(os.path.join(TEX_DIR, "skybox_sunset_anime.png"))
 
-    sky_starry = prepare_equirect_skybox(_src("starry_coastal_night_skybox_v3_1795417553134.jpg"), 0.630, 0.52)
+    sky_starry = prepare_equirect_skybox(_src("starry_coastal_night_skybox_v3_1795417553134.jpg"), 0.630, 0.50)
     sky_starry.save(os.path.join(TEX_DIR, "skybox_starry_night.png"))
 
     # Plaster Wall Diffuse (matte oatmeal lime/diatomite seamless)
@@ -630,6 +629,72 @@ def gen_parcel_box_textures() -> None:
     az.save(os.path.join(TEX_DIR, "parcel_amazon_top.png"))
 
 
+def gen_cinema_outdoor_textures() -> None:
+    """Generate crisp 512x512 seamless cinema-grade outdoor terrain, forested Oreum mountain & basalt Olle-gil cobble textures."""
+    rng = random.Random(2026)
+
+    # 1. Jeju Meadow Grass & Wild Moss Seamless Texture (512x512)
+    gw = 512
+    grass = Image.new("RGBA", (gw, gw), (72, 98, 56, 255))
+    gpx = grass.load()
+    for y in range(gw):
+        for x in range(gw):
+            u, v = x / float(gw) * 6.283185, y / float(gw) * 6.283185
+            patch = 12.0 * math.sin(u * 2.0 + math.cos(v * 2.0)) + 8.0 * math.cos(v * 3.0 - u * 2.0)
+            blade = 7.0 * math.sin(x * 0.45 + y * 0.18) + rng.randint(-8, 8)
+            r = max(20, min(220, int(68 + patch * 0.8 + blade * 0.7)))
+            g = max(30, min(230, int(98 + patch * 1.1 + blade * 0.9)))
+            b = max(18, min(200, int(52 + patch * 0.5 + blade * 0.5)))
+            gpx[x, y] = (r, g, b, 255)
+    gd = ImageDraw.Draw(grass)
+    for _ in range(380):
+        bx, by = rng.randrange(gw), rng.randrange(gw)
+        col = (rng.randint(84, 126), rng.randint(114, 152), rng.randint(56, 82), 185)
+        gd.line([(bx, by), (bx + rng.randint(-3, 3), by - rng.randint(4, 10))], fill=col, width=1)
+    grass = make_seamless_2d(grass, blend_frac=0.08)
+    grass.save(os.path.join(TEX_DIR, "jeju_hillside_grass_diff.png"))
+
+    # 2. Volcanic Oreum Forested Mountain Slope Texture (deep pine canopy + volcanic basalt strata)
+    ow = 512
+    oreum = Image.new("RGBA", (ow, ow), (52, 68, 62, 255))
+    opx = oreum.load()
+    for y in range(ow):
+        for x in range(ow):
+            u, v = x / float(ow) * 6.283185, y / float(ow) * 6.283185
+            canopy = 16.0 * math.sin(u * 6.0 + math.sin(v * 5.0)) * math.cos(v * 6.0)
+            ridge = 10.0 * math.sin(v * 4.0 + u * 2.0)
+            grain = rng.randint(-9, 9)
+            r = max(18, min(180, int(48 + canopy * 0.65 + ridge * 0.5 + grain)))
+            g = max(24, min(195, int(68 + canopy * 0.95 + ridge * 0.6 + grain)))
+            b = max(24, min(195, int(64 + canopy * 0.70 + ridge * 0.8 + grain)))
+            opx[x, y] = (r, g, b, 255)
+    oreum = make_seamless_2d(oreum, blend_frac=0.08)
+    oreum.save(os.path.join(TEX_DIR, "jeju_oreum_mountain_diff.png"))
+
+    # 3. Jeju Volcanic Basalt Cobblestone Olle-gil Village Lane Texture
+    cw = 512
+    cob = Image.new("RGBA", (cw, cw), (52, 54, 58, 255))
+    cd = ImageDraw.Draw(cob)
+    rows, cols = 8, 6
+    rh, cw_cell = cw // rows, cw // cols
+    for ry in range(rows):
+        xoff = (cw_cell // 2) if ry % 2 == 1 else 0
+        for cx in range(-1, cols + 1):
+            x0 = cx * cw_cell + xoff + 4
+            y0 = ry * rh + 4
+            x1 = x0 + cw_cell - 8
+            y1 = y0 + rh - 8
+            shade = rng.randint(68, 96)
+            cd.rounded_rectangle([x0, y0, x1, y1], radius=10, fill=(shade, shade + 2, shade + 6, 255), outline=(34, 36, 40, 255), width=3)
+            # Subtle porous volcanic stone speckles
+            for _ in range(18):
+                sx = rng.randint(x0 + 4, max(x0 + 5, x1 - 4))
+                sy = rng.randint(y0 + 4, max(y0 + 5, y1 - 4))
+                cd.point((sx, sy), fill=(shade - 22, shade - 20, shade - 18, 255))
+    cob = make_seamless_2d(cob, blend_frac=0.04)
+    cob.save(os.path.join(TEX_DIR, "jeju_cobble_lane_diff.png"))
+
+
 def main() -> None:
     os.makedirs(TEX_DIR, exist_ok=True)
     gen_rtx4090_badge()
@@ -643,7 +708,8 @@ def main() -> None:
     gen_cozy_ui_assets()
     gen_appliance_ui_textures()
     gen_parcel_box_textures()
-    print("[generate_hw_textures] Built all textures, skyboxes, particles, appliance UIs, parcels & cozy sprites in", TEX_DIR)
+    gen_cinema_outdoor_textures()
+    print("[generate_hw_textures] Built all textures, skyboxes, particles, appliance UIs, parcels, cinema outdoor & cozy sprites in", TEX_DIR)
 
 
 if __name__ == "__main__":

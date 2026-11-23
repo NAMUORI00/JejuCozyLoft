@@ -21,13 +21,16 @@ namespace JejuCozyLoft
         public GameObject rainWindowOverlay;
         public Material villageWindowMaterial;
 
-        [Header("Weather Particle Layers (6 Layers)")]
+        [Header("Weather Particle Layers (8 Layers)")]
         public ParticleSystem rainParticles;
         public ParticleSystem rainSplashParticles;
         public ParticleSystem snowParticles;
         public ParticleSystem dustMotesParticles;
         public ParticleSystem firefliesParticles;
         public ParticleSystem breezePetalsParticles;
+        public ParticleSystem coastalSurfMistParticles;
+        public ParticleSystem breakwaterSprayParticles;
+        public Material coastalSprayMaterial;
 
         [Header("Exterior Dynamic Weather Materials")]
         public Material[] outdoorWeatherMaterials;
@@ -41,6 +44,7 @@ namespace JejuCozyLoft
         public AudioSource rainAudio;
         public AudioSource cricketsAudio;
         public AudioSource breezeAudio;
+        public AudioSource oceanWavesAudio;
 
         [Header("UI Readout")]
         public Text statusLabel;
@@ -447,6 +451,17 @@ namespace JejuCozyLoft
             ToggleParticle(dustMotesParticles, false);
             ToggleParticle(firefliesParticles, activeFireflies);
             ToggleParticle(breezePetalsParticles, activePetals);
+            ToggleParticle(coastalSurfMistParticles, true);
+            ToggleParticle(breakwaterSprayParticles, true);
+
+            if (coastalSprayMaterial != null)
+            {
+                Color sprayCol = Color.Lerp(new Color(0.88f, 0.93f, 0.97f, 0.22f), new Color(0.95f, 0.78f, 0.62f, 0.20f), sunsetW);
+                sprayCol = Color.Lerp(sprayCol, new Color(0.42f, 0.56f, 0.74f, 0.14f), nightW);
+                sprayCol = Color.Lerp(sprayCol, new Color(0.68f, 0.78f, 0.88f, 0.26f), overcast * 0.55f);
+                if (coastalSprayMaterial.HasProperty("_TintColor")) coastalSprayMaterial.SetColor("_TintColor", sprayCol);
+                if (coastalSprayMaterial.HasProperty("_Color")) coastalSprayMaterial.SetColor("_Color", sprayCol);
+            }
 
             if (rainWindowOverlay != null)
             {
@@ -468,17 +483,22 @@ namespace JejuCozyLoft
         {
             if (rainAudio != null)
             {
-                rainAudio.volume = rainAmt > 0.10f ? (0.48f * rainAmt * _rainVolumeScale) : 0.0f;
+                rainAudio.volume = rainAmt > 0.10f ? (0.42f * rainAmt * _rainVolumeScale) : 0.0f;
             }
             bool isNightOrDusk = gameHour >= 17.5f || gameHour <= 5.5f;
             if (cricketsAudio != null)
             {
                 float calmFactor = Mathf.Clamp01(1f - (rainAmt + snowAmt));
-                cricketsAudio.volume = isNightOrDusk ? (0.30f * calmFactor * _natureVolumeScale) : 0.0f;
+                cricketsAudio.volume = isNightOrDusk ? (0.26f * calmFactor * _natureVolumeScale) : 0.0f;
             }
             if (breezeAudio != null)
             {
-                breezeAudio.volume = (0.20f + 0.18f * gust + 0.12f * snowAmt) * _natureVolumeScale;
+                breezeAudio.volume = (0.16f + 0.14f * gust + 0.10f * snowAmt) * _natureVolumeScale;
+            }
+            if (oceanWavesAudio != null)
+            {
+                // Distant coastal ocean waves: gentle rolling swell, slightly livelier in rainy coastal wind
+                oceanWavesAudio.volume = (0.34f + 0.16f * rainAmt + 0.08f * gust) * _natureVolumeScale;
             }
         }
 
