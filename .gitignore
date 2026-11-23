@@ -1,0 +1,66 @@
+# =====================================================================
+# Unity + VRChat VPM + Blender + Portable Tools .gitignore
+# =====================================================================
+
+# --- Unity Generated Directories ---
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/[Aa]ssets/AssetStoreTools*
+/[Aa]ssets/StreamingAssets/aa.meta
+/[Aa]ssets/AddressableAssetsData*/*.bin*
+
+# --- IDE / Compiler Generated Files ---
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.vscode/
+.idea/
+sysinfo.txt
+
+# --- Build Outputs & UnityPackages ---
+*.apk
+*.aab
+*.unitypackage
+*.app
+crashlytics-build.properties
+
+# --- VRChat Creator Companion (VPM) Packages ---
+# Keep manifests only; restore Packages/ via VCC or `vrc-get resolve`
+/Packages/*
+!/Packages/manifest.json
+!/Packages/packages-lock.json
+!/Packages/vpm-manifest.json
+!/Packages/vpm-manifest.json.meta
+
+# --- Portable Tools, Logs & Raw Downloads ---
+/Tools/*.exe
+/Tools/*.log
+/Tools/*.bak.json
+/Tools/*.zip
+/BlenderSource/RawTextures/
+/BlenderSource/*.blend1
+/BlenderSource/*.blend2
+
+# --- OS / Misc ---
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,54 @@
+{
+  "dependencies": {
+    "com.vrchat.worlds": {
+      "version": "3.10.6"
+    },
+    "com.vrchat.clientsim": {
+      "version": "1.2.7"
+    },
+    "com.vrchat.core.vpm-resolver": {
+      "version": "0.1.29"
+    },
+    "net.ureishi.qvpen": {
+      "version": "3.3.15"
+    },
+    "dev.architech.protv": {
+      "version": "3.0.0-beta.31"
+    }
+  },
+  "locked": {
+    "com.vrchat.worlds": {
+      "version": "3.10.6",
+      "dependencies": {
+        "com.vrchat.base": "3.10.6"
+      }
+    },
+    "com.vrchat.base": {
+      "version": "3.10.6",
+      "dependencies": {}
+    },
+    "com.vrchat.core.vpm-resolver": {
+      "version": "0.1.29",
+      "dependencies": {}
+    },
+    "net.ureishi.qvpen": {
+      "version": "3.3.15",
+      "dependencies": {
+        "com.vrchat.worlds": "^3.5.0"
+      }
+    },
+    "dev.architech.sdk": {
+      "version": "0.24.0",
+      "dependencies": {
+        "com.vrchat.worlds": "^3.10.4"
+      }
+    },
+    "dev.architech.protv": {
+      "version": "3.0.0-beta.31",
+      "dependencies": {
+        "com.vrchat.worlds": "^3.10.4",
+        "dev.architech.sdk": ">=0.21.3 <1"
+      }
+    }
+  }
+}
