@@ -104,6 +104,8 @@ namespace JejuCozyLoft.Editor
             ParticleSystem petalPs = CreateBreezePetalsParticles(deckBounds, loungeCenter, mats["ParticlePetal"], interiorKillBox);
             ParticleSystem coastalSurfPs, breakwaterSprayPs;
             CreateCoastalWaveParticles(worldRoot, deckBounds, loungeCenter, mats["ParticleCoastalMist"], out coastalSurfPs, out breakwaterSprayPs);
+            ParticleSystem eavesRainDripPs, eavesRainSplashPs, eavesSnowDriftPs;
+            CreateVerandaEavesWeatherParticles(deckBounds, loungeCenter, mats["ParticleRain"], mats["ParticleMist"], mats["ParticleSnow"], out eavesRainDripPs, out eavesRainSplashPs, out eavesSnowDriftPs);
 
             // Distant Spatial Coastal & Outdoor Ambient Audio
             AudioSource rainSrc, cricketsSrc, breezeSrc, oceanWavesSrc, bgmSrc;
@@ -121,9 +123,9 @@ namespace JejuCozyLoft.Editor
             terraceMirrorCtrlObj.transform.SetParent(systemsRoot.transform);
             JejuMirrorController terraceMirrorCtrl = terraceMirrorCtrlObj.AddUdonSharpComponent<JejuMirrorController>();
 
-            // Mirrors (Main 1F LQ default ON + Scenic Veranda Mirror OFF by default for 0 idle GPU cost)
+            // Mirrors (Main 1F LQ default ON + Frameless Floating VRChat Veranda Mirror OFF by default -> ZERO ocean obstruction!)
             SetupMirrors(worldRoot, "Mirror_Surface_Placeholder", "VRCMirror_", loungeCenter, mirrorCtrl, true);
-            SetupMirrors(worldRoot, "TerraceMirror_Surface_Placeholder", "VRCTerraceMirror_", loungeCenter, terraceMirrorCtrl, false);
+            SetupFramelessVerandaMirror(deckBounds, loungeCenter, "VRCTerraceMirror_", terraceMirrorCtrl);
 
             // Seats (VRCStations)
             Collider[] seatCols = SetupSeats(worldRoot);
@@ -158,8 +160,11 @@ namespace JejuCozyLoft.Editor
 
             BuildEntryRosterPanel(rosterPanelBounds, entryBounds.center, uiFont, rosterCtrl);
 
-            Text sideMirrorStatusTxt = BuildMiniMirrorPanel(worldRoot, "MirrorPanel_Backplate", "Mirror_SidePanel_Canvas", loungeCenter, uiFont, mirrorCtrl, "거울 · LQ");
-            Text terraceMirrorStatusTxt = BuildMiniMirrorPanel(worldRoot, "TerraceMirror_Panel_Backplate", "TerraceMirror_SidePanel_Canvas", loungeCenter, uiFont, terraceMirrorCtrl, "거울 · OFF");
+            Vector3 deckOutDir = GetDeckOutward(deckBounds, loungeCenter);
+            Text sideMirrorStatusTxt = BuildMiniMirrorPanel(worldRoot, "MirrorPanel_Backplate", "Mirror_SidePanel_Canvas", loungeCenter, uiFont, mirrorCtrl, "거실 거울 · LQ");
+            Text winMirrorStatusTxt = BuildMiniMirrorPanel(worldRoot, "VerandaWindow_MirrorUI_Backplate", "VerandaWindow_MirrorUI_Canvas", loungeCenter, uiFont, terraceMirrorCtrl, "베란다 거울 · OFF");
+            Text terraceMirrorStatusTxt = BuildMiniMirrorPanel(worldRoot, "VerandaOutside_MirrorUI_Backplate", "VerandaOutside_MirrorUI_Canvas", deckBounds.center + deckOutDir * 2.5f, uiFont, terraceMirrorCtrl, "베란다 거울 · OFF");
+            if (terraceMirrorStatusTxt == null) terraceMirrorStatusTxt = winMirrorStatusTxt;
 
             Material[] outdoorMats = new Material[] {
                 mats["Mat_WoodDeck"], mats["Mat_JejuBasalt_Outdoor"],
@@ -183,6 +188,24 @@ namespace JejuCozyLoft.Editor
                 fleetBasePos.Add(fleetGo.transform.position);
             }
 
+            // Dynamic Offshore Jeju Wind Turbine Rotors (non-static for autonomous wind-gust + curtailment spin physics!)
+            List<Transform> windRotors = new List<Transform>();
+            for (int wi = 0; wi < 7; wi++)
+            {
+                GameObject rotorGo = FindDescendantExact(vista, $"Jeju_WindRotor_{wi}");
+                if (rotorGo == null) continue;
+                GameObjectUtility.SetStaticEditorFlags(rotorGo, 0);
+                windRotors.Add(rotorGo.transform);
+            }
+
+            // Veranda Eaves Winter Icicles (non-static, hidden in Clear/Rain, shown automatically during Snow!)
+            GameObject eavesIciclesGo = FindDescendantExact(terrace, "Veranda_Eaves_Icicles");
+            if (eavesIciclesGo != null)
+            {
+                GameObjectUtility.SetStaticEditorFlags(eavesIciclesGo, 0);
+                eavesIciclesGo.SetActive(false);
+            }
+
             // Wire Controller Fields & Flush Proxy Serialization
             timeCtrl.skyboxMaterial = mats["JejuProceduralSky"];
             timeCtrl.sunLightComfort = sunComfort;
@@ -195,6 +218,10 @@ namespace JejuCozyLoft.Editor
             timeCtrl.breezePetalsParticles = petalPs;
             timeCtrl.coastalSurfMistParticles = coastalSurfPs;
             timeCtrl.breakwaterSprayParticles = breakwaterSprayPs;
+            timeCtrl.eavesRainDripParticles = eavesRainDripPs;
+            timeCtrl.eavesRainSplashParticles = eavesRainSplashPs;
+            timeCtrl.eavesSnowDriftParticles = eavesSnowDriftPs;
+            timeCtrl.eavesSnowIciclesObj = eavesIciclesGo;
             timeCtrl.coastalSprayMaterial = mats["ParticleCoastalMist"];
             timeCtrl.rainWindowOverlay = rainOverlay;
             timeCtrl.villageWindowMaterial = mats["Mat_VillageWindows"];
@@ -203,6 +230,7 @@ namespace JejuCozyLoft.Editor
             timeCtrl.boatReflectMaterial = mats["Mat_BoatWaterReflect"];
             timeCtrl.nightFleetBoats = fleetBoats.ToArray();
             timeCtrl.nightFleetBasePositions = fleetBasePos.ToArray();
+            timeCtrl.windTurbineRotors = windRotors.ToArray();
             timeCtrl.outdoorWeatherMaterials = outdoorMats;
             timeCtrl.interiorLights = interiorLights;
             timeCtrl.hanjiGlowMaterials = new Material[] { mats["Mat_HanjiGlow"], mats["Mat_HanjiPaper"] };
@@ -603,10 +631,10 @@ namespace JejuCozyLoft.Editor
                 return m;
             }
 
-            // Core Architecture & Natural Materials (VR eye-comfort matte indoor + dynamic wet/snow exterior)
-            MakeLil("Mat_WoodFloor", lilOpaque, new Color(0.95f, 0.87f, 0.77f), "floor_wood_diff.jpg", "floor_wood_norm.jpg", 0.16f, false, 0.28f, 0f, false);
-            MakeLil("Mat_WoodDark", lilOpaque, new Color(0.72f, 0.55f, 0.43f), "deck_wood_diff.jpg", "deck_wood_norm.jpg", 0.18f, false, 0.20f, 0f, false);
-            MakeOutdoor("Mat_WoodDeck", new Color(0.84f, 0.71f, 0.57f), "deck_wood_diff.jpg", "deck_wood_norm.jpg", 0.22f, 0.22f, 0.85f, 1.0f, 0.32f);
+            // Core Architecture & Natural Materials (Rich Lived-In Warm Aged Wood Tones + Dynamic Wet/Snow Exterior!)
+            MakeLil("Mat_WoodFloor", lilOpaque, new Color(0.68f, 0.56f, 0.45f), "floor_wood_diff.jpg", "floor_wood_norm.jpg", 0.22f, false, 0.24f, 0f, false);
+            MakeLil("Mat_WoodDark", lilOpaque, new Color(0.45f, 0.34f, 0.25f), "deck_wood_diff.jpg", "deck_wood_norm.jpg", 0.24f, false, 0.18f, 0f, false);
+            MakeOutdoor("Mat_WoodDeck", new Color(0.58f, 0.46f, 0.36f), "deck_wood_diff.jpg", "deck_wood_norm.jpg", 0.20f, 0.22f, 0.85f, 1.0f, 0.36f);
             MakeLil("Mat_PlasterWall", lilOpaque, new Color(0.88f, 0.85f, 0.80f), "plaster_wall_diff.png", null, 0.12f, false, 0.05f, 0f, false);
             MakeLil("Mat_HanjiPaper", lilOpaque, new Color(0.96f, 0.93f, 0.86f), "hanji_paper_diff.png", null, 0.12f, false, 0.08f, 0f, false, true, new Color(0.28f, 0.24f, 0.18f));
             MakeLil("Mat_HanjiGlow", lilOpaque, new Color(0.98f, 0.92f, 0.80f), "hanji_paper_diff.png", null, 0.05f, false, 0.12f, 0f, false, true, new Color(0.90f, 0.72f, 0.44f));
@@ -670,6 +698,7 @@ namespace JejuCozyLoft.Editor
             MakeLil("Mat_WalnutVeneer", lilOpaque, new Color(0.95f, 0.92f, 0.90f), "furn_smoked_walnut.png", "floor_wood_norm.jpg", 0.18f, false, 0.45f, 0f, false, false, null, false, false, false, 0.012f, 0.85f, 0.14f, 0.25f);
             MakeLil("Mat_CabinetSage", lilOpaque, new Color(0.96f, 0.98f, 0.95f), "furn_sage_matte.png", null, 0.16f, false, 0.40f, 0f, false);
             MakeLil("Mat_TerrazzoStone", lilOpaque, new Color(0.98f, 0.97f, 0.95f), "furn_terrazzo_top.png", null, 0.14f, false, 0.62f, 0f, false);
+            MakeLil("Mat_BlackStarCurtain", lilOpaque, Color.white, "curtain_black_stars.png", null, 0.12f, false, 0.08f, 0f, false, true);
 
             // Stylized Hero Props & Soft Textiles (delicate lilToonOutline)
             MakeLil("Mat_CushionA", lilOutline, new Color(0.86f, 0.56f, 0.38f), "woven_fabric_diff.jpg", "woven_fabric_norm.jpg", 0.22f, true, 0.12f, 0f, false, false, null, true);
@@ -683,7 +712,14 @@ namespace JejuCozyLoft.Editor
             // Metals, Kitchen/Bathroom Tiles, Real-World VR/PC Hardware, Displays & Artwork
             MakeLil("Mat_MetalDark", lilOpaque, new Color(0.24f, 0.26f, 0.30f), null, null, 0.24f, true, 0.62f, 0.65f, true);
             MakeLil("Mat_MetalBrass", lilOpaque, new Color(0.82f, 0.67f, 0.40f), null, null, 0.22f, true, 0.72f, 0.82f, true);
-            MakeLil("Mat_MirrorGlass", lilOpaque, new Color(0.75f, 0.80f, 0.84f), null, null, 0.15f, true, 0.90f, 0.85f, true);
+            // True metallic PBR glass mirror backing (shows realistic ReflectionProbe reflection whenever VRCMirror is OFF or in Edit Mode!)
+            Material mirrorGlassMat = LoadOrCreateMat($"{BasePath}/Materials/Mat_MirrorGlass.mat", Shader.Find("Standard") ?? lilOpaque);
+            mirrorGlassMat.shader = Shader.Find("Standard") ?? lilOpaque;
+            mirrorGlassMat.SetColor("_Color", new Color(0.62f, 0.66f, 0.70f, 1f));
+            mirrorGlassMat.SetFloat("_Metallic", 0.96f);
+            mirrorGlassMat.SetFloat("_Glossiness", 0.96f);
+            EditorUtility.SetDirty(mirrorGlassMat);
+            dict["Mat_MirrorGlass"] = mirrorGlassMat;
             MakeLil("Mat_StainlessSteel", lilOpaque, new Color(0.74f, 0.76f, 0.78f), null, null, 0.20f, true, 0.72f, 0.85f, true);
             MakeLil("Mat_TileBacksplash", lilOpaque, new Color(0.92f, 0.91f, 0.88f), "tile_subway_diff.png", null, 0.14f, false, 0.28f, 0f, false);
             MakeLil("Mat_BathTile", lilOpaque, new Color(0.88f, 0.87f, 0.84f), "bath_tile_diff.png", null, 0.16f, false, 0.30f, 0f, false);
@@ -733,11 +769,16 @@ namespace JejuCozyLoft.Editor
             MakeLil("Mat_WashTowerUI", lilOpaque, Color.white, "washtower_ui.png", null, 0.05f, false, 0.30f, 0f, false, false, new Color(0.62f, 0.68f, 0.72f));
             MakeLil("Mat_ACLedDisplay", lilOpaque, Color.white, "ac_led_display.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.52f, 0.60f, 0.62f));
 
-            // Transparent Sheer Curtain, Clear Glass, WashTower Tinted Glass & Bath Hot Water
-            MakeLil("Mat_SheerCurtain", lilTrans, new Color(0.97f, 0.95f, 0.90f, 0.72f), null, null, 0.16f, true, 0.10f, 0f, false, true, null, false, true);
+            // Dark Charcoal-Taupe Living Room Curtains, Clear Glass, WashTower Tinted Glass, Bath Hot Water, Homelab & Jeju Shop Signs!
+            MakeLil("Mat_SheerCurtain", lilTrans, new Color(0.22f, 0.21f, 0.24f, 0.94f), null, null, 0.20f, true, 0.08f, 0f, false, true, null, false, true);
             MakeLil("Mat_GlassClear", lilTrans, new Color(0.82f, 0.90f, 0.95f, 0.09f), null, null, 0.04f, true, 0.94f, 0.08f, true, false, null, false, true);
             MakeLil("Mat_WashTowerGlass", lilTrans, new Color(0.08f, 0.10f, 0.13f, 0.48f), null, null, 0.04f, true, 0.92f, 0.10f, true, false, null, false, true);
             MakeLil("Mat_BathWater", lilTrans, new Color(0.60f, 0.84f, 0.88f, 0.42f), null, null, 0.04f, true, 0.96f, 0.08f, true, false, new Color(0.10f, 0.16f, 0.18f), false, true);
+            MakeLil("Mat_IcicleIce", lilTrans, new Color(0.84f, 0.94f, 1.0f, 0.76f), null, null, 0.06f, true, 0.95f, 0.05f, true, false, new Color(0.12f, 0.16f, 0.22f), false, true);
+            MakeLil("Mat_HomelabScreen", lilOpaque, Color.white, "homelab_server_monitor.png", null, 0.04f, false, 0.26f, 0f, false, false, new Color(0.72f, 0.80f, 0.92f));
+            MakeLil("Mat_ConvStoreSign", lilOpaque, Color.white, "conv_store_sign.png", null, 0.05f, false, 0.24f, 0f, false, false, new Color(0.95f, 0.98f, 1.0f));
+            MakeLil("Mat_LocalMartSign", lilOpaque, Color.white, "local_mart_sign.png", null, 0.06f, false, 0.24f, 0f, false, false, new Color(0.95f, 0.84f, 0.66f));
+            MakeLil("Mat_TurbineBeaconRed", lilOpaque, new Color(1.0f, 0.16f, 0.12f), null, null, 0f, false, 0.30f, 0f, false, false, new Color(2.4f, 0.22f, 0.16f));
 
             // Auto-bind all Poly Haven CC0 Prop Materials from cc0_material_manifest.json!
             if (File.Exists(ManifestPath))
@@ -1507,6 +1548,103 @@ namespace JejuCozyLoft.Editor
             breakwaterSprayPs.Play();
         }
 
+        private static void CreateVerandaEavesWeatherParticles(
+            Bounds deckBounds, Vector3 loungeCenter,
+            Material rainMat, Material mistMat, Material snowMat,
+            out ParticleSystem eavesRainDripPs, out ParticleSystem eavesRainSplashPs, out ParticleSystem eavesSnowDriftPs)
+        {
+            Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
+            Vector3 deckSide = Vector3.Cross(Vector3.up, deckOut).normalized;
+            float outerHalf = Mathf.Abs(deckOut.x) > 0.5f ? deckBounds.extents.x : deckBounds.extents.z;
+            float deckWidth = Mathf.Abs(deckOut.x) > 0.5f ? deckBounds.size.z : deckBounds.size.x;
+            // Exact outer wooden veranda eaves drip line (just outside deck planks, Y = 2.18m high)
+            Vector3 eavesLineCenter = new Vector3(deckBounds.center.x, deckBounds.max.y + 2.18f, deckBounds.center.z)
+                + deckOut * (outerHalf + 0.04f);
+            Vector3 eavesGroundCenter = new Vector3(eavesLineCenter.x, deckBounds.max.y + 0.04f, eavesLineCenter.z);
+            Quaternion alignAlongEaves = Quaternion.LookRotation(deckOut, Vector3.up);
+
+            // 1. Eaves Rain Drip Curtain (shimmering falling raindrops & slender water streaks dripping directly off wooden eaves!)
+            GameObject goDrip = new GameObject("Eaves_Rain_DripCurtain");
+            goDrip.transform.position = eavesLineCenter;
+            goDrip.transform.rotation = alignAlongEaves;
+            eavesRainDripPs = goDrip.AddComponent<ParticleSystem>();
+            var dm = eavesRainDripPs.main;
+            dm.loop = true;
+            dm.playOnAwake = false;
+            dm.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.78f);
+            dm.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.55f);
+            dm.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.068f);
+            dm.startColor = new Color(0.84f, 0.92f, 1.0f, 0.58f);
+            dm.gravityModifier = 0.85f;
+            dm.maxParticles = 240;
+            dm.simulationSpace = ParticleSystemSimulationSpace.World;
+            var dem = eavesRainDripPs.emission;
+            dem.rateOverTime = 135f;
+            var dsh = eavesRainDripPs.shape;
+            dsh.shapeType = ParticleSystemShapeType.Box;
+            dsh.scale = new Vector3(deckWidth * 0.96f, 0.04f, 0.06f);
+            var dr = eavesRainDripPs.GetComponent<ParticleSystemRenderer>();
+            dr.renderMode = ParticleSystemRenderMode.Stretch;
+            dr.velocityScale = 0.055f;
+            dr.lengthScale = 2.6f;
+            dr.material = rainMat;
+            eavesRainDripPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            // 2. Eaves Ground Rain Splash Bounce (delicate water bead bounce & mist right where eaves drips strike basalt curb!)
+            GameObject goSplash = new GameObject("Eaves_Rain_SplashBounce");
+            goSplash.transform.position = eavesGroundCenter;
+            goSplash.transform.rotation = alignAlongEaves;
+            eavesRainSplashPs = goSplash.AddComponent<ParticleSystem>();
+            var sm = eavesRainSplashPs.main;
+            sm.loop = true;
+            sm.playOnAwake = false;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.52f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.85f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.19f);
+            sm.startColor = new Color(0.86f, 0.93f, 1.0f, 0.28f);
+            sm.gravityModifier = 0.35f;
+            sm.maxParticles = 140;
+            sm.simulationSpace = ParticleSystemSimulationSpace.World;
+            ApplyAlphaFadeOverLifetime(eavesRainSplashPs, Color.white);
+            var sem = eavesRainSplashPs.emission;
+            sem.rateOverTime = 85f;
+            var ssh = eavesRainSplashPs.shape;
+            ssh.shapeType = ParticleSystemShapeType.Box;
+            ssh.scale = new Vector3(deckWidth * 0.96f, 0.04f, 0.16f);
+            ssh.rotation = new Vector3(-90f, 0f, 0f);
+            eavesRainSplashPs.GetComponent<ParticleSystemRenderer>().material = mistMat;
+            eavesRainSplashPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            // 3. Eaves Winter Snow Drift Puffs (soft powdery snow crystals curling & sifting down off the snowy roof overhang!)
+            GameObject goSnow = new GameObject("Eaves_Snow_DriftFlakes");
+            goSnow.transform.position = eavesLineCenter + Vector3.up * 0.06f;
+            goSnow.transform.rotation = alignAlongEaves;
+            eavesSnowDriftPs = goSnow.AddComponent<ParticleSystem>();
+            var snm = eavesSnowDriftPs.main;
+            snm.loop = true;
+            snm.playOnAwake = false;
+            snm.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
+            snm.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.52f);
+            snm.startSize = new ParticleSystem.MinMaxCurve(0.032f, 0.075f);
+            snm.startColor = new Color(0.95f, 0.98f, 1.0f, 0.78f);
+            snm.gravityModifier = 0.06f;
+            snm.maxParticles = 160;
+            snm.simulationSpace = ParticleSystemSimulationSpace.World;
+            ApplyAlphaFadeOverLifetime(eavesSnowDriftPs, Color.white);
+            var snem = eavesSnowDriftPs.emission;
+            snem.rateOverTime = 46f;
+            var snsh = eavesSnowDriftPs.shape;
+            snsh.shapeType = ParticleSystemShapeType.Box;
+            snsh.scale = new Vector3(deckWidth * 0.96f, 0.08f, 0.14f);
+            var snv = eavesSnowDriftPs.velocityOverLifetime;
+            snv.enabled = true;
+            snv.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.45f);
+            snv.y = new ParticleSystem.MinMaxCurve(-0.55f, -0.18f);
+            snv.z = new ParticleSystem.MinMaxCurve(0.15f, 0.65f);
+            eavesSnowDriftPs.GetComponent<ParticleSystemRenderer>().material = snowMat;
+            eavesSnowDriftPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
         private static void CreateAudioRig(
             Vector3 loungeCenter, Bounds deckBounds,
             out AudioSource rainSrc, out AudioSource cricketsSrc,
@@ -1611,8 +1749,9 @@ namespace JejuCozyLoft.Editor
         {
             GameObject placeholder = FindDescendantExact(worldRoot, placeholderName);
             if (placeholder == null) return;
+            // Keep reflective glass placeholder enabled behind VRCMirror (+0.015m in front) so Mirror-OFF mode shows sleek reflective glass instead of a blank wall!
             MeshRenderer pmr = placeholder.GetComponent<MeshRenderer>();
-            if (defaultActiveLQ && pmr != null) pmr.enabled = false;
+            if (pmr != null) pmr.enabled = true;
 
             GetMeshFacePoseToward(placeholder, lookToward, out Vector3 center, out Vector3 inward, out float w, out float h);
             Quaternion mirrorRot = Quaternion.LookRotation(-inward, Vector3.up);
@@ -1654,6 +1793,60 @@ namespace JejuCozyLoft.Editor
             ctrl.mirrorLQ = SpawnMirror(mirrorPrefix + "LQ", LQ_MASK, 2, defaultActiveLQ);
             ctrl.mirrorHQ = SpawnMirror(mirrorPrefix + "HQ", HQ_MASK, 0, false);
             ctrl.mirrorCutout = SpawnMirror(mirrorPrefix + "Cutout", CUTOUT_MASK, 0, false);
+        }
+
+        /// <summary>
+        /// Standard frameless floating VRChat mirror hovering cleanly on the veranda (OFF by default -> zero furniture blocking ocean view!).
+        /// Toggleable from Veranda Window UI (indoors) & Veranda Outside UI (outdoors).
+        /// </summary>
+        private static void SetupFramelessVerandaMirror(
+            Bounds deckBounds, Vector3 loungeCenter, string mirrorPrefix, JejuMirrorController ctrl)
+        {
+            Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
+            Vector3 deckSide = Vector3.Cross(Vector3.up, deckOut).normalized;
+            Vector3 mirrorPos = new Vector3(deckBounds.center.x, deckBounds.max.y + 1.05f, deckBounds.center.z)
+                + deckOut * 0.58f + deckSide * 0.85f;
+            // Face back toward veranda seating & open sliding doors (-deckOut rotated ~24 deg inward)
+            Vector3 faceDir = Quaternion.AngleAxis(-24f, Vector3.up) * (-deckOut);
+            Quaternion mirrorRot = Quaternion.LookRotation(-faceDir.normalized, Vector3.up);
+
+            GameObject mirrorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Packages/com.vrchat.worlds/Samples/UdonExampleScene/Prefabs/VRCMirror.prefab");
+
+            GameObject SpawnVerandaMirror(string name, int reflectMask, int resEnum)
+            {
+                GameObject mObj = mirrorPrefab != null
+                    ? (GameObject)PrefabUtility.InstantiatePrefab(mirrorPrefab)
+                    : GameObject.CreatePrimitive(PrimitiveType.Quad);
+                mObj.name = name;
+                mObj.transform.position = mirrorPos;
+                mObj.transform.rotation = mirrorRot;
+                mObj.transform.localScale = new Vector3(1.55f, 1.92f, 1f);
+
+                Component mrComp = mObj.GetComponent("VRCMirrorReflection");
+                if (mrComp == null) mrComp = mObj.GetComponent("VRC_MirrorReflection");
+                if (mrComp != null)
+                {
+                    SerializedObject so = new SerializedObject(mrComp);
+                    SerializedProperty lp = so.FindProperty("m_ReflectLayers");
+                    if (lp != null) lp.intValue = reflectMask;
+                    SerializedProperty rp = so.FindProperty("mirrorResolution");
+                    if (rp != null) rp.enumValueIndex = resEnum;
+                    SerializedProperty op = so.FindProperty("TurnOffMirrorOcclusion");
+                    if (op != null) op.boolValue = true;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+                mObj.SetActive(false);
+                return mObj;
+            }
+
+            const int LQ_MASK = (1 << 0) | (1 << 9) | (1 << 10) | (1 << 18);
+            const int HQ_MASK = (1 << 0) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 18);
+            const int CUTOUT_MASK = (1 << 9) | (1 << 10) | (1 << 18);
+
+            ctrl.mirrorLQ = SpawnVerandaMirror(mirrorPrefix + "LQ", LQ_MASK, 2);
+            ctrl.mirrorHQ = SpawnVerandaMirror(mirrorPrefix + "HQ", HQ_MASK, 0);
+            ctrl.mirrorCutout = SpawnVerandaMirror(mirrorPrefix + "Cutout", CUTOUT_MASK, 0);
         }
 
         private static Collider[] SetupSeats(GameObject worldRoot)
@@ -2639,6 +2832,15 @@ namespace JejuCozyLoft.Editor
                 Sim(snowPs, snowOn, 3.5f);
                 Sim(fireflyPs, fireflyOn, 3.5f);
                 Sim(petalPs, petalOn, 3.0f);
+                foreach (string rn in new[] { "Eaves_Rain_DripCurtain", "Eaves_Rain_SplashBounce" })
+                {
+                    GameObject eg = GameObject.Find(rn);
+                    if (eg != null) Sim(eg.GetComponent<ParticleSystem>(), rainOn, 1.2f);
+                }
+                GameObject esGo = GameObject.Find("Eaves_Snow_DriftFlakes");
+                if (esGo != null) Sim(esGo.GetComponent<ParticleSystem>(), snowOn, 2.4f);
+                GameObject iceGo = FindDescendantExact(worldRoot, "Veranda_Eaves_Icicles");
+                if (iceGo != null) iceGo.SetActive(snowOn);
             }
 
             void PrepBathDemo(bool active)
@@ -2684,6 +2886,11 @@ namespace JejuCozyLoft.Editor
             Vector3 deckSide = Vector3.Cross(Vector3.up, deckOut).normalized;
             Vector3 heroPos = new Vector3(loungeCenter.x, 1.50f, loungeCenter.z) - deckOut * 2.05f - deckSide * 1.45f;
             Vector3 heroTarget = new Vector3(deckBounds.center.x - 0.10f, loungeCenter.y + 1.25f, deckBounds.center.z - 0.25f);
+
+            // Temporarily hide unpopulated Edit-Mode VRCMirror_LQ quad during static Editor camera capture so reflective Mat_MirrorGlass shows instead of a flat white box (restored active at end for VRChat!)
+            GameObject activeMainMirror = GameObject.Find("VRCMirror_LQ");
+            bool mainMirrorWasActive = activeMainMirror != null && activeMainMirror.activeSelf;
+            if (mainMirrorWasActive) activeMainMirror.SetActive(false);
 
             // Pre-warm distant coastal wave surf mist & breakwater spray for screenshot capture
             foreach (string cName in new[] { "Coastal_WaveSurf_Mist", "Coastal_Breakwater_Spray" })
@@ -2792,6 +2999,7 @@ namespace JejuCozyLoft.Editor
             Snap(wtCamPos, wtBounds.center + Vector3.up * 0.56f - deckOut * 0.35f, "unity_12_washtower_lounge.png");
 
             PrepParticles(false, false, false, false);
+            if (mainMirrorWasActive && activeMainMirror != null) activeMainMirror.SetActive(true);
             UnityEngine.Object.DestroyImmediate(capCamObj);
         }
 

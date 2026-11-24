@@ -25,8 +25,9 @@ namespace JejuCozyLoft
         public Material boatReflectMaterial;
         public Transform[] nightFleetBoats;
         public Vector3[] nightFleetBasePositions;
+        public Transform[] windTurbineRotors;
 
-        [Header("Weather Particle Layers (8 Layers)")]
+        [Header("Weather Particle Layers (11 Layers incl. Eaves Rain/Snow)")]
         public ParticleSystem rainParticles;
         public ParticleSystem rainSplashParticles;
         public ParticleSystem snowParticles;
@@ -35,6 +36,10 @@ namespace JejuCozyLoft
         public ParticleSystem breezePetalsParticles;
         public ParticleSystem coastalSurfMistParticles;
         public ParticleSystem breakwaterSprayParticles;
+        public ParticleSystem eavesRainDripParticles;
+        public ParticleSystem eavesRainSplashParticles;
+        public ParticleSystem eavesSnowDriftParticles;
+        public GameObject eavesSnowIciclesObj;
         public Material coastalSprayMaterial;
 
         [Header("Exterior Dynamic Weather Materials")]
@@ -74,22 +79,27 @@ namespace JejuCozyLoft
         private float _surfaceWetness = 0f;
         private float _snowAccumulation = 0f;
         private int _lastMinuteInt = -1;
+        private float[] _turbineAngles;
+        private float[] _turbineSpeeds;
 
         private void Start()
         {
             double nowSec = GetSyncedSeconds();
+            InitWindTurbines(nowSec);
             SimulateInitialInertia(nowSec);
             EvaluateCycleAndApply(nowSec, 0.15f, true);
         }
 
         private void Update()
         {
+            double nowSec = GetSyncedSeconds();
+            UpdateWindTurbines(nowSec, Time.deltaTime);
             _tickTimer += Time.deltaTime;
             if (_tickTimer >= 0.15f)
             {
                 float dt = _tickTimer;
                 _tickTimer = 0f;
-                EvaluateCycleAndApply(GetSyncedSeconds(), dt, false);
+                EvaluateCycleAndApply(nowSec, dt, false);
             }
         }
 
@@ -475,6 +485,13 @@ namespace JejuCozyLoft
             ToggleParticle(breezePetalsParticles, activePetals);
             ToggleParticle(coastalSurfMistParticles, true);
             ToggleParticle(breakwaterSprayParticles, true);
+            ToggleParticle(eavesRainDripParticles, activeRain);
+            ToggleParticle(eavesRainSplashParticles, activeRain);
+            ToggleParticle(eavesSnowDriftParticles, activeSnow);
+            if (eavesSnowIciclesObj != null)
+            {
+                eavesSnowIciclesObj.SetActive(_snowAccumulation > 0.22f || activeSnow);
+            }
 
             if (coastalSprayMaterial != null)
             {
@@ -499,6 +516,66 @@ namespace JejuCozyLoft
             if (ps == null) return;
             if (active && !ps.isPlaying) ps.Play();
             else if (!active && ps.isPlaying) ps.Stop();
+        }
+
+        private void InitWindTurbines(double nowSec)
+        {
+            if (windTurbineRotors == null) return;
+            int n = windTurbineRotors.Length;
+            _turbineAngles = new float[n];
+            _turbineSpeeds = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                _turbineAngles[i] = (float)(((nowSec * (12.0 + i * 3.7)) + i * 53.0) % 360.0);
+                _turbineSpeeds[i] = ComputeTargetTurbineDegPerSec(i, nowSec);
+            }
+        }
+
+        /// <summary>
+        /// Deterministic per-turbine Jeju wind speed + autonomous grid-curtailment (출력제어/컷테일) schedule.
+        /// Some turbines spin organically at varying wind speeds while 2-3 turbines slowly feather & park for curtailment.
+        /// </summary>
+        private float ComputeTargetTurbineDegPerSec(int idx, double nowSec)
+        {
+            // Long non-uniform curtailment block per turbine (~90s to ~155s cycle, unique prime offset per turbine)
+            double cycleLen = 95.0 + (idx % 4) * 21.0 + (idx / 4) * 17.0;
+            double phase = nowSec + idx * 41.3;
+            int blockIdx = (int)Math.Floor(phase / cycleLen);
+            float h = Mathf.Abs(Mathf.Sin(blockIdx * 12.9898f + idx * 78.233f) * 43758.5453f);
+            float frac = h - Mathf.Floor(h);
+            // ~34% chance a given turbine is currently curtailed (출력제어 -> target speed 0 -> coasts gently to a stop!)
+            if (frac < 0.34f)
+            {
+                return 0f;
+            }
+            // Active spinning turbine: realistic Jeju coastal wind (~6 to 14 RPM = 36 to 84 deg/sec) with organic gust wave
+            float t = (float)(nowSec % 3600.0);
+            float gustWave = 0.72f + 0.28f * Mathf.Sin(t * (0.045f + idx * 0.008f) + idx * 2.1f)
+                           + 0.14f * Mathf.Sin(t * 0.13f + idx * 4.7f);
+            float baseDegPerSec = 42f + (idx % 3) * 11f;
+            return Mathf.Clamp(baseDegPerSec * gustWave, 24f, 88f);
+        }
+
+        private void UpdateWindTurbines(double nowSec, float dt)
+        {
+            if (windTurbineRotors == null || dt <= 0f) return;
+            int n = windTurbineRotors.Length;
+            if (_turbineAngles == null || _turbineAngles.Length != n) InitWindTurbines(nowSec);
+
+            for (int i = 0; i < n; i++)
+            {
+                Transform rotor = windTurbineRotors[i];
+                if (rotor == null) continue;
+                float targetSpd = ComputeTargetTurbineDegPerSec(i, nowSec);
+                // Heavy realistic rotor inertia: decelerates slowly (~14-18s) when curtailed, ramps up smoothly when resuming!
+                float accelRate = targetSpd < _turbineSpeeds[i] ? 4.2f : 5.5f;
+                _turbineSpeeds[i] = Mathf.MoveTowards(_turbineSpeeds[i], targetSpd, accelRate * dt);
+                if (_turbineSpeeds[i] > 0.05f)
+                {
+                    _turbineAngles[i] = (_turbineAngles[i] + _turbineSpeeds[i] * dt) % 360f;
+                    rotor.localRotation = Quaternion.Euler(0f, 0f, _turbineAngles[i]);
+                }
+            }
         }
 
         private void UpdateNightFishingFleet(float gameHour, float nowSec)

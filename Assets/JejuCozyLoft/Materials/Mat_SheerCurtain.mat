@@ -563,10 +563,10 @@ Material:
     - _ShadowNormalStrength: 0.14
     - _ShadowPostAO: 0
     - _ShadowReceive: 0.5
-    - _ShadowStrength: 0.16
+    - _ShadowStrength: 0.2
     - _ShadowStrengthMaskLOD: 0
     - _ShiftBackfaceUV: 0
-    - _Smoothness: 0.1
+    - _Smoothness: 0.08
     - _SpecularBlur: 0
     - _SpecularBorder: 0.5
     - _SpecularNormalStrength: 1
@@ -651,7 +651,7 @@ Material:
     - _BackfaceColor: {r: 0, g: 0, b: 0, a: 0}
     - _BacklightColor: {r: 1, g: 0.86, b: 0.6, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _Color: {r: 0.97, g: 0.95, b: 0.9, a: 0.72}
+    - _Color: {r: 0.22, g: 0.21, b: 0.24, a: 0.94}
     - _Color2nd: {r: 1, g: 1, b: 1, a: 1}
     - _Color3rd: {r: 1, g: 1, b: 1, a: 1}
     - _DissolveColor: {r: 1, g: 1, b: 1, a: 1}

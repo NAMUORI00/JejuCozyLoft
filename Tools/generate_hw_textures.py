@@ -915,6 +915,181 @@ def gen_realistic_coastal_textures() -> None:
         os.path.join(TEX_DIR, "jeju_straw_thatch.png"))
 
 
+def gen_starry_blackout_curtain() -> None:
+    """Generate seamless 1024x1024 matte black blackout curtain fabric with delicate gold & silver stars + crescent moons."""
+    import numpy as np
+    n = 1024
+    rng = random.Random(20261124)
+    np_rng = np.random.default_rng(20261124)
+
+    # Deep matte woven blackout fabric base (subtle vertical warp & horizontal weft linen grain)
+    warp = _tile_noise(n, np_rng, 220, 12, 0.5)
+    weft = _tile_noise(n, np_rng, 14, 220, 0.5)
+    fold_subtle = _tile_noise(n, np_rng, 6, 3, 1.4)
+    base = np.zeros((n, n, 3), dtype=np.float32)
+    lum = 15.0 + 4.5 * warp + 3.5 * weft + 4.0 * (fold_subtle - 0.5)
+    base[..., 0] = lum * 0.92
+    base[..., 1] = lum * 0.95
+    base[..., 2] = lum * 1.15
+    img = Image.fromarray(np.clip(base, 6, 40).astype(np.uint8), "RGB").convert("RGBA")
+    d = ImageDraw.Draw(img, "RGBA")
+
+    def draw_star5(cx: float, cy: float, r_out: float, r_in: float, rot: float, fill):
+        pts = []
+        for k in range(10):
+            ang = rot + k * math.pi / 5.0
+            rad = r_out if (k % 2 == 0) else r_in
+            pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+        for ox in (-n, 0, n):
+            for oy in (-n, 0, n):
+                if -r_out <= cx + ox <= n + r_out and -r_out <= cy + oy <= n + r_out:
+                    d.polygon([(px + ox, py + oy) for px, py in pts], fill=fill)
+
+    def draw_sparkle4(cx: float, cy: float, r_out: float, r_in: float, fill):
+        pts = []
+        for k in range(8):
+            ang = k * math.pi / 4.0
+            rad = r_out if (k % 2 == 0) else r_in
+            pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+        for ox in (-n, 0, n):
+            for oy in (-n, 0, n):
+                if -r_out <= cx + ox <= n + r_out and -r_out <= cy + oy <= n + r_out:
+                    d.polygon([(px + ox, py + oy) for px, py in pts], fill=fill)
+
+    def draw_crescent(cx: float, cy: float, rad: float, rot: float, fill):
+        # Soft vector crescent moon built from outer arc minus offset inner circle on a temp patch
+        sz = int(rad * 4) + 6
+        patch = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(patch)
+        mid = sz * 0.5
+        pd.ellipse([mid - rad, mid - rad, mid + rad, mid + rad], fill=fill)
+        dx_c = math.cos(rot) * rad * 0.44
+        dy_c = math.sin(rot) * rad * 0.44
+        pd.ellipse([mid + dx_c - rad * 0.88, mid + dy_c - rad * 0.88, mid + dx_c + rad * 0.88, mid + dy_c + rad * 0.88], fill=(0, 0, 0, 0))
+        for ox in (-n, 0, n):
+            for oy in (-n, 0, n):
+                px, py = int(cx + ox - mid), int(cy + oy - mid)
+                if -sz <= px <= n and -sz <= py <= n:
+                    img.alpha_composite(patch, (px, py))
+
+    palette = [
+        (246, 224, 154, 245),  # warm champagne gold
+        (235, 206, 128, 235),  # antique foil gold
+        (236, 240, 248, 225),  # crisp starlight silver
+        (252, 242, 204, 235),  # soft cream starlight
+    ]
+
+    # Subtle sparse stardust pinpricks (refined, uncluttered modern blackout curtain density!)
+    for _ in range(110):
+        sx, sy = rng.uniform(0, n), rng.uniform(0, n)
+        sr = rng.uniform(0.9, 2.0)
+        col = palette[rng.randrange(len(palette))]
+        c_dim = (col[0], col[1], col[2], rng.randint(90, 175))
+        d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=c_dim)
+
+    # Tasteful sparse 4-point sparkle stars
+    for _ in range(28):
+        sx, sy = rng.uniform(0, n), rng.uniform(0, n)
+        ro = rng.uniform(5.5, 11.5)
+        col = palette[rng.randrange(len(palette))]
+        draw_sparkle4(sx, sy, ro, ro * 0.24, (col[0], col[1], col[2], 215))
+
+    # Tasteful sparse 5-point foil-printed stars
+    for _ in range(22):
+        sx, sy = rng.uniform(0, n), rng.uniform(0, n)
+        ro = rng.uniform(6.0, 12.5)
+        rot = rng.uniform(0, 6.283)
+        col = palette[rng.randrange(len(palette))]
+        draw_star5(sx, sy, ro, ro * 0.42, rot, (col[0], col[1], col[2], 220))
+
+    # Occasional slender crescent moons
+    for _ in range(6):
+        sx, sy = rng.uniform(0, n), rng.uniform(0, n)
+        rm = rng.uniform(10.0, 15.5)
+        rot = rng.uniform(-0.8, 0.8)
+        draw_crescent(sx, sy, rm, rot, (240, 218, 148, 215))
+
+    img.save(os.path.join(TEX_DIR, "curtain_black_stars.png"))
+
+
+def gen_homelab_and_jeju_shop_textures() -> None:
+    """Generate 3xGPU + Synology NAS portable monitor dashboard and authentic Jeju convenience store / local mart signs."""
+    # 1. Portable Monitor on 3xGPU Workstation Server: Dark-Mode nvtop + Synology DSM Telemetry (768x480)
+    w, h = 768, 480
+    mon = Image.new("RGBA", (w, h), (13, 16, 22, 255))
+    d = ImageDraw.Draw(mon, "RGBA")
+    f_hd = load_font(18, True)
+    f_sm = load_font(14, False)
+    f_xs = load_font(12, False)
+    d.rectangle([0, 0, w, 36], fill=(22, 27, 38, 255))
+    d.text((16, 8), "JEJU-AI-NODE-01  |  3x RTX 4090 WORKSTATION  +  SYNOLOGY DS923+", fill=(166, 224, 245, 255), font=f_hd)
+    # 3 GPU Telemetry Cards
+    gpu_stats = [
+        ("GPU 0  RTX 4090 24GB", 86, 68, "21.4 / 24.0 GB", "342W", (82, 218, 148)),
+        ("GPU 1  RTX 4090 24GB", 92, 71, "22.1 / 24.0 GB", "368W", (94, 186, 248)),
+        ("GPU 2  RTX 4090 24GB", 78, 65, "19.8 / 24.0 GB", "318W", (242, 182, 86)),
+    ]
+    for gi, (gname, util, temp, vram, pwr, col) in enumerate(gpu_stats):
+        y0 = 52 + gi * 94
+        d.rounded_rectangle([18, y0, 486, y0 + 82], radius=8, fill=(21, 26, 36, 255), outline=(44, 54, 72, 255), width=2)
+        d.text((32, y0 + 10), gname, fill=(232, 238, 248, 255), font=f_sm)
+        d.text((312, y0 + 10), f"{temp}°C  |  {pwr}", fill=(246, 198, 122, 255), font=f_sm)
+        # Util bar
+        d.text((32, y0 + 36), f"UTIL {util}%", fill=(170, 182, 200, 255), font=f_xs)
+        d.rounded_rectangle([110, y0 + 38, 466, y0 + 50], radius=4, fill=(34, 42, 56, 255))
+        d.rounded_rectangle([110, y0 + 38, 110 + int(3.56 * util), y0 + 50], radius=4, fill=(*col, 245))
+        # VRAM bar
+        d.text((32, y0 + 56), f"VRAM {vram}", fill=(170, 182, 200, 255), font=f_xs)
+        d.rounded_rectangle([205, y0 + 58, 466, y0 + 68], radius=4, fill=(34, 42, 56, 255))
+        d.rounded_rectangle([205, y0 + 58, 205 + int(2.61 * (util - 4)), y0 + 68], radius=4, fill=(172, 134, 242, 235))
+
+    # Right Pane: Synology NAS 4-Bay RAID Status + Live Throughput Sparkline
+    d.rounded_rectangle([504, 52, 750, 322], radius=8, fill=(21, 26, 36, 255), outline=(44, 54, 72, 255), width=2)
+    d.text((520, 64), "SYNOLOGY DSM 7.2", fill=(122, 224, 168, 255), font=f_sm)
+    d.text((520, 88), "SHR-1  48.2 / 64.0 TB  OK", fill=(216, 224, 236, 255), font=f_xs)
+    for bi in range(4):
+        by = 114 + bi * 32
+        d.rounded_rectangle([520, by, 734, by + 24], radius=4, fill=(30, 38, 50, 255))
+        d.ellipse([528, by + 7, 538, by + 17], fill=(78, 234, 138, 255))
+        d.text((546, by + 4), f"Bay {bi+1}  16TB  34°C  HEALTHY", fill=(208, 218, 232, 255), font=f_xs)
+    d.text((520, 254), "10GbE LAN  412 MB/s", fill=(116, 198, 248, 255), font=f_xs)
+    # Mini waveform
+    pts_w = [(520 + i * 15, 298 - int(18 * (0.5 + 0.45 * math.sin(i * 0.9)))) for i in range(15)]
+    d.line(pts_w, fill=(96, 214, 164, 255), width=2)
+
+    # Bottom Console Log
+    d.rounded_rectangle([18, 342, 750, 462], radius=8, fill=(14, 18, 26, 255), outline=(40, 50, 66, 255), width=1)
+    logs = [
+        "[11:18:02] vLLM / ComfyUI 3-GPU worker cluster online (NCCL NVLink/PCIe P2P OK)",
+        "[11:18:05] Synology /volume1/datasets mounted via NFSv4.1 10GbE (0.4ms latency)",
+        "[11:18:09] Thermal curve: Quiet Mode | Ambient 22.4C | All fans 1150 RPM",
+        "[11:18:14] Backup snapshot synced -> JejuCozyLoft_World_Main (100% verified)",
+    ]
+    for li, ltxt in enumerate(logs):
+        d.text((30, 354 + li * 25), ltxt, fill=(156, 196, 174, 245), font=f_xs)
+    mon.save(os.path.join(TEX_DIR, "homelab_server_monitor.png"))
+
+    # 2. Jeju Seaside 24h Convenience Store Illuminated Fascia Sign (768x192)
+    cs = Image.new("RGBA", (768, 192), (242, 245, 248, 255))
+    cd = ImageDraw.Draw(cs, "RGBA")
+    cd.rectangle([0, 0, 768, 42], fill=(42, 168, 92, 255))       # fresh green top band
+    cd.rectangle([0, 150, 768, 192], fill=(104, 62, 168, 255))   # iconic Korean violet-purple bottom band
+    cd.rounded_rectangle([32, 54, 146, 138], radius=18, fill=(104, 62, 168, 255))
+    cd.text((52, 72), "24", fill=(255, 255, 255, 255), font=load_font(46, True))
+    cd.text((174, 66), "JEJU MART 24", fill=(36, 46, 62, 255), font=load_font(44, True))
+    cd.text((536, 76), "COFFEE · ICE", fill=(42, 152, 86, 255), font=load_font(26, True))
+    cs.save(os.path.join(TEX_DIR, "conv_store_sign.png"))
+
+    # 3. Cozy Jeju Neighborhood Local Mart Sign (512x160)
+    lm = Image.new("RGBA", (512, 160), (246, 238, 220, 255))
+    ld = ImageDraw.Draw(lm, "RGBA")
+    ld.rectangle([0, 0, 512, 24], fill=(224, 114, 34, 255))      # Jeju tangerine orange stripe
+    ld.rectangle([0, 136, 512, 160], fill=(38, 118, 164, 255))   # Jeju ocean blue stripe
+    ld.text((42, 46), "JEJU LOCAL MART", fill=(42, 34, 28, 255), font=load_font(38, True))
+    ld.text((118, 96), "FRESH CITRUS · GROCERY", fill=(186, 92, 26, 255), font=load_font(20, True))
+    lm.save(os.path.join(TEX_DIR, "local_mart_sign.png"))
+
+
 def main() -> None:
     os.makedirs(TEX_DIR, exist_ok=True)
     gen_rtx4090_badge()
@@ -932,7 +1107,9 @@ def main() -> None:
     gen_lg_gram_textures()
     gen_modern_furniture_textures()
     gen_realistic_coastal_textures()
-    print("[generate_hw_textures] Built all textures, skyboxes, particles, appliance UIs, parcels, cinema outdoor, LG Gram, modern furniture & cozy sprites in", TEX_DIR)
+    gen_starry_blackout_curtain()
+    gen_homelab_and_jeju_shop_textures()
+    print("[generate_hw_textures] Built all textures, skyboxes, particles, appliance UIs, parcels, cinema outdoor, LG Gram, modern furniture, starry blackout curtain, homelab & Jeju shop signs in", TEX_DIR)
 
 
 if __name__ == "__main__":

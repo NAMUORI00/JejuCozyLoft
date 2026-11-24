@@ -587,48 +587,6 @@
       1.0
     ]
   },
-  "Mat_CC0_alarm_clock_01_0": {
-    "diff": "cc0_alarm_clock_01_0_diff.jpg",
-    "norm": "cc0_alarm_clock_01_0_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": false,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_alarm_clock_01_1": {
-    "diff": "cc0_alarm_clock_01_1_diff.jpg",
-    "norm": "cc0_alarm_clock_01_1_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": true,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_wooden_bookshelf_worn_0": {
-    "diff": "cc0_wooden_bookshelf_worn_0_diff.jpg",
-    "norm": "cc0_wooden_bookshelf_worn_0_norm.jpg",
-    "alphaCutout": false,
-    "alphaTransparent": false,
-    "isFoliage": false,
-    "outline": true,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
   "Mat_CC0_book_encyclopedia_set_01_0": {
     "diff": "cc0_book_encyclopedia_set_01_0_diff.jpg",
     "norm": "cc0_book_encyclopedia_set_01_0_norm.jpg",

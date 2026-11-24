@@ -317,7 +317,7 @@ Material:
     - _BacklightNormalStrength: 1
     - _BacklightReceiveShadow: 1
     - _BacklightViewStrength: 1
-    - _BaseSmoothness: 0.22
+    - _BaseSmoothness: 0.2
     - _BeforeExposureLimit: 10000
     - _Bicubic: 0
     - _BlendOp: 0
@@ -326,7 +326,7 @@ Material:
     - _BlendOpFA: 4
     - _Bump2ndMap_UVMode: 0
     - _Bump2ndScale: 1
-    - _BumpScale: 0.32
+    - _BumpScale: 0.36
     - _ColorMask: 15
     - _Cull: 2
     - _Cutoff: 0.5
@@ -659,7 +659,7 @@ Material:
     - _BackfaceColor: {r: 0, g: 0, b: 0, a: 0}
     - _BacklightColor: {r: 0.85, g: 0.8, b: 0.7, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _Color: {r: 0.84, g: 0.71, b: 0.57, a: 1}
+    - _Color: {r: 0.58, g: 0.46, b: 0.36, a: 1}
     - _Color2nd: {r: 1, g: 1, b: 1, a: 1}
     - _Color3rd: {r: 1, g: 1, b: 1, a: 1}
     - _DissolveColor: {r: 1, g: 1, b: 1, a: 1}
