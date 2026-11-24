@@ -26,6 +26,9 @@ namespace JejuCozyLoft.Editor
         private const string ArtifactDir = @"C:\Users\yskim\.gemini\antigravity\brain\adad649f-dfca-4039-b7c5-b2b9fe672d6b";
         private const string ScenePath = BasePath + "/Scenes/JejuCozyLoft.unity";
 
+        // Unity Standard blend modes used by MakePBR (mirrors Standard shader _Mode 0..3)
+        private enum PbrAlphaMode { Opaque, Cutout, Fade, Transparent }
+
         [MenuItem("JejuCozyLoft/Compile And Import Only")]
         public static void CompileAndImportOnly()
         {
@@ -40,7 +43,7 @@ namespace JejuCozyLoft.Editor
         [MenuItem("JejuCozyLoft/Build Complete World Scene")]
         public static void BuildWorldScene()
         {
-            Debug.Log("[JejuWorldBuilder] Starting PC High-Detail lilToon scene build...");
+            Debug.Log("[JejuWorldBuilder] Starting PC High-Detail AAA PBR (Unity Standard GGX) scene build...");
             EditorSettings.serializationMode = SerializationMode.ForceText;
 
             ConfigureAssetImporters();
@@ -90,7 +93,7 @@ namespace JejuCozyLoft.Editor
             Light[] interiorLights = CreateLights(
                 worldRoot.transform, loungeCenter, hanjiLampBounds, loftLampBounds,
                 eavesLanternBounds, deskBounds, bathBounds, out sunComfort, out sunHighSpec);
-            CreateProbes(loungeCenter, entryBounds.center, deckBounds.center);
+            CreateProbes(worldRoot, loungeCenter, entryBounds.center, deckBounds, bathBounds);
 
             // Interior Kill-Zone Collider ensuring Rain/Snow/Petals/Fireflies appear strictly OUTDOORS
             BoxCollider interiorKillBox = BuildInteriorParticleKillCollider(worldRoot);
@@ -172,7 +175,8 @@ namespace JejuCozyLoft.Editor
                 mats["Mat_RoofTile_Orange"], mats["Mat_RoofTile_Green"],
                 mats["Mat_HillsideGrass"], mats["Mat_OreumFar"],
                 mats["Mat_CobbleLane"], mats["Mat_SeaFar"],
-                mats["Mat_ConcreteTTP"], mats["Mat_RoofStraw"]
+                mats["Mat_ConcreteTTP"], mats["Mat_RoofStraw"],
+                mats["Mat_ReedPlumeAlpha"]   // wind-swaying reeds frost in snow & darken in rain too
             };
 
             // Dynamic 24h Jeju Night Fishing Fleet (non-static so Udon can drift boats smoothly at runtime)
@@ -300,7 +304,9 @@ namespace JejuCozyLoft.Editor
                 rainPs, rainMistPs, snowPs, fireflyPs, petalPs, rainOverlay,
                 bathDoorPivot, bathWaterTf, bathWaterMr, showerSprayPs, showerMistPs, bathFaucetPs, bathSteamPs);
 
-            // Restore Eye-Comfort default scene state
+            // Restore Eye-Comfort + Default AAA ArchViz Post-Processing scene state
+            GameObject archVizVolRestore = GameObject.Find("PP_ArchViz_Default");
+            if (archVizVolRestore != null) archVizVolRestore.SetActive(true);
             foreach (GameObject fv in filterVolumes) if (fv != null) fv.SetActive(false);
             sunComfort.gameObject.SetActive(true);
             sunHighSpec.gameObject.SetActive(false);
@@ -315,7 +321,7 @@ namespace JejuCozyLoft.Editor
         }
 
         // =================================================================
-        // 1. UDONSHARP ASSETS, 2K IMPORTER SETTINGS & LILTOON MATERIALS
+        // 1. UDONSHARP ASSETS, 2K IMPORTER SETTINGS & AAA PBR (STANDARD GGX) MATERIALS
         // =================================================================
         private static void EnsureAndCompileUdonSharpAssets()
         {
@@ -431,6 +437,30 @@ namespace JejuCozyLoft.Editor
                             changed = true;
                         }
                     }
+
+                    // PBR data maps (Metallic-Smoothness R/A, Ambient Occlusion, Roughness) must be sampled LINEAR
+                    string texName = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+                    bool isMetSmooth = texName.EndsWith("_metsmooth");
+                    if (isMetSmooth || texName.EndsWith("_ao") || texName.EndsWith("_rough"))
+                    {
+                        if (imp.textureType != TextureImporterType.Default) { imp.textureType = TextureImporterType.Default; changed = true; }
+                        if (imp.sRGBTexture) { imp.sRGBTexture = false; changed = true; }
+                        if (isMetSmooth)
+                        {
+                            if (imp.alphaSource != TextureImporterAlphaSource.FromInput) { imp.alphaSource = TextureImporterAlphaSource.FromInput; changed = true; }
+                            if (imp.alphaIsTransparency) { imp.alphaIsTransparency = false; changed = true; }
+                        }
+                    }
+
+                    // Alpha-cutout foliage cards: keep alpha coverage stable across mips (no thinning/vanishing reeds at distance)
+                    if (texName == "jeju_reed_plume_alpha")
+                    {
+                        if (imp.alphaSource != TextureImporterAlphaSource.FromInput) { imp.alphaSource = TextureImporterAlphaSource.FromInput; changed = true; }
+                        if (!imp.alphaIsTransparency) { imp.alphaIsTransparency = true; changed = true; }
+                        if (!imp.mipMapsPreserveCoverage) { imp.mipMapsPreserveCoverage = true; changed = true; }
+                        if (Mathf.Abs(imp.alphaTestReferenceValue - 0.5f) > 0.001f) { imp.alphaTestReferenceValue = 0.5f; changed = true; }
+                        if (imp.wrapMode != TextureWrapMode.Clamp) { imp.wrapMode = TextureWrapMode.Clamp; changed = true; }
+                    }
                     if (changed) imp.SaveAndReimport();
                 }
             }
@@ -471,10 +501,10 @@ namespace JejuCozyLoft.Editor
         private static Dictionary<string, Material> CreateAllMaterials()
         {
             Directory.CreateDirectory(BasePath + "/Materials");
-            Shader lilOpaque = FindShaderOr("lilToon", "Standard");
-            Shader lilOutline = FindShaderOr("Hidden/lilToonOutline", "lilToon");
-            Shader lilCutout = FindShaderOr("Hidden/lilToonCutout", "lilToon");
-            Shader lilTrans = FindShaderOr("Hidden/lilToonTransparent", "Legacy Shaders/Transparent/Diffuse");
+            Shader standardShader = Shader.Find("Standard");
+            Shader twoSidedShader = FindShaderOr("JejuCozyLoft/JejuStandardTwoSided", "Standard");
+            Shader twoSidedFadeShader = FindShaderOr("JejuCozyLoft/JejuStandardTwoSidedFade", "Standard");
+            Shader foliageWindShader = FindShaderOr("JejuCozyLoft/JejuFoliageWind", "Legacy Shaders/Transparent/Cutout/Diffuse");
             Shader skyShader = FindShaderOr("Custom/JejuProceduralSky", "Skybox/Procedural");
             Shader weatherShader = FindShaderOr("Custom/JejuOutdoorWeather", "Standard");
             Shader rainShader = FindShaderOr("Custom/JejuWindowRain", "Sprites/Default");
@@ -483,122 +513,124 @@ namespace JejuCozyLoft.Editor
 
             Dictionary<string, Material> dict = new Dictionary<string, Material>();
 
-            Material MakeLil(
-                string name, Shader sh, Color col,
-                string diffRel = null, string normRel = null,
-                float shadowStr = 0.24f, bool rim = false,
-                float smoothness = 0.22f, float metallic = 0.0f, bool reflect = false,
-                bool backlight = false, Color? emission = null,
-                bool outline = false, bool doubleSided = false, bool cutout = false,
-                float outlineWidth = 0.012f, float shadowBlur = 0.85f, float shadowNorm = 0.14f,
-                float bumpScale = 0.32f)
+            // Loads Textures/<rel>; "a.png|b.jpg" tries each alternative in order. Missing optional maps -> null (scalar fallback).
+            Texture2D LoadTex(string rel)
             {
+                if (string.IsNullOrEmpty(rel)) return null;
+                foreach (string alt in rel.Split('|'))
+                {
+                    if (string.IsNullOrEmpty(alt)) continue;
+                    Texture2D t = AssetDatabase.LoadAssetAtPath<Texture2D>($"{BasePath}/Textures/{alt}");
+                    if (t != null) return t;
+                }
+                Debug.LogWarning($"[JejuWorldBuilder] PBR texture not found (scalar fallback): {rel}");
+                return null;
+            }
+
+            // -----------------------------------------------------------------
+            // True Unity PBR (Standard GGX BRDF, metallic workflow) material factory.
+            // doubleSided -> JejuStandardTwoSided(/Fade): same Standard BRDF + property names, but Cull Off.
+            // -----------------------------------------------------------------
+            Material MakePBR(
+                string name, Color baseCol,
+                string diffRel = null, string normRel = null, string metSmoothRel = null, string aoRel = null,
+                float metallic = 0f, float smoothness = 0.40f, float bumpScale = 1.0f,
+                Color? emissionCol = null, PbrAlphaMode alphaMode = PbrAlphaMode.Opaque, bool doubleSided = false,
+                float glossMapScale = 1.0f, float occlusionStrength = 1.0f, float cutoff = 0.42f, bool bakedEmissive = false)
+            {
+                bool blended = alphaMode == PbrAlphaMode.Fade || alphaMode == PbrAlphaMode.Transparent;
+                Shader sh = doubleSided ? (blended ? twoSidedFadeShader : twoSidedShader) : standardShader;
+                if (sh == null) sh = standardShader;
+
                 string matPath = $"{BasePath}/Materials/{name}.mat";
                 Material m = LoadOrCreateMat(matPath, sh);
                 m.shader = sh;
-                m.renderQueue = -1;
+                m.shaderKeywords = new string[0]; // purge stale lilToon keywords
+                m.SetColor("_Color", baseCol);
 
-                if (sh == lilTrans)
-                {
-                    m.SetInt("_SrcBlend", 1);
-                    m.SetInt("_DstBlend", 10);
-                    m.SetInt("_ZWrite", 0);
-                    m.renderQueue = 3000;
-                }
-                else
-                {
-                    m.SetInt("_SrcBlend", 1);
-                    m.SetInt("_DstBlend", 0);
-                    m.SetInt("_ZWrite", 1);
-                }
+                Texture2D dt = LoadTex(diffRel);
+                Texture2D nt = LoadTex(normRel);
+                Texture2D ms = LoadTex(metSmoothRel);
+                Texture2D ao = LoadTex(aoRel);
 
-                m.SetColor("_Color", col);
-                if (!string.IsNullOrEmpty(diffRel))
-                {
-                    Texture2D dt = AssetDatabase.LoadAssetAtPath<Texture2D>($"{BasePath}/Textures/{diffRel}");
-                    if (dt != null) m.SetTexture("_MainTex", dt);
-                }
-                if (!string.IsNullOrEmpty(normRel))
-                {
-                    Texture2D nt = AssetDatabase.LoadAssetAtPath<Texture2D>($"{BasePath}/Textures/{normRel}");
-                    if (nt != null)
-                    {
-                        m.SetInt("_UseBumpMap", 1);
-                        m.SetTexture("_BumpMap", nt);
-                        m.SetFloat("_BumpScale", bumpScale);
-                    }
-                }
-                else
-                {
-                    m.SetInt("_UseBumpMap", 0);
-                }
+                m.SetTexture("_MainTex", dt);
 
-                // Smooth painterly anime shading tuned for VR eye comfort (low glare, zero stippling)
-                m.SetFloat("_LightMinLimit", 0.18f);
-                m.SetFloat("_LightMaxLimit", 0.88f);
-                m.SetFloat("_AsUnlit", 0.12f);
+                m.SetTexture("_BumpMap", nt);
+                m.SetFloat("_BumpScale", bumpScale);
+                if (nt != null) m.EnableKeyword("_NORMALMAP");
 
-                m.SetInt("_UseShadow", shadowStr > 0.01f ? 1 : 0);
-                m.SetFloat("_ShadowStrength", shadowStr);
-                m.SetColor("_ShadowColor", new Color(0.80f, 0.74f, 0.73f, 1f));
-                m.SetFloat("_ShadowBorder", 0.44f);
-                m.SetFloat("_ShadowBlur", shadowBlur);
-                m.SetFloat("_ShadowNormalStrength", shadowNorm);
-                m.SetFloat("_ShadowReceive", 0.50f);
-
-                m.SetInt("_UseRim", rim ? 1 : 0);
-                if (rim)
-                {
-                    m.SetColor("_RimColor", new Color(1.0f, 0.90f, 0.78f, 0.22f));
-                    m.SetFloat("_RimBorder", 0.62f);
-                    m.SetFloat("_RimBlur", 0.70f);
-                    m.SetFloat("_RimFresnelPower", 4.2f);
-                }
-
-                m.SetInt("_UseReflection", reflect ? 1 : 0);
-                if (reflect)
-                {
-                    m.SetInt("_ApplySpecular", 1);
-                    m.SetInt("_ApplySpecularFA", 0);
-                    m.SetInt("_SpecularToon", 0);
-                    m.SetFloat("_SpecularBlur", 0.45f);
-                    m.SetInt("_ApplyReflection", 1);
-                    m.SetColor("_ReflectionColor", new Color(0.30f, 0.32f, 0.34f, 0.35f));
-                }
-                m.SetFloat("_Smoothness", smoothness);
+                m.SetTexture("_MetallicGlossMap", ms);
                 m.SetFloat("_Metallic", metallic);
+                m.SetFloat("_Glossiness", smoothness);
+                m.SetFloat("_GlossMapScale", glossMapScale);
+                m.SetFloat("_SmoothnessTextureChannel", 0f); // smoothness from Metallic Alpha
+                if (ms != null) m.EnableKeyword("_METALLICGLOSSMAP");
 
-                m.SetInt("_UseBacklight", backlight ? 1 : 0);
-                if (backlight)
-                {
-                    m.SetColor("_BacklightColor", new Color(1.0f, 0.86f, 0.60f, 1f));
-                }
+                m.SetTexture("_OcclusionMap", ao);
+                m.SetFloat("_OcclusionStrength", ao != null ? occlusionStrength : 1f);
 
-                if (emission.HasValue)
+                m.SetFloat("_SpecularHighlights", 1f);
+                m.SetFloat("_GlossyReflections", 1f);
+
+                if (emissionCol.HasValue)
                 {
-                    m.SetInt("_UseEmission", 1);
-                    m.SetColor("_EmissionColor", emission.Value);
-                    m.SetFloat("_EmissionBlend", 1f);
-                    if (!string.IsNullOrEmpty(diffRel))
-                    {
-                        Texture2D dt = AssetDatabase.LoadAssetAtPath<Texture2D>($"{BasePath}/Textures/{diffRel}");
-                        if (dt != null) m.SetTexture("_EmissionMap", dt);
-                    }
+                    m.EnableKeyword("_EMISSION");
+                    m.SetColor("_EmissionColor", emissionCol.Value);
+                    m.SetTexture("_EmissionMap", dt); // screens / signs / hanji glow use their artwork as emission mask
+                    m.globalIlluminationFlags = bakedEmissive
+                        ? MaterialGlobalIlluminationFlags.BakedEmissive
+                        : MaterialGlobalIlluminationFlags.None;
                 }
                 else
                 {
-                    m.SetInt("_UseEmission", 0);
+                    m.SetColor("_EmissionColor", Color.black);
+                    m.SetTexture("_EmissionMap", null);
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
                 }
 
-                if (outline)
+                switch (alphaMode)
                 {
-                    m.SetColor("_OutlineColor", new Color(0.24f, 0.19f, 0.17f, 1f));
-                    m.SetFloat("_OutlineWidth", outlineWidth);
-                    m.SetInt("_OutlineEnableLighting", 1);
+                    case PbrAlphaMode.Cutout:
+                        m.SetOverrideTag("RenderType", "TransparentCutout");
+                        m.SetFloat("_Mode", 1f);
+                        m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                        m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+                        m.SetInt("_ZWrite", 1);
+                        m.SetFloat("_Cutoff", cutoff);
+                        m.EnableKeyword("_ALPHATEST_ON");
+                        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+                        break;
+                    case PbrAlphaMode.Fade:
+                        m.SetOverrideTag("RenderType", "Transparent");
+                        m.SetFloat("_Mode", 2f);
+                        m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                        m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        m.SetInt("_ZWrite", 0);
+                        m.EnableKeyword("_ALPHABLEND_ON");
+                        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                        break;
+                    case PbrAlphaMode.Transparent:
+                        m.SetOverrideTag("RenderType", "Transparent");
+                        m.SetFloat("_Mode", 3f);
+                        m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                        m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        m.SetInt("_ZWrite", 0);
+                        m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                        break;
+                    default:
+                        m.SetOverrideTag("RenderType", "");
+                        m.SetFloat("_Mode", 0f);
+                        m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                        m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+                        m.SetInt("_ZWrite", 1);
+                        m.renderQueue = -1;
+                        break;
                 }
 
-                if (cutout) m.SetFloat("_Cutoff", 0.34f);
-                m.SetInt("_Cull", doubleSided ? 0 : 2);
+                if (m.HasProperty("_Cull")) m.SetFloat("_Cull", doubleSided ? 0f : 2f);
+                m.doubleSidedGI = doubleSided;
+                m.enableInstancing = true;
 
                 EditorUtility.SetDirty(m);
                 dict[name] = m;
@@ -607,18 +639,26 @@ namespace JejuCozyLoft.Editor
 
             Material MakeOutdoor(
                 string name, Color col, string diffRel = null, string normRel = null,
-                float baseSmooth = 0.18f, float shadowFloor = 0.20f, float patchScale = 0.72f, float eavesDry = 0f, float bumpScale = 0.35f)
+                float baseSmooth = 0.18f, float shadowFloor = 0.20f, float patchScale = 0.72f, float eavesDry = 0f, float bumpScale = 0.35f,
+                string metSmoothRel = null, string aoRel = null, float aoStrength = 0.85f)
             {
                 string matPath = $"{BasePath}/Materials/{name}.mat";
                 Material m = LoadOrCreateMat(matPath, weatherShader);
                 m.shader = weatherShader;
                 m.SetColor("_Color", col);
-                Texture2D dt = !string.IsNullOrEmpty(diffRel) ? AssetDatabase.LoadAssetAtPath<Texture2D>($"{BasePath}/Textures/{diffRel}") : null;
-                Texture2D nt = !string.IsNullOrEmpty(normRel) ? AssetDatabase.LoadAssetAtPath<Texture2D>($"{BasePath}/Textures/{normRel}") : null;
+                Texture2D dt = LoadTex(diffRel);
+                Texture2D nt = LoadTex(normRel);
+                Texture2D ms = LoadTex(metSmoothRel);
+                Texture2D ao = LoadTex(aoRel);
                 m.SetTexture("_MainTex", dt);
                 m.SetTexture("_BumpMap", nt);
                 m.SetFloat("_BumpScale", nt != null ? bumpScale : 0f);
                 m.SetFloat("_BaseSmoothness", baseSmooth);
+                m.SetTexture("_MetallicGlossMap", ms);
+                m.SetFloat("_GlossMapWeight", ms != null ? 1f : 0f);
+                m.SetFloat("_GlossMapScale", 1f);
+                m.SetTexture("_OcclusionMap", ao);
+                m.SetFloat("_OcclusionStrength", ao != null ? aoStrength : 0f);
                 m.SetFloat("_ShadowFloor", shadowFloor);
                 m.SetFloat("_SnowScale", patchScale);
                 m.SetFloat("_EavesDryMask", eavesDry);
@@ -626,21 +666,71 @@ namespace JejuCozyLoft.Editor
                 m.SetFloat("_SnowAmount", 0f);
                 m.SetFloat("_RainIntensity", 0f);
                 m.SetColor("_SkyTint", new Color(0.36f, 0.32f, 0.34f, 1f));
+                m.enableInstancing = true;
                 EditorUtility.SetDirty(m);
                 dict[name] = m;
                 return m;
             }
 
-            // Core Architecture & Natural Materials (Rich Lived-In Warm Aged Wood Tones + Dynamic Wet/Snow Exterior!)
-            MakeLil("Mat_WoodFloor", lilOpaque, new Color(0.68f, 0.56f, 0.45f), "floor_wood_diff.jpg", "floor_wood_norm.jpg", 0.22f, false, 0.24f, 0f, false);
-            MakeLil("Mat_WoodDark", lilOpaque, new Color(0.45f, 0.34f, 0.25f), "deck_wood_diff.jpg", "deck_wood_norm.jpg", 0.24f, false, 0.18f, 0f, false);
-            MakeOutdoor("Mat_WoodDeck", new Color(0.58f, 0.46f, 0.36f), "deck_wood_diff.jpg", "deck_wood_norm.jpg", 0.20f, 0.22f, 0.85f, 1.0f, 0.36f);
-            MakeLil("Mat_PlasterWall", lilOpaque, new Color(0.88f, 0.85f, 0.80f), "plaster_wall_diff.png", null, 0.12f, false, 0.05f, 0f, false);
-            MakeLil("Mat_HanjiPaper", lilOpaque, new Color(0.96f, 0.93f, 0.86f), "hanji_paper_diff.png", null, 0.12f, false, 0.08f, 0f, false, true, new Color(0.28f, 0.24f, 0.18f));
-            MakeLil("Mat_HanjiGlow", lilOpaque, new Color(0.98f, 0.92f, 0.80f), "hanji_paper_diff.png", null, 0.05f, false, 0.12f, 0f, false, true, new Color(0.90f, 0.72f, 0.44f));
-            MakeLil("Mat_JejuBasalt", lilOpaque, new Color(0.26f, 0.27f, 0.29f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg", 0.26f, false, 0.12f, 0f, false);
-            MakeOutdoor("Mat_JejuBasalt_Outdoor", new Color(0.26f, 0.27f, 0.29f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg", 0.14f, 0.20f, 0.88f, 0f, 0.42f);
-            MakeLil("Mat_WovenRug", lilOpaque, new Color(0.90f, 0.86f, 0.80f), "woven_rug_diff.png", "woven_fabric_norm.jpg", 0.16f, false, 0.06f, 0f, false);
+            // Wind-swaying, weather-reactive, backlit-translucent alpha-cutout foliage cards (JejuFoliageWind)
+            Material MakeFoliageWind(
+                string name, Color col, string diffRel, Color subsurfaceCol,
+                float cutoff = 0.50f, float windStrength = 0.12f, float smoothness = 0.30f, float uvMask = 1f)
+            {
+                string matPath = $"{BasePath}/Materials/{name}.mat";
+                Material m = LoadOrCreateMat(matPath, foliageWindShader);
+                m.shader = foliageWindShader;
+                m.shaderKeywords = new string[0];
+                m.SetColor("_Color", col);
+                m.SetTexture("_MainTex", LoadTex(diffRel));
+                m.SetFloat("_Cutoff", cutoff);
+                m.SetFloat("_Smoothness", smoothness);
+                m.SetFloat("_Specular", 0.04f);
+                m.SetFloat("_NormalUpBlend", 0.40f);
+                m.SetFloat("_RootOcclusion", 0.50f);
+                m.SetColor("_SubsurfaceColor", subsurfaceCol);
+                m.SetFloat("_SubsurfaceStrength", 1.25f);
+                m.SetFloat("_SubsurfaceDistortion", 0.32f);
+                m.SetFloat("_SubsurfacePower", 4.0f);
+                m.SetFloat("_SubsurfaceAmbient", 0.30f);
+                m.SetVector("_WindDirection", new Vector4(0.86f, 0f, 0.51f, 0f));
+                m.SetFloat("_WindStrength", windStrength);
+                m.SetFloat("_WindSpeed", 1.10f);
+                m.SetFloat("_WindGustScale", 0.16f);
+                m.SetFloat("_WindFlutter", 0.016f);
+                m.SetFloat("_WindUVMask", uvMask);
+                m.SetFloat("_Wetness", 0f);
+                m.SetFloat("_SnowAmount", 0f);
+                m.SetFloat("_RainIntensity", 0f);
+                m.SetColor("_SkyTint", new Color(0.36f, 0.32f, 0.34f, 1f));
+                m.SetColor("_SnowColor", new Color(0.90f, 0.93f, 0.98f, 1f));
+                m.SetOverrideTag("RenderType", "TransparentCutout");
+                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+                m.doubleSidedGI = true;
+                m.enableInstancing = true;
+                EditorUtility.SetDirty(m);
+                dict[name] = m;
+                return m;
+            }
+
+            // ---------------- Core Architecture & Natural Materials (PBR maps from Tools/generate_aaa_pbr_maps.py) ----------------
+            MakePBR("Mat_WoodFloor", new Color(0.68f, 0.56f, 0.45f), "floor_wood_diff.jpg", "floor_wood_norm.jpg",
+                "floor_wood_metsmooth.png", "floor_wood_ao.png", 0f, 0.42f, 0.85f, occlusionStrength: 0.85f);
+            MakePBR("Mat_WoodDark", new Color(0.45f, 0.34f, 0.25f), "deck_wood_diff.jpg", "deck_wood_norm.jpg",
+                "deck_wood_metsmooth.png", "deck_wood_ao.png", 0f, 0.30f, 0.80f, occlusionStrength: 0.80f);
+            MakeOutdoor("Mat_WoodDeck", new Color(0.58f, 0.46f, 0.36f), "deck_wood_diff.jpg", "deck_wood_norm.jpg", 0.20f, 0.22f, 0.85f, 1.0f, 0.36f,
+                "deck_wood_metsmooth.png", "deck_wood_ao.png", 0.80f);
+            MakePBR("Mat_PlasterWall", new Color(0.88f, 0.85f, 0.80f), "plaster_wall_diff.png", "plaster_wall_norm.png|wall_plaster_norm.jpg",
+                "plaster_wall_metsmooth.png", null, 0f, 0.14f, 0.55f);
+            MakePBR("Mat_HanjiPaper", new Color(0.96f, 0.93f, 0.86f), "hanji_paper_diff.png", null, null, null, 0f, 0.10f, 1f,
+                new Color(0.28f, 0.24f, 0.18f));
+            MakePBR("Mat_HanjiGlow", new Color(0.98f, 0.92f, 0.80f), "hanji_paper_diff.png", null, null, null, 0f, 0.10f, 1f,
+                new Color(0.90f, 0.72f, 0.44f), bakedEmissive: true);
+            MakePBR("Mat_JejuBasalt", new Color(0.26f, 0.27f, 0.29f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg",
+                "jeju_basalt_metsmooth.png", "jeju_basalt_ao.png", 0f, 0.22f, 1.0f, occlusionStrength: 0.90f);
+            MakeOutdoor("Mat_JejuBasalt_Outdoor", new Color(0.26f, 0.27f, 0.29f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg", 0.14f, 0.20f, 0.88f, 0f, 0.42f,
+                "jeju_basalt_metsmooth.png", "jeju_basalt_ao.png", 0.85f);
+            MakePBR("Mat_WovenRug", new Color(0.90f, 0.86f, 0.80f), "woven_rug_diff.png", "woven_fabric_norm.jpg", null, null, 0f, 0.08f, 0.60f);
             MakeOutdoor("Mat_RoofTile_Dark", new Color(0.42f, 0.45f, 0.50f), "roof_tiles_diff.jpg", "roof_tiles_norm.jpg", 0.24f, 0.18f, 0.48f, 0f, 0.35f);
             MakeOutdoor("Mat_RoofTile_Blue", new Color(0.40f, 0.62f, 0.86f), "roof_tiles_diff.jpg", null, 0.20f, 0.18f, 0.45f);
             MakeOutdoor("Mat_RoofTile_Orange", new Color(0.90f, 0.54f, 0.36f), "roof_tiles_diff.jpg", null, 0.20f, 0.18f, 0.45f);
@@ -661,21 +751,23 @@ namespace JejuCozyLoft.Editor
             EditorUtility.SetDirty(seaMat);
             dict["Mat_SeaFar"] = seaMat;
 
-            // Natural desaturated coastal olive / pine botanical hues + subtle clay-plaster micro-normal variation
-            MakeLil("Mat_FoliageGreen", lilOpaque, new Color(0.30f, 0.40f, 0.24f), null, "wall_plaster_norm.jpg", 0.25f, true, 0.16f, 0f, false, true, null, false, true, false, 0.012f, 0.85f, 0.14f, 0.18f);
-            MakeLil("Mat_FoliageDark", lilOpaque, new Color(0.19f, 0.28f, 0.19f), null, "wall_plaster_norm.jpg", 0.26f, true, 0.14f, 0f, false, true, null, false, true, false, 0.012f, 0.85f, 0.14f, 0.18f);
-            MakeLil("Mat_FoliageLight", lilOpaque, new Color(0.42f, 0.50f, 0.31f), null, "wall_plaster_norm.jpg", 0.22f, true, 0.18f, 0f, false, true, null, false, true, false, 0.012f, 0.85f, 0.14f, 0.18f);
-            MakeLil("Mat_CamelliaRed", lilOpaque, new Color(0.84f, 0.18f, 0.22f), null, null, 0.18f, true, 0.28f, 0f, false, true);
-            MakeLil("Mat_PampasGold", lilOpaque, new Color(0.88f, 0.80f, 0.62f), null, null, 0.16f, true, 0.14f, 0f, false, true, null, false, true);
-            MakeLil("Mat_BuckwheatWhite", lilOpaque, new Color(0.88f, 0.89f, 0.85f), null, null, 0.16f, true, 0.14f, 0f, false, true);
-            dict["Mat_BuckwheatWhite"].SetFloat("_LightMinLimit", 0.06f);
-            EditorUtility.SetDirty(dict["Mat_BuckwheatWhite"]);
-            MakeLil("Mat_FilamentPLA", lilOpaque, new Color(0.32f, 0.34f, 0.38f), null, null, 0.20f, true, 0.34f, 0.05f, false);
-            MakeLil("Mat_ChargeAmberLED", lilOpaque, new Color(1.0f, 0.60f, 0.14f), null, null, 0f, false, 0.5f, 0f, false, false, new Color(1.45f, 0.72f, 0.14f));
-            MakeLil("Mat_StreetLampGlow", lilOpaque, new Color(1.0f, 0.88f, 0.58f), null, null, 0f, false, 0.4f, 0f, false, false, new Color(1.55f, 1.12f, 0.52f));
-            // Night Fishing Fleet (갈치잡이 집어등), Coastal Diorama & Vehicles Materials
-            MakeLil("Mat_FishingLampWarm", lilOpaque, new Color(1.0f, 0.92f, 0.72f), null, null, 0f, false, 0.2f, 0f, false, false, new Color(1.0f, 0.88f, 0.60f) * 2.8f);
-            MakeLil("Mat_FishingLampCool", lilOpaque, new Color(0.86f, 0.96f, 1.0f), null, null, 0f, false, 0.2f, 0f, false, false, new Color(0.82f, 0.95f, 1.0f) * 3.0f);
+            // ---------------- Botanicals (two-sided Standard BRDF; reed meadow = wind-swaying translucent cards) ----------------
+            MakePBR("Mat_FoliageGreen", new Color(0.30f, 0.40f, 0.24f), null, "wall_plaster_norm.jpg", null, null, 0f, 0.28f, 0.25f, doubleSided: true);
+            MakePBR("Mat_FoliageDark", new Color(0.19f, 0.28f, 0.19f), null, "wall_plaster_norm.jpg", null, null, 0f, 0.26f, 0.25f, doubleSided: true);
+            MakePBR("Mat_FoliageLight", new Color(0.42f, 0.50f, 0.31f), null, "wall_plaster_norm.jpg", null, null, 0f, 0.30f, 0.25f, doubleSided: true);
+            MakePBR("Mat_CamelliaRed", new Color(0.84f, 0.18f, 0.22f), null, null, null, null, 0f, 0.42f);
+            MakePBR("Mat_PampasGold", new Color(0.88f, 0.80f, 0.62f), null, null, null, null, 0f, 0.18f, doubleSided: true);
+            MakePBR("Mat_BuckwheatWhite", new Color(0.88f, 0.89f, 0.85f), null, null, null, null, 0f, 0.18f);
+            MakePBR("Mat_BuckwheatStem", new Color(0.56f, 0.30f, 0.34f), null, null, null, null, 0f, 0.22f);
+            MakeFoliageWind("Mat_ReedPlumeAlpha", new Color(1.0f, 0.97f, 0.92f, 1f), "jeju_reed_plume_alpha.png",
+                new Color(1.0f, 0.70f, 0.36f, 1f), 0.50f, 0.12f, 0.30f);
+
+            // ---------------- Emissive lamps, LEDs & night fishing fleet (갈치잡이 집어등) ----------------
+            MakePBR("Mat_FilamentPLA", new Color(0.32f, 0.34f, 0.38f), null, null, null, null, 0f, 0.55f);
+            MakePBR("Mat_ChargeAmberLED", new Color(1.0f, 0.60f, 0.14f), null, null, null, null, 0f, 0.60f, 1f, new Color(1.45f, 0.72f, 0.14f));
+            MakePBR("Mat_StreetLampGlow", new Color(1.0f, 0.88f, 0.58f), null, null, null, null, 0f, 0.50f, 1f, new Color(1.55f, 1.12f, 0.52f));
+            MakePBR("Mat_FishingLampWarm", new Color(1.0f, 0.92f, 0.72f), null, null, null, null, 0f, 0.40f, 1f, new Color(1.0f, 0.88f, 0.60f) * 2.8f);
+            MakePBR("Mat_FishingLampCool", new Color(0.86f, 0.96f, 1.0f), null, null, null, null, 0f, 0.40f, 1f, new Color(0.82f, 0.95f, 1.0f) * 3.0f);
             Shader boatRefShader = FindShaderOr("JejuCozyLoft/JejuBoatReflect", "Particles/Additive");
             Material boatRefMat = LoadOrCreateMat($"{BasePath}/Materials/Mat_BoatWaterReflect.mat", boatRefShader);
             boatRefMat.shader = boatRefShader;
@@ -683,104 +775,116 @@ namespace JejuCozyLoft.Editor
             boatRefMat.SetFloat("_Intensity", 1.85f);
             EditorUtility.SetDirty(boatRefMat);
             dict["Mat_BoatWaterReflect"] = boatRefMat;
-            MakeLil("Mat_BuckwheatStem", lilOpaque, new Color(0.56f, 0.30f, 0.34f), null, null, 0.22f, true, 0.12f, 0f, false, true);
-            // Weathered coastal concrete / Tetrapods: damp in rain, snow-dusted in winter (JejuOutdoorWeather, falls back to Standard)
+
+            // Weathered coastal concrete / Tetrapods & thatch: damp in rain, snow-dusted in winter (JejuOutdoorWeather)
             MakeOutdoor("Mat_ConcreteTTP", new Color(0.90f, 0.90f, 0.87f), "coastal_ttp_concrete.png", "jeju_basalt_norm.jpg", 0.12f, 0.20f, 0.70f, 0f, 0.38f);
-            MakeLil("Mat_OrangeAccent", lilOpaque, new Color(0.92f, 0.44f, 0.10f), null, null, 0.18f, true, 0.36f, 0.02f, false);
-            MakeLil("Mat_SolarBlue", lilOpaque, new Color(0.07f, 0.14f, 0.28f), null, null, 0.14f, true, 0.78f, 0.55f, false);
-            MakeLil("Mat_TruckBlue", lilOpaque, new Color(0.11f, 0.32f, 0.68f), null, null, 0.18f, true, 0.62f, 0.32f, false);
-            MakeLil("Mat_ChromeMirror", lilOpaque, new Color(0.88f, 0.90f, 0.93f), null, null, 0.08f, true, 0.94f, 0.95f, false);
-            MakeLil("Mat_OnggiClay", lilOpaque, new Color(0.30f, 0.17f, 0.11f), null, null, 0.18f, true, 0.68f, 0.06f, false);
             MakeOutdoor("Mat_RoofStraw", new Color(0.90f, 0.84f, 0.70f), "jeju_straw_thatch.png", "deck_wood_norm.jpg", 0.10f, 0.20f, 0.60f, 0f, 0.34f);
 
-            // Modern Korean Designer Furniture (silky matte cashmere / smoked walnut veneer / sage-greige / cream terrazzo quartz)
-            MakeLil("Mat_CabinetCashmere", lilOpaque, new Color(0.94f, 0.92f, 0.89f), "furn_cashmere_matte.png", null, 0.16f, false, 0.42f, 0f, false);
-            MakeLil("Mat_WalnutVeneer", lilOpaque, new Color(0.95f, 0.92f, 0.90f), "furn_smoked_walnut.png", "floor_wood_norm.jpg", 0.18f, false, 0.45f, 0f, false, false, null, false, false, false, 0.012f, 0.85f, 0.14f, 0.25f);
-            MakeLil("Mat_CabinetSage", lilOpaque, new Color(0.96f, 0.98f, 0.95f), "furn_sage_matte.png", null, 0.16f, false, 0.40f, 0f, false);
-            MakeLil("Mat_TerrazzoStone", lilOpaque, new Color(0.98f, 0.97f, 0.95f), "furn_terrazzo_top.png", null, 0.14f, false, 0.62f, 0f, false);
-            MakeLil("Mat_BlackStarCurtain", lilOpaque, Color.white, "curtain_black_stars.png", null, 0.12f, false, 0.08f, 0f, false, true);
+            // ---------------- Vehicles, Coastal Diorama & Glossy Automotive Clearcoat ----------------
+            MakePBR("Mat_OrangeAccent", new Color(0.92f, 0.44f, 0.10f), null, null, null, null, 0f, 0.48f);
+            MakePBR("Mat_SolarBlue", new Color(0.07f, 0.14f, 0.28f), null, null, null, null, 0.20f, 0.90f);
+            MakePBR("Mat_TruckBlue", new Color(0.11f, 0.32f, 0.68f), null, null, null, null, 0.42f, 0.86f);
+            MakePBR("Mat_ChromeMirror", new Color(0.88f, 0.90f, 0.93f), null, null, null, null, 1.0f, 0.95f);
+            MakePBR("Mat_OnggiClay", new Color(0.30f, 0.17f, 0.11f), null, null, null, null, 0f, 0.70f);
+            MakePBR("Mat_CarPaintWhite", new Color(0.93f, 0.93f, 0.91f), null, null, null, null, 0.45f, 0.92f);
+            MakePBR("Mat_CarPaintSage", new Color(0.55f, 0.62f, 0.55f), null, null, null, null, 0.48f, 0.90f);
+            MakePBR("Mat_CarPaintGraphite", new Color(0.20f, 0.21f, 0.23f), null, null, null, null, 0.68f, 0.92f);
+            // 24h convenience store: emissive interior depth backdrop seen through the storefront glass
+            MakePBR("Mat_ConvStoreInterior", Color.white, "conv_store_interior.png", null, null, null, 0f, 0.20f, 1f,
+                new Color(1.10f, 1.10f, 1.10f));
 
-            // Stylized Hero Props & Soft Textiles (delicate lilToonOutline)
-            MakeLil("Mat_CushionA", lilOutline, new Color(0.86f, 0.56f, 0.38f), "woven_fabric_diff.jpg", "woven_fabric_norm.jpg", 0.22f, true, 0.12f, 0f, false, false, null, true);
-            MakeLil("Mat_CushionB", lilOutline, new Color(0.55f, 0.64f, 0.59f), "woven_fabric_diff.jpg", "woven_fabric_norm.jpg", 0.22f, true, 0.12f, 0f, false, false, null, true);
-            MakeLil("Mat_CushionCream", lilOutline, new Color(0.90f, 0.86f, 0.79f), null, null, 0.20f, true, 0.12f, 0f, false, false, null, true);
-            MakeLil("Mat_CeramicWhite", lilOutline, new Color(0.91f, 0.88f, 0.84f), null, null, 0.20f, true, 0.42f, 0f, true, false, null, true);
-            MakeLil("Mat_TangerineOrange", lilOutline, new Color(0.96f, 0.48f, 0.10f), null, null, 0.22f, true, 0.48f, 0f, true, false, null, true);
-            MakeLil("Mat_Terracotta", lilOutline, new Color(0.72f, 0.40f, 0.28f), null, null, 0.24f, true, 0.18f, 0f, false, false, null, true);
-            MakeLil("Mat_VRGear_Dark", lilOutline, new Color(0.18f, 0.20f, 0.24f), null, null, 0.20f, false, 0.18f, 0.05f, false, false, null, true);
+            // ---------------- Modern Korean Designer Furniture (cashmere / smoked walnut / sage / terrazzo) ----------------
+            MakePBR("Mat_CabinetCashmere", new Color(0.94f, 0.92f, 0.89f), "furn_cashmere_matte.png", null, null, null, 0f, 0.38f);
+            MakePBR("Mat_WalnutVeneer", new Color(0.95f, 0.92f, 0.90f), "furn_smoked_walnut.png", "furn_smoked_walnut_norm.png|floor_wood_norm.jpg",
+                "furn_smoked_walnut_metsmooth.png", null, 0f, 0.50f, 0.45f);
+            MakePBR("Mat_CabinetSage", new Color(0.96f, 0.98f, 0.95f), "furn_sage_matte.png", null, null, null, 0f, 0.38f);
+            MakePBR("Mat_TerrazzoStone", new Color(0.98f, 0.97f, 0.95f), "furn_terrazzo_top.png", "furn_terrazzo_norm.png",
+                "furn_terrazzo_metsmooth.png", null, 0f, 0.72f, 0.40f);
+            MakePBR("Mat_BlackStarCurtain", Color.white, "curtain_black_stars.png", "woven_fabric_norm.jpg", null, null, 0f, 0.08f, 0.35f, doubleSided: true);
 
-            // Metals, Kitchen/Bathroom Tiles, Real-World VR/PC Hardware, Displays & Artwork
-            MakeLil("Mat_MetalDark", lilOpaque, new Color(0.24f, 0.26f, 0.30f), null, null, 0.24f, true, 0.62f, 0.65f, true);
-            MakeLil("Mat_MetalBrass", lilOpaque, new Color(0.82f, 0.67f, 0.40f), null, null, 0.22f, true, 0.72f, 0.82f, true);
-            // True metallic PBR glass mirror backing (shows realistic ReflectionProbe reflection whenever VRCMirror is OFF or in Edit Mode!)
-            Material mirrorGlassMat = LoadOrCreateMat($"{BasePath}/Materials/Mat_MirrorGlass.mat", Shader.Find("Standard") ?? lilOpaque);
-            mirrorGlassMat.shader = Shader.Find("Standard") ?? lilOpaque;
-            mirrorGlassMat.SetColor("_Color", new Color(0.62f, 0.66f, 0.70f, 1f));
-            mirrorGlassMat.SetFloat("_Metallic", 0.96f);
-            mirrorGlassMat.SetFloat("_Glossiness", 0.96f);
-            EditorUtility.SetDirty(mirrorGlassMat);
-            dict["Mat_MirrorGlass"] = mirrorGlassMat;
-            MakeLil("Mat_StainlessSteel", lilOpaque, new Color(0.74f, 0.76f, 0.78f), null, null, 0.20f, true, 0.72f, 0.85f, true);
-            MakeLil("Mat_TileBacksplash", lilOpaque, new Color(0.92f, 0.91f, 0.88f), "tile_subway_diff.png", null, 0.14f, false, 0.28f, 0f, false);
-            MakeLil("Mat_BathTile", lilOpaque, new Color(0.88f, 0.87f, 0.84f), "bath_tile_diff.png", null, 0.16f, false, 0.30f, 0f, false);
-            MakeLil("Mat_ParcelKraft", lilOpaque, new Color(0.94f, 0.90f, 0.84f), "parcel_kraft_side.png", null, 0.18f, false, 0.08f, 0f, false);
-            MakeLil("Mat_ParcelCoupangTop", lilOpaque, Color.white, "parcel_coupang_top.png", null, 0.14f, false, 0.18f, 0f, false);
-            MakeLil("Mat_ParcelAmazonTop", lilOpaque, Color.white, "parcel_amazon_top.png", null, 0.14f, false, 0.16f, 0f, false);
-            MakeLil("Mat_QuestWhite", lilOutline, new Color(0.89f, 0.88f, 0.85f), null, null, 0.22f, true, 0.35f, 0f, false, false, null, true);
-            MakeLil("Mat_LensGloss", lilOpaque, new Color(0.06f, 0.07f, 0.09f), null, null, 0.14f, true, 0.88f, 0.20f, true);
-            MakeLil("Mat_IRLedRed", lilOpaque, new Color(0.82f, 0.14f, 0.12f), null, null, 0f, false, 0.3f, 0f, false, false, new Color(0.70f, 0.10f, 0.10f));
-            MakeLil("Mat_RTXShroud", lilOpaque, new Color(0.32f, 0.31f, 0.30f), null, null, 0.22f, true, 0.58f, 0.72f, true);
-            MakeLil("Mat_CopperPipe", lilOpaque, new Color(0.78f, 0.44f, 0.28f), null, null, 0.20f, true, 0.68f, 0.88f, true);
-            MakeLil("Mat_RTXBadge", lilOpaque, Color.white, "rtx4090_badge.png", null, 0.08f, false, 0.30f, 0.2f, false, false, new Color(0.50f, 0.55f, 0.58f));
-            MakeLil("Mat_LGChin", lilOpaque, Color.white, "lg_ultragear_chin.png", null, 0.12f, false, 0.30f);
-            MakeLil("Mat_AIOLcd", lilOpaque, Color.white, "aio_lcd_temp.png", null, 0.06f, false, 0.30f, 0f, false, false, new Color(0.55f, 0.48f, 0.40f));
-            MakeLil("Mat_UltraGearRGB", lilOpaque, new Color(0.52f, 0.34f, 0.74f), null, null, 0f, false, 0.4f, 0f, false, false, new Color(0.55f, 0.36f, 0.78f));
-            MakeLil("Mat_PosterJeju", lilOpaque, Color.white, "jeju_poster_art.png", null, 0.14f, false, 0.12f);
-            MakeLil("Mat_WallArtBotanical", lilOpaque, Color.white, "wall_art_botanical.png", null, 0.14f, false, 0.12f);
-            MakeLil("Mat_ProjectorScreen", lilOpaque, Color.white, "tv_idle_screen.png", null, 0.10f, false, 0.22f, 0f, false, false, new Color(0.18f, 0.18f, 0.20f));
-            MakeLil("Mat_MonitorMain", lilOpaque, Color.white, "monitor_main_screen.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.58f, 0.58f, 0.58f));
-            MakeLil("Mat_MonitorSide", lilOpaque, Color.white, "monitor_side_screen.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.56f, 0.56f, 0.56f));
-            MakeLil("Mat_PCGlow", lilOpaque, new Color(0.96f, 0.70f, 0.42f), null, null, 0f, false, 0.45f, 0f, false, false, new Color(0.95f, 0.60f, 0.30f));
-            MakeLil("Mat_VRGear_LED", lilOpaque, new Color(0.30f, 0.90f, 0.50f), null, null, 0f, false, 0.5f, 0f, false, false, new Color(0.42f, 1.35f, 0.65f));
-            MakeLil("Mat_VillageWindows", lilOpaque, new Color(1.0f, 0.64f, 0.22f), null, null, 0f, false, 0.2f, 0f, false, false, new Color(1.00f, 0.52f, 0.14f) * 0.90f);
-            MakeLil("Mat_FairyGlow", lilOpaque, new Color(1.0f, 0.88f, 0.58f), null, null, 0f, false, 0.4f, 0f, false, false, new Color(1.35f, 1.02f, 0.52f));
+            // ---------------- Soft Textiles & Hero Props (zero cartoon outlines) ----------------
+            MakePBR("Mat_CushionA", new Color(0.86f, 0.56f, 0.38f), "woven_fabric_diff.jpg", "woven_fabric_norm.jpg", null, null, 0f, 0.10f, 0.70f);
+            MakePBR("Mat_CushionB", new Color(0.55f, 0.64f, 0.59f), "woven_fabric_diff.jpg", "woven_fabric_norm.jpg", null, null, 0f, 0.10f, 0.70f);
+            MakePBR("Mat_CushionCream", new Color(0.90f, 0.86f, 0.79f), null, "woven_fabric_norm.jpg", null, null, 0f, 0.10f, 0.55f);
+            MakePBR("Mat_CeramicWhite", new Color(0.91f, 0.88f, 0.84f), null, null, null, null, 0f, 0.84f);
+            MakePBR("Mat_TangerineOrange", new Color(0.96f, 0.48f, 0.10f), null, null, null, null, 0f, 0.62f);
+            MakePBR("Mat_Terracotta", new Color(0.72f, 0.40f, 0.28f), null, null, null, null, 0f, 0.22f);
+            MakePBR("Mat_VRGear_Dark", new Color(0.18f, 0.20f, 0.24f), null, null, null, null, 0f, 0.42f);
 
-            // Maker Workbench, SlimeVR, Multimeter, Soldering Station, Bambu Lab X1C/AMS & Keycaps
-            MakeLil("Mat_ESDMat", lilOpaque, new Color(0.22f, 0.34f, 0.42f), null, null, 0.16f, false, 0.18f);
-            MakeLil("Mat_PCBGreen", lilOpaque, new Color(0.10f, 0.32f, 0.18f), null, null, 0.18f, true, 0.46f);
-            MakeLil("Mat_SlimePurple", lilOutline, new Color(0.46f, 0.36f, 0.64f), null, null, 0.20f, true, 0.38f, 0f, false, false, null, true);
-            MakeLil("Mat_MultimeterYellow", lilOutline, new Color(0.80f, 0.60f, 0.14f), null, null, 0.22f, true, 0.32f, 0f, false, false, null, true);
-            MakeLil("Mat_WireRed", lilOpaque, new Color(0.68f, 0.16f, 0.14f), null, null, 0.20f, true, 0.35f);
-            MakeLil("Mat_BambuAluminum", lilOpaque, new Color(0.66f, 0.68f, 0.70f), null, null, 0.18f, true, 0.62f, 0.65f, true);
-            MakeLil("Mat_KeycapAlpha", lilOutline, new Color(0.76f, 0.75f, 0.72f), null, null, 0.16f, true, 0.24f, 0f, false, false, null, true);
-            MakeLil("Mat_BambuUI", lilOpaque, Color.white, "bambu_ui.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.55f, 0.58f, 0.60f));
-            MakeLil("Mat_LGGramScreen", lilOpaque, Color.white, "lg_gram_screen.png", null, 0.04f, false, 0.30f, 0f, false, false, new Color(0.76f, 0.82f, 0.92f));
-            MakeLil("Mat_LGGramLid", lilOpaque, new Color(0.95f, 0.96f, 0.97f), "lg_gram_lid.png", null, 0.14f, true, 0.36f, 0.16f, false);
-            MakeLil("Mat_MultimeterLCD", lilOpaque, Color.white, "multimeter_lcd.png", null, 0.05f, false, 0.25f, 0f, false, false, new Color(0.35f, 0.38f, 0.32f));
-            MakeLil("Mat_SolderLCD", lilOpaque, Color.white, "solder_lcd.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.58f, 0.44f, 0.28f));
-            MakeLil("Mat_SlimeTop", lilOpaque, Color.white, "slimevr_top.png", null, 0.14f, false, 0.30f);
-            MakeLil("Mat_PaperOLED", lilOpaque, Color.white, "paper_oled.png", null, 0.04f, false, 0.28f, 0f, false, false, new Color(0.45f, 0.58f, 0.64f));
-            MakeLil("Mat_AeronMesh", lilOpaque, new Color(0.95f, 0.96f, 0.98f), "pellicle_mesh_diff.png", null, 0.14f, false, 0.10f, 0f, false, false, null, false, true);
-            MakeLil("Mat_PSULabel", lilOpaque, Color.white, "psu_label.png", null, 0.08f, false, 0.25f, 0f, false, false, new Color(0.32f, 0.32f, 0.32f));
-            MakeLil("Mat_ObsidianBlack", lilOpaque, new Color(0.145f, 0.150f, 0.165f), null, null, 0.18f, true, 0.42f, 0.30f, true);
-            MakeLil("Mat_SteelAnthracite", lilOpaque, new Color(0.18f, 0.19f, 0.22f), null, null, 0.20f, true, 0.45f, 0.55f, true);
-            MakeLil("Mat_WashTowerBeige", lilOpaque, new Color(0.83f, 0.79f, 0.73f), null, null, 0.18f, true, 0.36f);
-            MakeLil("Mat_WashTowerSage", lilOpaque, new Color(0.62f, 0.67f, 0.62f), null, null, 0.18f, true, 0.36f);
-            MakeLil("Mat_WashTowerUI", lilOpaque, Color.white, "washtower_ui.png", null, 0.05f, false, 0.30f, 0f, false, false, new Color(0.62f, 0.68f, 0.72f));
-            MakeLil("Mat_ACLedDisplay", lilOpaque, Color.white, "ac_led_display.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.52f, 0.60f, 0.62f));
+            // ---------------- Metals, Tiles, Real-World VR/PC Hardware, Displays & Artwork ----------------
+            MakePBR("Mat_MetalDark", new Color(0.24f, 0.26f, 0.30f), null, null, null, null, 0.85f, 0.55f);
+            MakePBR("Mat_MetalBrass", new Color(0.82f, 0.67f, 0.40f), null, null, null, null, 1.0f, 0.72f);
+            // True metallic PBR silvered glass (realistic ReflectionProbe reflection whenever VRCMirror is OFF / Edit Mode)
+            MakePBR("Mat_MirrorGlass", new Color(0.80f, 0.82f, 0.84f), null, null, null, null, 0.96f, 0.97f);
+            // Warm soft LED halo behind the floating living-room mirror (bakes a gentle glow onto the plaster wall)
+            MakePBR("Mat_MirrorHaloLED", new Color(1.0f, 0.84f, 0.62f), null, null, null, null, 0f, 0.50f, 1f,
+                new Color(1.0f, 0.76f, 0.48f) * 1.6f, bakedEmissive: true);
+            MakePBR("Mat_StainlessSteel", new Color(0.74f, 0.76f, 0.78f), null, null, null, null, 1.0f, 0.68f);
+            MakePBR("Mat_TileBacksplash", new Color(0.92f, 0.91f, 0.88f), "tile_subway_diff.png", null, null, null, 0f, 0.78f);
+            MakePBR("Mat_BathTile", new Color(0.88f, 0.87f, 0.84f), "bath_tile_diff.png", null, null, null, 0f, 0.70f);
+            MakePBR("Mat_ParcelKraft", new Color(0.94f, 0.90f, 0.84f), "parcel_kraft_side.png", null, null, null, 0f, 0.12f);
+            MakePBR("Mat_ParcelCoupangTop", Color.white, "parcel_coupang_top.png", null, null, null, 0f, 0.18f);
+            MakePBR("Mat_ParcelAmazonTop", Color.white, "parcel_amazon_top.png", null, null, null, 0f, 0.16f);
+            MakePBR("Mat_QuestWhite", new Color(0.89f, 0.88f, 0.85f), null, null, null, null, 0f, 0.45f);
+            MakePBR("Mat_LensGloss", new Color(0.06f, 0.07f, 0.09f), null, null, null, null, 0.10f, 0.92f);
+            MakePBR("Mat_IRLedRed", new Color(0.82f, 0.14f, 0.12f), null, null, null, null, 0f, 0.50f, 1f, new Color(0.70f, 0.10f, 0.10f));
+            MakePBR("Mat_RTXShroud", new Color(0.32f, 0.31f, 0.30f), null, null, null, null, 0.85f, 0.55f);
+            MakePBR("Mat_CopperPipe", new Color(0.78f, 0.44f, 0.28f), null, null, null, null, 1.0f, 0.65f);
+            MakePBR("Mat_RTXBadge", Color.white, "rtx4090_badge.png", null, null, null, 0.30f, 0.50f, 1f, new Color(0.50f, 0.55f, 0.58f));
+            MakePBR("Mat_LGChin", Color.white, "lg_ultragear_chin.png", null, null, null, 0f, 0.45f);
+            MakePBR("Mat_AIOLcd", Color.white, "aio_lcd_temp.png", null, null, null, 0f, 0.70f, 1f, new Color(0.55f, 0.48f, 0.40f));
+            MakePBR("Mat_UltraGearRGB", new Color(0.52f, 0.34f, 0.74f), null, null, null, null, 0f, 0.50f, 1f, new Color(0.55f, 0.36f, 0.78f));
+            MakePBR("Mat_PosterJeju", Color.white, "jeju_poster_art.png", null, null, null, 0f, 0.20f);
+            MakePBR("Mat_WallArtBotanical", Color.white, "wall_art_botanical.png", null, null, null, 0f, 0.20f);
+            MakePBR("Mat_ProjectorScreen", Color.white, "tv_idle_screen.png", null, null, null, 0f, 0.15f, 1f, new Color(0.18f, 0.18f, 0.20f));
+            MakePBR("Mat_MonitorMain", Color.white, "monitor_main_screen.png", null, null, null, 0f, 0.55f, 1f, new Color(0.58f, 0.58f, 0.58f));
+            MakePBR("Mat_MonitorSide", Color.white, "monitor_side_screen.png", null, null, null, 0f, 0.55f, 1f, new Color(0.56f, 0.56f, 0.56f));
+            MakePBR("Mat_PCGlow", new Color(0.96f, 0.70f, 0.42f), null, null, null, null, 0f, 0.50f, 1f, new Color(0.95f, 0.60f, 0.30f));
+            MakePBR("Mat_VRGear_LED", new Color(0.30f, 0.90f, 0.50f), null, null, null, null, 0f, 0.60f, 1f, new Color(0.42f, 1.35f, 0.65f));
+            MakePBR("Mat_VillageWindows", new Color(1.0f, 0.64f, 0.22f), null, null, null, null, 0f, 0.40f, 1f, new Color(1.00f, 0.52f, 0.14f) * 0.90f);
+            MakePBR("Mat_FairyGlow", new Color(1.0f, 0.88f, 0.58f), null, null, null, null, 0f, 0.50f, 1f, new Color(1.35f, 1.02f, 0.52f));
 
-            // Dark Charcoal-Taupe Living Room Curtains, Clear Glass, WashTower Tinted Glass, Bath Hot Water, Homelab & Jeju Shop Signs!
-            MakeLil("Mat_SheerCurtain", lilTrans, new Color(0.22f, 0.21f, 0.24f, 0.94f), null, null, 0.20f, true, 0.08f, 0f, false, true, null, false, true);
-            MakeLil("Mat_GlassClear", lilTrans, new Color(0.82f, 0.90f, 0.95f, 0.09f), null, null, 0.04f, true, 0.94f, 0.08f, true, false, null, false, true);
-            MakeLil("Mat_WashTowerGlass", lilTrans, new Color(0.08f, 0.10f, 0.13f, 0.48f), null, null, 0.04f, true, 0.92f, 0.10f, true, false, null, false, true);
-            MakeLil("Mat_BathWater", lilTrans, new Color(0.60f, 0.84f, 0.88f, 0.42f), null, null, 0.04f, true, 0.96f, 0.08f, true, false, new Color(0.10f, 0.16f, 0.18f), false, true);
-            MakeLil("Mat_IcicleIce", lilTrans, new Color(0.84f, 0.94f, 1.0f, 0.76f), null, null, 0.06f, true, 0.95f, 0.05f, true, false, new Color(0.12f, 0.16f, 0.22f), false, true);
-            MakeLil("Mat_HomelabScreen", lilOpaque, Color.white, "homelab_server_monitor.png", null, 0.04f, false, 0.26f, 0f, false, false, new Color(0.72f, 0.80f, 0.92f));
-            MakeLil("Mat_ConvStoreSign", lilOpaque, Color.white, "conv_store_sign.png", null, 0.05f, false, 0.24f, 0f, false, false, new Color(0.95f, 0.98f, 1.0f));
-            MakeLil("Mat_LocalMartSign", lilOpaque, Color.white, "local_mart_sign.png", null, 0.06f, false, 0.24f, 0f, false, false, new Color(0.95f, 0.84f, 0.66f));
-            MakeLil("Mat_TurbineBeaconRed", lilOpaque, new Color(1.0f, 0.16f, 0.12f), null, null, 0f, false, 0.30f, 0f, false, false, new Color(2.4f, 0.22f, 0.16f));
+            // ---------------- Maker Workbench, SlimeVR, Multimeter, Soldering Station, Bambu Lab X1C/AMS & Keycaps ----------------
+            MakePBR("Mat_ESDMat", new Color(0.22f, 0.34f, 0.42f), null, null, null, null, 0f, 0.18f);
+            MakePBR("Mat_PCBGreen", new Color(0.10f, 0.32f, 0.18f), null, null, null, null, 0f, 0.62f);
+            MakePBR("Mat_SlimePurple", new Color(0.46f, 0.36f, 0.64f), null, null, null, null, 0f, 0.42f);
+            MakePBR("Mat_MultimeterYellow", new Color(0.80f, 0.60f, 0.14f), null, null, null, null, 0f, 0.40f);
+            MakePBR("Mat_WireRed", new Color(0.68f, 0.16f, 0.14f), null, null, null, null, 0f, 0.50f);
+            MakePBR("Mat_BambuAluminum", new Color(0.66f, 0.68f, 0.70f), null, null, null, null, 0.90f, 0.50f);
+            MakePBR("Mat_KeycapAlpha", new Color(0.76f, 0.75f, 0.72f), null, null, null, null, 0f, 0.35f);
+            MakePBR("Mat_BambuUI", Color.white, "bambu_ui.png", null, null, null, 0f, 0.70f, 1f, new Color(0.55f, 0.58f, 0.60f));
+            MakePBR("Mat_LGGramScreen", Color.white, "lg_gram_screen.png", null, null, null, 0f, 0.70f, 1f, new Color(0.76f, 0.82f, 0.92f));
+            MakePBR("Mat_LGGramLid", new Color(0.95f, 0.96f, 0.97f), "lg_gram_lid.png", null, null, null, 0.60f, 0.50f);
+            MakePBR("Mat_MultimeterLCD", Color.white, "multimeter_lcd.png", null, null, null, 0f, 0.60f, 1f, new Color(0.35f, 0.38f, 0.32f));
+            MakePBR("Mat_SolderLCD", Color.white, "solder_lcd.png", null, null, null, 0f, 0.60f, 1f, new Color(0.58f, 0.44f, 0.28f));
+            MakePBR("Mat_SlimeTop", Color.white, "slimevr_top.png", null, null, null, 0f, 0.40f);
+            MakePBR("Mat_PaperOLED", Color.white, "paper_oled.png", null, null, null, 0f, 0.60f, 1f, new Color(0.45f, 0.58f, 0.64f));
+            MakePBR("Mat_AeronMesh", new Color(0.95f, 0.96f, 0.98f), "pellicle_mesh_diff.png", null, null, null, 0f, 0.22f, doubleSided: true);
+            MakePBR("Mat_PSULabel", Color.white, "psu_label.png", null, null, null, 0f, 0.35f, 1f, new Color(0.32f, 0.32f, 0.32f));
+            MakePBR("Mat_ObsidianBlack", new Color(0.145f, 0.150f, 0.165f), null, null, null, null, 0.30f, 0.58f);
+            MakePBR("Mat_SteelAnthracite", new Color(0.18f, 0.19f, 0.22f), null, null, null, null, 0.75f, 0.50f);
+            MakePBR("Mat_WashTowerBeige", new Color(0.83f, 0.79f, 0.73f), null, null, null, null, 0.10f, 0.58f);
+            MakePBR("Mat_WashTowerSage", new Color(0.62f, 0.67f, 0.62f), null, null, null, null, 0.10f, 0.58f);
+            MakePBR("Mat_WashTowerUI", Color.white, "washtower_ui.png", null, null, null, 0f, 0.70f, 1f, new Color(0.62f, 0.68f, 0.72f));
+            MakePBR("Mat_ACLedDisplay", Color.white, "ac_led_display.png", null, null, null, 0f, 0.60f, 1f, new Color(0.52f, 0.60f, 0.62f));
 
-            // Auto-bind all Poly Haven CC0 Prop Materials from cc0_material_manifest.json!
+            // ---------------- Curtains, Glass, Bath Water, Ice (two-sided Standard Fade / premultiplied Transparent) ----------------
+            MakePBR("Mat_SheerCurtain", new Color(0.22f, 0.21f, 0.24f, 0.94f), null, "woven_fabric_norm.jpg", null, null, 0f, 0.08f, 0.40f,
+                null, PbrAlphaMode.Fade, true);
+            MakePBR("Mat_GlassClear", new Color(0.82f, 0.90f, 0.95f, 0.09f), null, null, null, null, 0f, 0.96f, 1f,
+                null, PbrAlphaMode.Transparent, true);
+            MakePBR("Mat_WashTowerGlass", new Color(0.08f, 0.10f, 0.13f, 0.48f), null, null, null, null, 0f, 0.94f, 1f,
+                null, PbrAlphaMode.Transparent, true);
+            MakePBR("Mat_BathWater", new Color(0.60f, 0.84f, 0.88f, 0.42f), null, null, null, null, 0f, 0.96f, 1f,
+                new Color(0.10f, 0.16f, 0.18f), PbrAlphaMode.Transparent, true);
+            MakePBR("Mat_IcicleIce", new Color(0.84f, 0.94f, 1.0f, 0.76f), null, null, null, null, 0f, 0.95f, 1f,
+                new Color(0.12f, 0.16f, 0.22f), PbrAlphaMode.Transparent, true);
+            MakePBR("Mat_HomelabScreen", Color.white, "homelab_server_monitor.png", null, null, null, 0f, 0.60f, 1f, new Color(0.72f, 0.80f, 0.92f));
+            MakePBR("Mat_ConvStoreSign", Color.white, "conv_store_sign.png", null, null, null, 0f, 0.45f, 1f, new Color(0.95f, 0.98f, 1.0f));
+            MakePBR("Mat_LocalMartSign", Color.white, "local_mart_sign.png", null, null, null, 0f, 0.45f, 1f, new Color(0.95f, 0.84f, 0.66f));
+            MakePBR("Mat_TurbineBeaconRed", new Color(1.0f, 0.16f, 0.12f), null, null, null, null, 0f, 0.40f, 1f, new Color(2.4f, 0.22f, 0.16f));
+
+            // ---------------- Poly Haven CC0 photogrammetry props from cc0_material_manifest.json -> Unity PBR (zero outlines) ----------------
             if (File.Exists(ManifestPath))
             {
                 JObject manifest = JObject.Parse(File.ReadAllText(ManifestPath));
@@ -793,20 +897,25 @@ namespace JejuCozyLoft.Editor
                     bool alphaCutout = info["alphaCutout"]?.Value<bool>() ?? false;
                     bool alphaTrans = info["alphaTransparent"]?.Value<bool>() ?? false;
                     bool isFoliage = info["isFoliage"]?.Value<bool>() ?? false;
-                    bool useOutline = info["outline"]?.Value<bool>() ?? false;
                     JArray colArr = info["color"] as JArray;
                     Color baseCol = colArr != null && colArr.Count >= 4
                         ? new Color(colArr[0].Value<float>(), colArr[1].Value<float>(), colArr[2].Value<float>(), 1f)
                         : Color.white;
 
+                    PbrAlphaMode mode = alphaTrans ? PbrAlphaMode.Transparent : (alphaCutout ? PbrAlphaMode.Cutout : PbrAlphaMode.Opaque);
                     if (alphaTrans) baseCol.a = 0.28f;
-                    Shader sh = alphaTrans ? lilTrans : (alphaCutout ? lilCutout : (useOutline ? lilOutline : lilOpaque));
-                    MakeLil(
-                        mName, sh, baseCol,
+                    string lower = mName.ToLowerInvariant();
+                    bool metalLike = !isFoliage && !alphaTrans &&
+                        (lower.Contains("kettle") || lower.Contains("shower") || lower.Contains("faucet") || lower.Contains("chrome"));
+                    float smooth = alphaTrans ? 0.92f : (isFoliage ? 0.26f : (metalLike ? 0.62f : 0.38f));
+                    float metal = metalLike && string.IsNullOrEmpty(diff) ? 0.80f : 0f;
+
+                    MakePBR(
+                        mName, baseCol,
                         string.IsNullOrEmpty(diff) ? null : "Props/" + diff,
                         string.IsNullOrEmpty(norm) ? null : "Props/" + norm,
-                        0.24f, !isFoliage && !alphaTrans, alphaTrans ? 0.90f : (isFoliage ? 0.18f : 0.28f), 0f, alphaTrans,
-                        isFoliage, null, useOutline && !alphaCutout && !alphaTrans, isFoliage || alphaCutout || alphaTrans, alphaCutout);
+                        null, null, metal, smooth, 1.0f,
+                        null, mode, isFoliage || alphaCutout || alphaTrans, 1f, 1f, 0.38f);
                 }
             }
 
@@ -1035,6 +1144,7 @@ namespace JejuCozyLoft.Editor
             mainCam.nearClipPlane = 0.03f;
             mainCam.farClipPlane = 450f;
             mainCam.clearFlags = CameraClearFlags.Skybox;
+            mainCam.allowHDR = true;
             camObj.AddComponent<AudioListener>();
             camObj.transform.position = spawnPos + new Vector3(0f, 1.55f, 0f);
             camObj.transform.rotation = spawnObj.transform.rotation;
@@ -1053,12 +1163,15 @@ namespace JejuCozyLoft.Editor
             desc.ReferenceCamera = camObj;
             desc.RespawnHeightY = -12f;
 
-            // Disabled-by-default Multi-Mood Filter Volumes (0=Film, 1=Dreamy, 2=BlueHour)
-            GameObject MakeFilterVol(
-                string objName, string assetName,
-                float bloomInt, float bloomThresh, float bloomKnee,
-                float temp, float tint, float contrast, float sat,
-                float aoInt, float vigInt, float caInt)
+            // Post-Processing Stack v2 volumes:
+            //  * PP_ArchViz_Default (priority 6, ACTIVE): AAA ArchViz grade = what filter mode 0 ("OFF"/default) shows.
+            //  * PP_Filter_Film / Dreamy / BlueHour (priority 12, disabled; JejuComfortPanelController modes 1..3)
+            //    fully override every ArchViz setting while active, so each filter keeps its own look.
+            GameObject MakePPVolume(
+                string objName, string assetName, float priority, bool startActive,
+                float bloomInt, float bloomThresh, float bloomKnee, float bloomDiffusion,
+                float temp, float tint, float contrast, float sat, float postExposure,
+                float aoInt, float aoThickness, float vigInt, float vigSmooth, float caInt)
             {
                 GameObject go = new GameObject(objName);
                 PostProcessProfile prof = ScriptableObject.CreateInstance<PostProcessProfile>();
@@ -1071,12 +1184,14 @@ namespace JejuCozyLoft.Editor
                 bl.intensity.Override(bloomInt);
                 bl.threshold.Override(bloomThresh);
                 bl.softKnee.Override(bloomKnee);
+                bl.diffusion.Override(bloomDiffusion);
                 AssetDatabase.AddObjectToAsset(bl, prof);
 
                 ColorGrading cg = prof.AddSettings<ColorGrading>();
                 cg.enabled.Override(true);
+                cg.gradingMode.Override(GradingMode.HighDefinitionRange);
                 cg.tonemapper.Override(Tonemapper.ACES);
-                cg.postExposure.Override(0.05f);
+                cg.postExposure.Override(postExposure);
                 cg.temperature.Override(temp);
                 cg.tint.Override(tint);
                 cg.contrast.Override(contrast);
@@ -1085,17 +1200,19 @@ namespace JejuCozyLoft.Editor
 
                 if (aoInt > 0.01f)
                 {
+                    // MSVO: grounded AAA contact shadows (desk legs, NAS, parcels, mice, furniture feet). PC compute path.
                     AmbientOcclusion ao = prof.AddSettings<AmbientOcclusion>();
                     ao.enabled.Override(true);
+                    ao.mode.Override(AmbientOcclusionMode.MultiScaleVolumetricObscurance);
                     ao.intensity.Override(aoInt);
-                    ao.radius.Override(0.24f);
+                    ao.thicknessModifier.Override(aoThickness);
                     AssetDatabase.AddObjectToAsset(ao, prof);
                 }
 
                 Vignette vig = prof.AddSettings<Vignette>();
                 vig.enabled.Override(true);
                 vig.intensity.Override(vigInt);
-                vig.smoothness.Override(0.38f);
+                vig.smoothness.Override(vigSmooth);
                 AssetDatabase.AddObjectToAsset(vig, prof);
 
                 if (caInt > 0.005f)
@@ -1106,19 +1223,27 @@ namespace JejuCozyLoft.Editor
                     AssetDatabase.AddObjectToAsset(ca, prof);
                 }
 
+                EditorUtility.SetDirty(prof);
                 PostProcessVolume vol = go.AddComponent<PostProcessVolume>();
                 vol.isGlobal = true;
-                vol.priority = 12f;
+                vol.priority = priority;
                 vol.weight = 1f;
                 vol.sharedProfile = prof;
-                go.SetActive(false);
+                go.SetActive(startActive);
                 return go;
             }
 
+            // Default AAA ArchViz grade (filter index 0): ACES HDR, +10 contrast, +6 saturation, +3 warmth,
+            // MSVO AO 0.42 / thickness 1.15, subtle real-camera halation bloom, gentle 0.15 vignette.
+            MakePPVolume("PP_ArchViz_Default", "JejuFilterArchViz", 6f, true,
+                0.28f, 1.15f, 0.60f, 6.5f,
+                3f, 0f, 10f, 6f, 0f,
+                0.42f, 1.15f, 0.15f, 0.45f, 0.00f);
+
             filterVolumes = new GameObject[] {
-                MakeFilterVol("PP_Filter_Film",     "JejuFilterFilm",     0.22f, 1.10f, 0.55f,   9f, 2f,  6f, 12f, 0.32f, 0.16f, 0.00f),
-                MakeFilterVol("PP_Filter_Dreamy",   "JejuFilterDreamy",   0.36f, 0.95f, 0.70f,   4f, 6f, -4f,  8f, 0.16f, 0.18f, 0.04f),
-                MakeFilterVol("PP_Filter_BlueHour", "JejuFilterBlueHour", 0.26f, 1.05f, 0.58f, -14f, 0f, 10f,  6f, 0.28f, 0.22f, 0.00f)
+                MakePPVolume("PP_Filter_Film",     "JejuFilterFilm",     12f, false, 0.22f, 1.10f, 0.55f, 6.5f,   9f, 2f,  6f, 12f, 0.05f, 0.38f, 1.15f, 0.16f, 0.38f, 0.00f),
+                MakePPVolume("PP_Filter_Dreamy",   "JejuFilterDreamy",   12f, false, 0.36f, 0.95f, 0.70f, 7.5f,   4f, 6f, -4f,  8f, 0.05f, 0.38f, 1.15f, 0.18f, 0.38f, 0.04f),
+                MakePPVolume("PP_Filter_BlueHour", "JejuFilterBlueHour", 12f, false, 0.26f, 1.05f, 0.58f, 6.5f, -14f, 0f, 10f,  6f, 0.05f, 0.38f, 1.15f, 0.22f, 0.38f, 0.00f)
             };
             AssetDatabase.SaveAssets();
 
@@ -1181,8 +1306,9 @@ namespace JejuCozyLoft.Editor
             return new Light[] { lHanji, lLoft, lEaves, lBath };
         }
 
-        private static void CreateProbes(Vector3 loungeCenter, Vector3 entryCenter, Vector3 deckCenter)
+        private static void CreateProbes(GameObject worldRoot, Vector3 loungeCenter, Vector3 entryCenter, Bounds deckBounds, Bounds bathBounds)
         {
+            Vector3 deckCenter = deckBounds.center;
             GameObject lpObj = new GameObject("Jeju_LightProbeGroup");
             LightProbeGroup lpg = lpObj.AddComponent<LightProbeGroup>();
             List<Vector3> pts = new List<Vector3>();
@@ -1200,18 +1326,88 @@ namespace JejuCozyLoft.Editor
             }
             lpg.probePositions = pts.ToArray();
 
-            void MakeRefProbe(string name, Vector3 pos, Vector3 size)
+            // AAA box-projected HDR reflection probes. The capture point sits at eye height while the projection box
+            // (probe.center offset + size) is snapped to the inner wall faces, so parallax-corrected reflections on the
+            // satin oak floor, polished terrazzo, glass doors & mirror line up with the real room geometry.
+            void MakeRefProbe(string name, Vector3 capturePos, Bounds box, int importance, float blendDist)
             {
                 GameObject rp = new GameObject(name);
-                rp.transform.position = pos;
+                capturePos = new Vector3(
+                    Mathf.Clamp(capturePos.x, box.min.x + 0.05f, box.max.x - 0.05f),
+                    Mathf.Clamp(capturePos.y, box.min.y + 0.05f, box.max.y - 0.05f),
+                    Mathf.Clamp(capturePos.z, box.min.z + 0.05f, box.max.z - 0.05f));
+                rp.transform.position = capturePos;
                 ReflectionProbe p = rp.AddComponent<ReflectionProbe>();
                 p.mode = UnityEngine.Rendering.ReflectionProbeMode.Baked;
                 p.boxProjection = true;
-                p.size = size;
-                p.resolution = 256;
+                p.center = box.center - capturePos;
+                p.size = box.size;
+                p.resolution = 512;
+                p.hdr = true;
+                p.shadowDistance = 60f;
+                p.importance = importance;
+                p.blendDistance = blendDist;
+                p.intensity = 1f;
+                p.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.Skybox;
+                p.cullingMask = ~0;
+                p.nearClipPlane = 0.05f;
+                p.farClipPlane = 450f;
             }
-            MakeRefProbe("RefProbe_Interior", loungeCenter + Vector3.up * 1.6f, new Vector3(8.5f, 5.2f, 7.2f));
-            MakeRefProbe("RefProbe_Terrace", deckCenter + Vector3.up * 1.5f, new Vector3(7.0f, 4.5f, 5.0f));
+
+            bool TryRendererBounds(string exactName, out Bounds b)
+            {
+                b = new Bounds();
+                GameObject go = worldRoot != null ? FindDescendantExact(worldRoot, exactName) : null;
+                MeshRenderer mr = go != null ? go.GetComponent<MeshRenderer>() : null;
+                if (mr == null) return false;
+                b = mr.bounds;
+                return true;
+            }
+
+            // Interior: encapsulate the perimeter walls, then shrink by wall thickness to the inner plaster faces
+            Bounds walls = new Bounds();
+            bool hasWalls = false;
+            foreach (string wn in new[] { "Wall_Left", "Wall_Right_North", "Wall_Right_South", "Wall_Front_E", "Wall_Front_W", "Wall_Back_Left", "Wall_Back_Right" })
+            {
+                if (!TryRendererBounds(wn, out Bounds wb)) continue;
+                if (!hasWalls) { walls = wb; hasWalls = true; }
+                else walls.Encapsulate(wb);
+            }
+
+            Bounds interiorBox;
+            float floorY = loungeCenter.y;
+            if (TryRendererBounds("Floor_1F_Main", out Bounds floorB)) floorY = floorB.max.y;
+            if (hasWalls)
+            {
+                const float wallT = 0.14f;
+                float ceilY = walls.max.y;
+                Bounds ceilB = worldRoot != null ? GetAggregateBounds(worldRoot, "Ceiling_Wood_") : new Bounds();
+                if (ceilB.size.y > 0.01f) ceilY = Mathf.Max(ceilY, ceilB.center.y); // mid-slope of the vaulted ceiling
+                Vector3 minP = new Vector3(walls.min.x + wallT, floorY, walls.min.z + wallT);
+                Vector3 maxP = new Vector3(walls.max.x - wallT, ceilY, walls.max.z - wallT);
+                interiorBox = new Bounds((minP + maxP) * 0.5f, maxP - minP);
+            }
+            else
+            {
+                interiorBox = new Bounds(loungeCenter + Vector3.up * 1.6f, new Vector3(8.5f, 5.2f, 7.2f));
+            }
+            MakeRefProbe("RefProbe_Interior", new Vector3(loungeCenter.x, floorY + 1.45f, loungeCenter.z), interiorBox, 1, 0.30f);
+
+            // Bathroom: own probe (higher importance) so glossy tiles / chrome / water reflect the bath, not the lounge
+            if (bathBounds.size.x > 0.3f && bathBounds.size.z > 0.3f)
+            {
+                float bathTop = hasWalls ? walls.max.y : bathBounds.max.y + 2.6f;
+                Vector3 bMin = new Vector3(bathBounds.min.x, bathBounds.max.y, bathBounds.min.z);
+                Vector3 bMax = new Vector3(bathBounds.max.x, Mathf.Max(bathTop, bathBounds.max.y + 2.2f), bathBounds.max.z);
+                Bounds bathBox = new Bounds((bMin + bMax) * 0.5f, bMax - bMin);
+                MakeRefProbe("RefProbe_Bathroom", new Vector3(bathBounds.center.x, bathBounds.max.y + 1.45f, bathBounds.center.z), bathBox, 2, 0.15f);
+            }
+
+            // Terrace: broad outdoor box around the veranda deck (sky + village + sea horizon)
+            Bounds terraceBox = new Bounds(
+                new Vector3(deckBounds.center.x, deckBounds.max.y + 2.2f, deckBounds.center.z),
+                new Vector3(deckBounds.size.x + 3.0f, 4.6f, deckBounds.size.z + 3.0f));
+            MakeRefProbe("RefProbe_Terrace", new Vector3(deckBounds.center.x, deckBounds.max.y + 1.5f, deckBounds.center.z), terraceBox, 1, 1.0f);
         }
 
         private static Vector3 GetDeckOutward(Bounds deckBounds, Vector3 loungeCenter)
@@ -2759,16 +2955,19 @@ namespace JejuCozyLoft.Editor
         private static void BakeLightingAndOcclusion()
         {
             LightmapEditorSettings.lightmapper = LightmapEditorSettings.Lightmapper.ProgressiveGPU;
+            LightmapEditorSettings.lightmapsMode = LightmapsMode.CombinedDirectional;
             LightmapEditorSettings.bounces = 3;
             LightmapEditorSettings.bakeResolution = 24f;
             LightmapEditorSettings.maxAtlasSize = 2048;
             LightmapEditorSettings.enableAmbientOcclusion = true;
-            LightmapEditorSettings.aoMaxDistance = 0.90f;
-            LightmapEditorSettings.directSampleCount = 32;
-            LightmapEditorSettings.indirectSampleCount = 128;
+            LightmapEditorSettings.aoMaxDistance = 1.10f;
+            LightmapEditorSettings.aoExponentIndirect = 1.35f;
+            LightmapEditorSettings.aoExponentDirect = 0.45f;
+            LightmapEditorSettings.directSampleCount = 48;
+            LightmapEditorSettings.indirectSampleCount = 192;
 
             Lightmapping.giWorkflowMode = Lightmapping.GIWorkflowMode.OnDemand;
-            Debug.Log("[JejuWorldBuilder] Baking 2K Progressive GPU Lightmaps...");
+            Debug.Log("[JejuWorldBuilder] Baking 2K Progressive GPU Directional Lightmaps (48/192 samples + AO)...");
             Lightmapping.Bake();
 
             Debug.Log("[JejuWorldBuilder] Computing Static Occlusion Culling...");
@@ -2796,6 +2995,8 @@ namespace JejuCozyLoft.Editor
             capCam.nearClipPlane = 0.03f;
             capCam.farClipPlane = 420f;
             capCam.clearFlags = CameraClearFlags.Skybox;
+            capCam.allowHDR = true;
+            capCam.allowMSAA = false;
 
             PostProcessLayer ppl = capCamObj.AddComponent<PostProcessLayer>();
             PostProcessResources ppRes = AssetDatabase.LoadAssetAtPath<PostProcessResources>(
@@ -2804,13 +3005,19 @@ namespace JejuCozyLoft.Editor
             if (ppRes != null) ppl.Init(ppRes);
             ppl.volumeTrigger = capCamObj.transform;
             ppl.volumeLayer = ~0;
-            ppl.antialiasingMode = PostProcessLayer.Antialiasing.None;
+            ppl.antialiasingMode = PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing;
+            if (ppl.subpixelMorphologicalAntialiasing == null)
+                ppl.subpixelMorphologicalAntialiasing = new SubpixelMorphologicalAntialiasing();
+            ppl.subpixelMorphologicalAntialiasing.quality = SubpixelMorphologicalAntialiasing.Quality.High;
             ppl.enabled = false;
             ppl.enabled = true;
+
+            GameObject archVizDefaultVol = GameObject.Find("PP_ArchViz_Default");
 
             void SetFilterMode(int filterIdx)
             {
                 bool useHi = filterIdx > 0;
+                if (archVizDefaultVol != null) archVizDefaultVol.SetActive(filterIdx == 0);
                 for (int fi = 0; fi < filterVolumes.Length; fi++)
                 {
                     if (filterVolumes[fi] != null) filterVolumes[fi].SetActive(filterIdx == (fi + 1));
@@ -3112,14 +3319,12 @@ namespace JejuCozyLoft.Editor
             Material lampWarm = AssetDatabase.LoadAssetAtPath<Material>($"{BasePath}/Materials/Mat_FishingLampWarm.mat");
             if (lampWarm != null)
             {
-                lampWarm.SetInt("_UseEmission", 1);
                 lampWarm.SetColor("_EmissionColor", new Color(1.0f, 0.88f, 0.60f) * (2.8f * fleetGlow));
                 EditorUtility.SetDirty(lampWarm);
             }
             Material lampCool = AssetDatabase.LoadAssetAtPath<Material>($"{BasePath}/Materials/Mat_FishingLampCool.mat");
             if (lampCool != null)
             {
-                lampCool.SetInt("_UseEmission", 1);
                 lampCool.SetColor("_EmissionColor", new Color(0.82f, 0.95f, 1.0f) * (3.0f * fleetGlow));
                 EditorUtility.SetDirty(lampCool);
             }

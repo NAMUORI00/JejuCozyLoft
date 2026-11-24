@@ -7,6 +7,11 @@ Shader "Custom/JejuOutdoorWeather"
         [NoScaleOffset] _BumpMap ("Normal Map", 2D) = "bump" {}
         _BumpScale ("Normal Scale", Range(0, 2)) = 0.35
         _BaseSmoothness ("Base Smoothness", Range(0, 1)) = 0.18
+        [NoScaleOffset] _MetallicGlossMap ("PBR Smoothness Map (A)", 2D) = "white" {}
+        _GlossMapWeight ("Smoothness Map Weight", Range(0, 1)) = 0.0
+        _GlossMapScale ("Smoothness Map Scale", Range(0, 1)) = 1.0
+        [NoScaleOffset] _OcclusionMap ("Ambient Occlusion (G)", 2D) = "white" {}
+        _OcclusionStrength ("Occlusion Strength", Range(0, 1)) = 0.0
         _ShadowFloor ("Min Indirect Light", Range(0.05, 0.5)) = 0.18
         _Wetness ("Wetness", Range(0, 1)) = 0.0
         _SnowAmount ("Snow Accumulation", Range(0, 1)) = 0.0
@@ -41,6 +46,11 @@ Shader "Custom/JejuOutdoorWeather"
             sampler2D _BumpMap;
             half _BumpScale;
             half _BaseSmoothness;
+            sampler2D _MetallicGlossMap;
+            half _GlossMapWeight;
+            half _GlossMapScale;
+            sampler2D _OcclusionMap;
+            half _OcclusionStrength;
             half _ShadowFloor;
             half _Wetness;
             half _SnowAmount;
@@ -171,6 +181,9 @@ Shader "Custom/JejuOutdoorWeather"
             {
                 fixed3 texAlbedo = tex2D(_MainTex, i.uv).rgb * _Color.rgb;
                 float3 tNorm = UnpackScaleNormal(tex2D(_BumpMap, i.uv), _BumpScale);
+                // PBR detail maps (neutral by default: weight/strength 0 keeps the legacy look)
+                half baseSmooth = lerp(_BaseSmoothness, tex2D(_MetallicGlossMap, i.uv).a * _GlossMapScale, _GlossMapWeight);
+                half aoTex = lerp(1.0h, tex2D(_OcclusionMap, i.uv).g, _OcclusionStrength);
 
                 float3 wT = normalize(i.worldTangent);
                 float3 wB = normalize(i.worldBinormal);
@@ -252,7 +265,7 @@ Shader "Custom/JejuOutdoorWeather"
                 float ndotl = saturate(dot(wN, lightDir));
                 float3 direct = _LightColor0.rgb * (ndotl * atten);
 
-                float3 litBase = dampAlbedo * (indirect + direct);
+                float3 litBase = dampAlbedo * (indirect * aoTex + direct);
 
                 // ---------- Photoreal snow ----------
                 float3 litSnow = float3(0.0, 0.0, 0.0);
@@ -313,12 +326,12 @@ Shader "Custom/JejuOutdoorWeather"
 
                 // ---------- Wet basalt / cobble response: sky reflections + sun glints ----------
                 float wetStrength = saturate(wetFactor + puddleMask) * (1.0 - snowMask * 0.92);
-                if (wetStrength > 0.01 || _BaseSmoothness > 0.3)
+                if (wetStrength > 0.01 || baseSmooth > 0.3)
                 {
                     float3 halfDir = normalize(lightDir + viewDir);
                     float ndoth = saturate(dot(wN, halfDir));
                     float ndv2 = saturate(dot(wN, viewDir));
-                    float effSmooth = saturate(lerp(_BaseSmoothness, lerp(0.70, 0.97, puddleMask), wetFactor));
+                    float effSmooth = saturate(lerp(baseSmooth, lerp(0.70, 0.97, puddleMask), wetFactor));
                     effSmooth = lerp(effSmooth, 0.985, puddleMask * puddleMask);
                     effSmooth *= (1.0 - snowMask * 0.9);
                     float specPow = lerp(10.0, 520.0, effSmooth * effSmooth);
@@ -344,7 +357,7 @@ Shader "Custom/JejuOutdoorWeather"
                     float fres = F0 + (1.0 - F0) * pow(1.0 - ndv2, 5.0);
                     float reflAmt = saturate(fres * (0.35 + 1.4 * puddleMask) + puddleMask * 0.07 + wetFactor * 0.025) * wetStrength;
                     // base glossy sheen even when dry & smooth surfaces
-                    reflAmt += fres * _BaseSmoothness * 0.25 * (1.0 - snowMask);
+                    reflAmt += fres * baseSmooth * 0.25 * (1.0 - snowMask);
                     reflAmt *= (1.0 - snowMask * 0.9);
 
                     litCol = litCol * (1.0 - reflAmt * 0.6) + refl * reflAmt;

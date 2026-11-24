@@ -741,6 +741,48 @@
       1.0
     ]
   },
+  "Mat_CC0_island_tree_01_0": {
+    "diff": "cc0_island_tree_01_0_diff.jpg",
+    "norm": "cc0_island_tree_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_island_tree_01_1": {
+    "diff": "cc0_island_tree_01_1_diff.jpg",
+    "norm": "cc0_island_tree_01_1_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_island_tree_01_2": {
+    "diff": "cc0_island_tree_01_2_diff.jpg",
+    "norm": "cc0_island_tree_01_2_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
   "Mat_CC0_shrub_03_0": {
     "diff": "cc0_shrub_03_0_diff.jpg",
     "norm": "cc0_shrub_03_0_norm.jpg",
@@ -755,45 +797,45 @@
       1.0
     ]
   },
-  "Mat_CC0_grass_medium_01_0": {
-    "diff": "cc0_grass_medium_01_0_diff.jpg",
-    "norm": "cc0_grass_medium_01_0_norm.jpg",
-    "alphaCutout": true,
-    "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_flower_heliophila_0": {
-    "diff": "cc0_flower_heliophila_0_diff.jpg",
-    "norm": "cc0_flower_heliophila_0_norm.jpg",
-    "alphaCutout": true,
-    "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_coast_rocks_01_0": {
-    "diff": "cc0_coast_rocks_01_0_diff.jpg",
-    "norm": "cc0_coast_rocks_01_0_norm.jpg",
+  "Mat_CC0_island_tree_02_0": {
+    "diff": "cc0_island_tree_02_0_diff.jpg",
+    "norm": "cc0_island_tree_02_0_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
-    "isFoliage": false,
+    "isFoliage": true,
     "outline": false,
     "color": [
-      0.24,
-      0.25,
-      0.27,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_island_tree_02_1": {
+    "diff": "cc0_island_tree_02_1_diff.jpg",
+    "norm": "cc0_island_tree_02_1_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_island_tree_02_2": {
+    "diff": "cc0_island_tree_02_2_diff.jpg",
+    "norm": "cc0_island_tree_02_2_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
       1.0
     ]
   },
@@ -878,6 +920,62 @@
       1.0,
       1.0,
       1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_grass_medium_01_0": {
+    "diff": "cc0_grass_medium_01_0_diff.jpg",
+    "norm": "cc0_grass_medium_01_0_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_grass_medium_02_0": {
+    "diff": "cc0_grass_medium_02_0_diff.jpg",
+    "norm": "cc0_grass_medium_02_0_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_flower_heliophila_0": {
+    "diff": "cc0_flower_heliophila_0_diff.jpg",
+    "norm": "cc0_flower_heliophila_0_norm.jpg",
+    "alphaCutout": true,
+    "alphaTransparent": false,
+    "isFoliage": true,
+    "outline": false,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Mat_CC0_coast_rocks_01_0": {
+    "diff": "cc0_coast_rocks_01_0_diff.jpg",
+    "norm": "cc0_coast_rocks_01_0_norm.jpg",
+    "alphaCutout": false,
+    "alphaTransparent": false,
+    "isFoliage": false,
+    "outline": false,
+    "color": [
+      0.24,
+      0.25,
+      0.27,
       1.0
     ]
   }
