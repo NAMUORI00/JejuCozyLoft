@@ -166,8 +166,22 @@ namespace JejuCozyLoft.Editor
                 mats["Mat_RoofTile_Dark"], mats["Mat_RoofTile_Blue"],
                 mats["Mat_RoofTile_Orange"], mats["Mat_RoofTile_Green"],
                 mats["Mat_HillsideGrass"], mats["Mat_OreumFar"],
-                mats["Mat_CobbleLane"], mats["Mat_SeaFar"]
+                mats["Mat_CobbleLane"], mats["Mat_SeaFar"],
+                mats["Mat_ConcreteTTP"], mats["Mat_RoofStraw"]
             };
+
+            // Dynamic 24h Jeju Night Fishing Fleet (non-static so Udon can drift boats smoothly at runtime)
+            List<Transform> fleetBoats = new List<Transform>();
+            List<Vector3> fleetBasePos = new List<Vector3>();
+            for (int fi = 0; fi < 8; fi++)
+            {
+                GameObject fleetGo = FindDescendantExact(vista, $"Jeju_NightFleet_{fi}");
+                if (fleetGo == null) continue;
+                foreach (Transform ft in fleetGo.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(ft.gameObject, 0);
+                fleetBoats.Add(fleetGo.transform);
+                fleetBasePos.Add(fleetGo.transform.position);
+            }
 
             // Wire Controller Fields & Flush Proxy Serialization
             timeCtrl.skyboxMaterial = mats["JejuProceduralSky"];
@@ -184,6 +198,11 @@ namespace JejuCozyLoft.Editor
             timeCtrl.coastalSprayMaterial = mats["ParticleCoastalMist"];
             timeCtrl.rainWindowOverlay = rainOverlay;
             timeCtrl.villageWindowMaterial = mats["Mat_VillageWindows"];
+            timeCtrl.fishingLampWarmMaterial = mats["Mat_FishingLampWarm"];
+            timeCtrl.fishingLampCoolMaterial = mats["Mat_FishingLampCool"];
+            timeCtrl.boatReflectMaterial = mats["Mat_BoatWaterReflect"];
+            timeCtrl.nightFleetBoats = fleetBoats.ToArray();
+            timeCtrl.nightFleetBasePositions = fleetBasePos.ToArray();
             timeCtrl.outdoorWeatherMaterials = outdoorMats;
             timeCtrl.interiorLights = interiorLights;
             timeCtrl.hanjiGlowMaterials = new Material[] { mats["Mat_HanjiGlow"], mats["Mat_HanjiPaper"] };
@@ -375,7 +394,8 @@ namespace JejuCozyLoft.Editor
                         if (imp.mipmapEnabled) { imp.mipmapEnabled = false; changed = true; }
                     }
                     if (path.EndsWith("_norm.jpg", StringComparison.OrdinalIgnoreCase) ||
-                        path.EndsWith("_norm.png", StringComparison.OrdinalIgnoreCase))
+                        path.EndsWith("_norm.png", StringComparison.OrdinalIgnoreCase) ||
+                        path.IndexOf("_nor_gl", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         if (imp.textureType != TextureImporterType.NormalMap)
                         {
@@ -590,8 +610,8 @@ namespace JejuCozyLoft.Editor
             MakeLil("Mat_PlasterWall", lilOpaque, new Color(0.88f, 0.85f, 0.80f), "plaster_wall_diff.png", null, 0.12f, false, 0.05f, 0f, false);
             MakeLil("Mat_HanjiPaper", lilOpaque, new Color(0.96f, 0.93f, 0.86f), "hanji_paper_diff.png", null, 0.12f, false, 0.08f, 0f, false, true, new Color(0.28f, 0.24f, 0.18f));
             MakeLil("Mat_HanjiGlow", lilOpaque, new Color(0.98f, 0.92f, 0.80f), "hanji_paper_diff.png", null, 0.05f, false, 0.12f, 0f, false, true, new Color(0.90f, 0.72f, 0.44f));
-            MakeLil("Mat_JejuBasalt", lilOpaque, new Color(0.38f, 0.40f, 0.44f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg", 0.26f, false, 0.12f, 0f, false);
-            MakeOutdoor("Mat_JejuBasalt_Outdoor", new Color(0.40f, 0.42f, 0.46f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg", 0.14f, 0.20f, 0.88f, 0f, 0.42f);
+            MakeLil("Mat_JejuBasalt", lilOpaque, new Color(0.26f, 0.27f, 0.29f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg", 0.26f, false, 0.12f, 0f, false);
+            MakeOutdoor("Mat_JejuBasalt_Outdoor", new Color(0.26f, 0.27f, 0.29f), "jeju_basalt_diff.jpg", "jeju_basalt_norm.jpg", 0.14f, 0.20f, 0.88f, 0f, 0.42f);
             MakeLil("Mat_WovenRug", lilOpaque, new Color(0.90f, 0.86f, 0.80f), "woven_rug_diff.png", "woven_fabric_norm.jpg", 0.16f, false, 0.06f, 0f, false);
             MakeOutdoor("Mat_RoofTile_Dark", new Color(0.42f, 0.45f, 0.50f), "roof_tiles_diff.jpg", "roof_tiles_norm.jpg", 0.24f, 0.18f, 0.48f, 0f, 0.35f);
             MakeOutdoor("Mat_RoofTile_Blue", new Color(0.40f, 0.62f, 0.86f), "roof_tiles_diff.jpg", null, 0.20f, 0.18f, 0.45f);
@@ -613,9 +633,10 @@ namespace JejuCozyLoft.Editor
             EditorUtility.SetDirty(seaMat);
             dict["Mat_SeaFar"] = seaMat;
 
-            MakeLil("Mat_FoliageGreen", lilOpaque, new Color(0.24f, 0.45f, 0.22f), null, null, 0.25f, true, 0.16f, 0f, false, true, null, false, true);
-            MakeLil("Mat_FoliageDark", lilOpaque, new Color(0.15f, 0.32f, 0.16f), null, null, 0.26f, true, 0.14f, 0f, false, true, null, false, true);
-            MakeLil("Mat_FoliageLight", lilOpaque, new Color(0.34f, 0.54f, 0.26f), null, null, 0.22f, true, 0.18f, 0f, false, true, null, false, true);
+            // Natural desaturated coastal olive / pine botanical hues + subtle clay-plaster micro-normal variation
+            MakeLil("Mat_FoliageGreen", lilOpaque, new Color(0.30f, 0.40f, 0.24f), null, "wall_plaster_norm.jpg", 0.25f, true, 0.16f, 0f, false, true, null, false, true, false, 0.012f, 0.85f, 0.14f, 0.18f);
+            MakeLil("Mat_FoliageDark", lilOpaque, new Color(0.19f, 0.28f, 0.19f), null, "wall_plaster_norm.jpg", 0.26f, true, 0.14f, 0f, false, true, null, false, true, false, 0.012f, 0.85f, 0.14f, 0.18f);
+            MakeLil("Mat_FoliageLight", lilOpaque, new Color(0.42f, 0.50f, 0.31f), null, "wall_plaster_norm.jpg", 0.22f, true, 0.18f, 0f, false, true, null, false, true, false, 0.012f, 0.85f, 0.14f, 0.18f);
             MakeLil("Mat_CamelliaRed", lilOpaque, new Color(0.84f, 0.18f, 0.22f), null, null, 0.18f, true, 0.28f, 0f, false, true);
             MakeLil("Mat_PampasGold", lilOpaque, new Color(0.88f, 0.80f, 0.62f), null, null, 0.16f, true, 0.14f, 0f, false, true, null, false, true);
             MakeLil("Mat_BuckwheatWhite", lilOpaque, new Color(0.88f, 0.89f, 0.85f), null, null, 0.16f, true, 0.14f, 0f, false, true);
@@ -624,6 +645,31 @@ namespace JejuCozyLoft.Editor
             MakeLil("Mat_FilamentPLA", lilOpaque, new Color(0.32f, 0.34f, 0.38f), null, null, 0.20f, true, 0.34f, 0.05f, false);
             MakeLil("Mat_ChargeAmberLED", lilOpaque, new Color(1.0f, 0.60f, 0.14f), null, null, 0f, false, 0.5f, 0f, false, false, new Color(1.45f, 0.72f, 0.14f));
             MakeLil("Mat_StreetLampGlow", lilOpaque, new Color(1.0f, 0.88f, 0.58f), null, null, 0f, false, 0.4f, 0f, false, false, new Color(1.55f, 1.12f, 0.52f));
+            // Night Fishing Fleet (갈치잡이 집어등), Coastal Diorama & Vehicles Materials
+            MakeLil("Mat_FishingLampWarm", lilOpaque, new Color(1.0f, 0.92f, 0.72f), null, null, 0f, false, 0.2f, 0f, false, false, new Color(1.0f, 0.88f, 0.60f) * 2.8f);
+            MakeLil("Mat_FishingLampCool", lilOpaque, new Color(0.86f, 0.96f, 1.0f), null, null, 0f, false, 0.2f, 0f, false, false, new Color(0.82f, 0.95f, 1.0f) * 3.0f);
+            Shader boatRefShader = FindShaderOr("JejuCozyLoft/JejuBoatReflect", "Particles/Additive");
+            Material boatRefMat = LoadOrCreateMat($"{BasePath}/Materials/Mat_BoatWaterReflect.mat", boatRefShader);
+            boatRefMat.shader = boatRefShader;
+            boatRefMat.SetColor("_Color", new Color(1.0f, 0.92f, 0.74f, 1f));
+            boatRefMat.SetFloat("_Intensity", 1.85f);
+            EditorUtility.SetDirty(boatRefMat);
+            dict["Mat_BoatWaterReflect"] = boatRefMat;
+            MakeLil("Mat_BuckwheatStem", lilOpaque, new Color(0.56f, 0.30f, 0.34f), null, null, 0.22f, true, 0.12f, 0f, false, true);
+            // Weathered coastal concrete / Tetrapods: damp in rain, snow-dusted in winter (JejuOutdoorWeather, falls back to Standard)
+            MakeOutdoor("Mat_ConcreteTTP", new Color(0.90f, 0.90f, 0.87f), "coastal_ttp_concrete.png", "jeju_basalt_norm.jpg", 0.12f, 0.20f, 0.70f, 0f, 0.38f);
+            MakeLil("Mat_OrangeAccent", lilOpaque, new Color(0.92f, 0.44f, 0.10f), null, null, 0.18f, true, 0.36f, 0.02f, false);
+            MakeLil("Mat_SolarBlue", lilOpaque, new Color(0.07f, 0.14f, 0.28f), null, null, 0.14f, true, 0.78f, 0.55f, false);
+            MakeLil("Mat_TruckBlue", lilOpaque, new Color(0.11f, 0.32f, 0.68f), null, null, 0.18f, true, 0.62f, 0.32f, false);
+            MakeLil("Mat_ChromeMirror", lilOpaque, new Color(0.88f, 0.90f, 0.93f), null, null, 0.08f, true, 0.94f, 0.95f, false);
+            MakeLil("Mat_OnggiClay", lilOpaque, new Color(0.30f, 0.17f, 0.11f), null, null, 0.18f, true, 0.68f, 0.06f, false);
+            MakeOutdoor("Mat_RoofStraw", new Color(0.90f, 0.84f, 0.70f), "jeju_straw_thatch.png", "deck_wood_norm.jpg", 0.10f, 0.20f, 0.60f, 0f, 0.34f);
+
+            // Modern Korean Designer Furniture (silky matte cashmere / smoked walnut veneer / sage-greige / cream terrazzo quartz)
+            MakeLil("Mat_CabinetCashmere", lilOpaque, new Color(0.94f, 0.92f, 0.89f), "furn_cashmere_matte.png", null, 0.16f, false, 0.42f, 0f, false);
+            MakeLil("Mat_WalnutVeneer", lilOpaque, new Color(0.95f, 0.92f, 0.90f), "furn_smoked_walnut.png", "floor_wood_norm.jpg", 0.18f, false, 0.45f, 0f, false, false, null, false, false, false, 0.012f, 0.85f, 0.14f, 0.25f);
+            MakeLil("Mat_CabinetSage", lilOpaque, new Color(0.96f, 0.98f, 0.95f), "furn_sage_matte.png", null, 0.16f, false, 0.40f, 0f, false);
+            MakeLil("Mat_TerrazzoStone", lilOpaque, new Color(0.98f, 0.97f, 0.95f), "furn_terrazzo_top.png", null, 0.14f, false, 0.62f, 0f, false);
 
             // Stylized Hero Props & Soft Textiles (delicate lilToonOutline)
             MakeLil("Mat_CushionA", lilOutline, new Color(0.86f, 0.56f, 0.38f), "woven_fabric_diff.jpg", "woven_fabric_norm.jpg", 0.22f, true, 0.12f, 0f, false, false, null, true);
@@ -672,6 +718,8 @@ namespace JejuCozyLoft.Editor
             MakeLil("Mat_BambuAluminum", lilOpaque, new Color(0.66f, 0.68f, 0.70f), null, null, 0.18f, true, 0.62f, 0.65f, true);
             MakeLil("Mat_KeycapAlpha", lilOutline, new Color(0.76f, 0.75f, 0.72f), null, null, 0.16f, true, 0.24f, 0f, false, false, null, true);
             MakeLil("Mat_BambuUI", lilOpaque, Color.white, "bambu_ui.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.55f, 0.58f, 0.60f));
+            MakeLil("Mat_LGGramScreen", lilOpaque, Color.white, "lg_gram_screen.png", null, 0.04f, false, 0.30f, 0f, false, false, new Color(0.76f, 0.82f, 0.92f));
+            MakeLil("Mat_LGGramLid", lilOpaque, new Color(0.95f, 0.96f, 0.97f), "lg_gram_lid.png", null, 0.14f, true, 0.36f, 0.16f, false);
             MakeLil("Mat_MultimeterLCD", lilOpaque, Color.white, "multimeter_lcd.png", null, 0.05f, false, 0.25f, 0f, false, false, new Color(0.35f, 0.38f, 0.32f));
             MakeLil("Mat_SolderLCD", lilOpaque, Color.white, "solder_lcd.png", null, 0.05f, false, 0.28f, 0f, false, false, new Color(0.58f, 0.44f, 0.28f));
             MakeLil("Mat_SlimeTop", lilOpaque, Color.white, "slimevr_top.png", null, 0.14f, false, 0.30f);
@@ -842,13 +890,15 @@ namespace JejuCozyLoft.Editor
 
                 GameObjectUtility.SetStaticEditorFlags(mr.gameObject, staticFlags);
 
-                if (n.StartsWith("Stair_Tread_")) continue;
+                if (n.StartsWith("Stair_Tread_") || n.StartsWith("Stair_OakCap_") || n.StartsWith("Stair_NonSlip_") || n.StartsWith("Stair_StepLED_")) continue;
 
                 bool needsCollider =
                     n.StartsWith("Floor_") ||
                     n.StartsWith("Wall_") ||
                     n.StartsWith("Loft_Floor") ||
                     n.StartsWith("Loft_Rail") ||
+                    n.StartsWith("Loft_GuardGlass") ||
+                    n.StartsWith("Loft_GuardCap") ||
                     n == "Loft_Bookshelf" ||
                     n == "Loft_Front_Post" ||
                     n.StartsWith("Veranda_WoodDeck") ||
@@ -1625,11 +1675,22 @@ namespace JejuCozyLoft.Editor
                 GameObject seatMesh = FindDescendantExact(worldRoot, sname);
                 if (seatMesh == null) continue;
                 MeshRenderer mr = seatMesh.GetComponent<MeshRenderer>();
-                if (mr == null) continue;
-                Bounds b = mr.bounds;
+                bool isStool = sname.StartsWith("Kitchen_Island_Stool");
+                if (mr == null && !isStool) continue;
+                Bounds b;
+                if (mr != null) b = mr.bounds;
+                else
+                {
+                    // CC0 bar_chair_round_01 may be a parent with child renderers: encapsulate them all
+                    MeshRenderer[] kids = seatMesh.GetComponentsInChildren<MeshRenderer>(true);
+                    if (kids.Length == 0) continue;
+                    b = kids[0].bounds;
+                    for (int ki = 1; ki < kids.Length; ki++) b.Encapsulate(kids[ki].bounds);
+                }
 
                 GameObject stObj = new GameObject("Seat_" + sname);
-                float seatY = sname == "Chair_Seat" ? (b.center.y + 0.01f) : (b.max.y + 0.01f);
+                // Bar stool: sit point sits just inside the top of the cushion (bounds.max.y - 0.04); chair seat uses center
+                float seatY = sname == "Chair_Seat" ? (b.center.y + 0.01f) : (isStool ? (b.max.y - 0.04f) : (b.max.y + 0.01f));
                 stObj.transform.position = new Vector3(b.center.x, seatY, b.center.z);
 
                 Vector3 lookTarget = loungeB.center;
@@ -2836,6 +2897,30 @@ namespace JejuCozyLoft.Editor
             {
                 float villageGlow = Mathf.Clamp01(sunsetW * 0.65f + nightW * 0.92f + overcast * 0.45f) * 0.95f;
                 villageWinMat.SetColor("_EmissionColor", new Color(1.0f, 0.52f, 0.14f) * villageGlow);
+            }
+
+            // Night fishing fleet lamps (갈치잡이 집어등) + water starlight reflections: dim by day, luminous at dusk/night
+            float fleetGlow = Mathf.Clamp01(0.04f + sunsetW * 0.50f + nightW * 0.96f);
+            Material lampWarm = AssetDatabase.LoadAssetAtPath<Material>($"{BasePath}/Materials/Mat_FishingLampWarm.mat");
+            if (lampWarm != null)
+            {
+                lampWarm.SetInt("_UseEmission", 1);
+                lampWarm.SetColor("_EmissionColor", new Color(1.0f, 0.88f, 0.60f) * (2.8f * fleetGlow));
+                EditorUtility.SetDirty(lampWarm);
+            }
+            Material lampCool = AssetDatabase.LoadAssetAtPath<Material>($"{BasePath}/Materials/Mat_FishingLampCool.mat");
+            if (lampCool != null)
+            {
+                lampCool.SetInt("_UseEmission", 1);
+                lampCool.SetColor("_EmissionColor", new Color(0.82f, 0.95f, 1.0f) * (3.0f * fleetGlow));
+                EditorUtility.SetDirty(lampCool);
+            }
+            Material boatReflect = AssetDatabase.LoadAssetAtPath<Material>($"{BasePath}/Materials/Mat_BoatWaterReflect.mat");
+            if (boatReflect != null)
+            {
+                float reflectGlow = fleetGlow * (1f - overcast * 0.35f);
+                boatReflect.SetFloat("_Intensity", 1.85f * reflectGlow);
+                EditorUtility.SetDirty(boatReflect);
             }
         }
 

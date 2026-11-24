@@ -695,6 +695,226 @@ def gen_cinema_outdoor_textures() -> None:
     cob.save(os.path.join(TEX_DIR, "jeju_cobble_lane_diff.png"))
 
 
+def gen_lg_gram_textures() -> None:
+    """Generate crisp 16:10 LG Gram maker laptop screen (SlimeVR firmware + 3D Slicer UI) and minimalist pearl-white 'gram' lid."""
+    # 1. LG Gram 16:10 Maker Workstation Display (1024x640)
+    w, h = 1024, 640
+    scr = Image.new("RGBA", (w, h), (18, 22, 30, 255))
+    d = ImageDraw.Draw(scr)
+    # Subtle soft coastal-twilight desktop backdrop gradient behind dark app windows
+    for y in range(h):
+        t = y / float(h)
+        d.line([(0, y), (w, y)], fill=(int(18 + 14 * t), int(22 + 16 * t), int(34 + 22 * t), 255))
+
+    # Left App Window: 3D Print Slicer Preview (Bambu Studio style dark UI)
+    d.rounded_rectangle([24, 22, 560, 580], radius=12, fill=(24, 27, 34, 248), outline=(58, 66, 82, 255), width=2)
+    d.rectangle([26, 24, 558, 56], fill=(32, 36, 46, 255))
+    d.text((42, 31), "Slicer Studio  ·  babble_mount_q3.3mf", fill=(216, 226, 240, 255), font=load_font(16, True))
+    # Build plate isometric grid + glowing sliced model preview
+    cx, cy = 292, 340
+    plate = [(cx, cy - 115), (cx + 185, cy - 10), (cx, cy + 95), (cx - 185, cy - 10)]
+    d.polygon(plate, fill=(32, 38, 48, 255), outline=(74, 152, 214, 230))
+    for k in range(1, 6):
+        f = k / 6.0
+        p1 = (int(cx - 185 * (1 - f)), int(cy - 10 - 105 * f))
+        p2 = (int(cx + 185 * f), int(cy + 95 - 105 * f))
+        d.line([p1, p2], fill=(54, 66, 84, 180), width=1)
+        q1 = (int(cx + 185 * (1 - f)), int(cy - 10 - 105 * f))
+        q2 = (int(cx - 185 * f), int(cy + 95 - 105 * f))
+        d.line([q1, q2], fill=(54, 66, 84, 180), width=1)
+    # Sliced orange/teal toolpath arc model on plate
+    d.rounded_rectangle([cx - 56, cy - 68, cx + 56, cy + 6], radius=18, fill=(58, 178, 132, 235), outline=(232, 248, 240, 255), width=3)
+    for ly in range(cy - 56, cy, 8):
+        d.line([(cx - 48, ly), (cx + 48, ly)], fill=(238, 168, 72, 210), width=2)
+    d.rounded_rectangle([42, 488, 542, 562], radius=8, fill=(30, 35, 44, 255), outline=(54, 64, 78, 255), width=1)
+    d.text((58, 500), "Layer 142 / 210  ·  PLA Matte  ·  215°C / 60°C", fill=(182, 224, 200, 255), font=load_font(15, True))
+    d.rounded_rectangle([58, 532, 522, 548], radius=6, fill=(44, 52, 64, 255))
+    d.rounded_rectangle([58, 532, 376, 548], radius=6, fill=(68, 198, 146, 255))
+
+    # Right App Window: Firmware & IMU Serial Console (VS Code / SlimeVR)
+    d.rounded_rectangle([578, 22, 1000, 580], radius=12, fill=(20, 23, 30, 250), outline=(58, 66, 82, 255), width=2)
+    d.rectangle([580, 24, 998, 56], fill=(30, 34, 44, 255))
+    d.text((596, 31), "Tracker Firmware  ·  COM4 115200", fill=(188, 206, 236, 255), font=load_font(16, True))
+    lines = [
+        ("[OK] BNO085 IMU initialized @ 400kHz", (102, 218, 154)),
+        ("[OK] WiFi mesh connected (-46 dBm)", (102, 218, 154)),
+        ("     Battery: 4.14V (94%)  Temp: 31.2C", (184, 200, 222)),
+        ("[OK] Tracker #1 Chest   Calibrated", (142, 206, 248)),
+        ("[OK] Tracker #2 Waist   Calibrated", (142, 206, 248)),
+        ("[OK] Tracker #3 Left    Calibrated", (142, 206, 248)),
+        ("[OK] Tracker #4 Right   Calibrated", (142, 206, 248)),
+        ("[INFO] Babble IR Cam 120fps streaming", (242, 198, 118)),
+        ("     Quat: [0.998, 0.012, -0.041, 0.02]", (166, 178, 198)),
+        ("     Latency: 3.4 ms   Packet loss: 0%", (166, 178, 198)),
+        ("> ready for calibration_", (226, 234, 248)),
+    ]
+    for idx, (txt, col) in enumerate(lines):
+        d.text((598, 76 + idx * 34), txt, fill=(*col, 255), font=load_font(15, idx < 2))
+
+    # Bottom Modern Centered Taskbar
+    d.rectangle([0, 596, w, h], fill=(16, 19, 26, 246))
+    for i, ic in enumerate([(82, 168, 246), (110, 212, 158), (240, 174, 86), (168, 134, 232), (224, 108, 118)]):
+        bx = 420 + i * 38
+        d.rounded_rectangle([bx, 606, bx + 24, 630], radius=5, fill=(*ic, 235))
+    d.text((926, 610), "17:48", fill=(214, 222, 236, 255), font=load_font(15, True))
+    scr.save(os.path.join(TEX_DIR, "lg_gram_screen.png"))
+
+    # 2. LG Gram Pearl-White Lid with Signature Minimalist Metallic 'gram' Typography (512x320)
+    lid = Image.new("RGBA", (512, 320), (236, 237, 240, 255))
+    ld = ImageDraw.Draw(lid)
+    # Subtle matte magnesium micro-gradient
+    for y in range(320):
+        v = int(238 - 8 * (y / 320.0))
+        ld.line([(0, y), (512, y)], fill=(v, v + 1, v + 3, 255))
+    f_gram = load_font(44, False)
+    ld.text((204, 134), "gram", fill=(166, 170, 178, 255), font=f_gram)
+    lid.save(os.path.join(TEX_DIR, "lg_gram_lid.png"))
+
+
+def gen_modern_furniture_textures() -> None:
+    """Generate distinct modern Korean architectural furniture finishes to contrast with the honey-oak floor."""
+    rng = random.Random(5512)
+
+    # 1. Silky Matte Warm Cashmere-Cream Cabinet Lacquer (붙박이장·계단수납·복층 파시아)
+    w = 512
+    cash = Image.new("RGBA", (w, w), (235, 230, 221, 255))
+    cpx = cash.load()
+    for y in range(w):
+        for x in range(w):
+            n = rng.randint(-3, 3) + int(2.0 * math.sin(y * 0.05 + x * 0.03))
+            cpx[x, y] = (min(255, 235 + n), min(255, 230 + n), min(255, 221 + n), 255)
+    cash.save(os.path.join(TEX_DIR, "furn_cashmere_matte.png"))
+
+    # 2. Rich Fine-Grained Deep Smoked Espresso Walnut Veneer (데스크·작업대·TV 거실장 — ZERO floor plank seams!)
+    wal = Image.new("RGBA", (w, w), (68, 48, 36, 255))
+    wpx = wal.load()
+    for y in range(w):
+        for x in range(w):
+            u, v = x / float(w) * 6.283185, y / float(w) * 6.283185
+            grain = (
+                12.0 * math.sin(v * 26.0 + 1.8 * math.sin(u * 2.0 + v * 3.0))
+                + 6.0 * math.sin(v * 64.0 + u * 4.0)
+                + rng.randint(-4, 4)
+            )
+            r = max(24, min(140, int(74 + grain * 0.85)))
+            g = max(18, min(115, int(52 + grain * 0.65)))
+            b = max(14, min(95,  int(39 + grain * 0.50)))
+            wpx[x, y] = (r, g, b, 255)
+    wal = make_seamless_2d(wal, blend_frac=0.06)
+    wal.save(os.path.join(TEX_DIR, "furn_smoked_walnut.png"))
+
+    # 3. Calm Modern Korean Matte Sage-Greige Cabinetry (주방 아일랜드·하부장 — LG 워시타워와 조화!)
+    sage = Image.new("RGBA", (w, w), (154, 163, 149, 255))
+    spx = sage.load()
+    for y in range(w):
+        for x in range(w):
+            n = rng.randint(-3, 3) + int(2.0 * math.cos(x * 0.04))
+            spx[x, y] = (max(0, min(255, 154 + n)), max(0, min(255, 163 + n)), max(0, min(255, 149 + n)), 255)
+    sage.save(os.path.join(TEX_DIR, "furn_sage_matte.png"))
+
+    # 4. Warm Cream Korean Engineered Quartz / Micro-Terrazzo Stone Countertop (아일랜드 식탁·TV장 상판)
+    ter = Image.new("RGBA", (w, w), (236, 233, 226, 255))
+    td = ImageDraw.Draw(ter)
+    chips = [(202, 196, 186), (176, 170, 162), (146, 142, 136), (218, 212, 200), (192, 176, 158)]
+    for _ in range(420):
+        cx_t, cy_t = rng.randint(0, w - 1), rng.randint(0, w - 1)
+        rx_t, ry_t = rng.randint(2, 6), rng.randint(2, 5)
+        col_t = chips[rng.randrange(len(chips))]
+        td.ellipse([cx_t - rx_t, cy_t - ry_t, cx_t + rx_t, cy_t + ry_t], fill=(*col_t, 220))
+    ter = make_seamless_2d(ter, blend_frac=0.05)
+    ter.save(os.path.join(TEX_DIR, "furn_terrazzo_top.png"))
+
+
+def _tile_noise(n: int, rng, sx: float, sy: float, power: float = 1.6):
+    """Seamless (periodic) anisotropic power-law noise in [0,1] via FFT filtering. sx/sy = cutoff cycles per tile."""
+    import numpy as np
+    wn = rng.standard_normal((n, n))
+    fy = np.fft.fftfreq(n)[:, None] * n
+    fx = np.fft.fftfreq(n)[None, :] * n
+    amp = 1.0 / np.power(1.0 + (fx / max(sx, 0.5)) ** 2 + (fy / max(sy, 0.5)) ** 2, power * 0.5)
+    amp[0, 0] = 0.0
+    out = np.real(np.fft.ifft2(np.fft.fft2(wn) * amp))
+    lo, hi = np.percentile(out, 0.5), np.percentile(out, 99.5)
+    return np.clip((out - lo) / max(hi - lo, 1e-9), 0.0, 1.0)
+
+
+def _smooth(x, a: float, b: float):
+    import numpy as np
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def gen_realistic_coastal_textures() -> None:
+    """Generate crisp seamless 512px weathered marine concrete (tetrapods/slipway) and Jeju eulalia straw thatch."""
+    import numpy as np
+    n = 512
+    rng = np.random.default_rng(20260611)
+
+    # 1. Weathered marine concrete: beige-grey aggregate, salt staining, dark green-brown sea-moss specks
+    mottle = _tile_noise(n, rng, 5, 5, 1.8)
+    mid = _tile_noise(n, rng, 24, 24, 1.2)
+    fine = _tile_noise(n, rng, 160, 160, 0.4)
+    pits = _tile_noise(n, rng, 90, 90, 0.6)
+    base = np.array([150.0, 146.0, 136.0])
+    lum = 0.80 + 0.32 * mottle + 0.16 * (mid - 0.5) + 0.20 * (fine - 0.5)
+    img = base[None, None, :] * lum[..., None]
+    # aggregate pebbles: bright/dark rounded chips
+    agg = _tile_noise(n, rng, 55, 55, 0.9)
+    chip_hi = _smooth(agg, 0.74, 0.80)
+    chip_lo = _smooth(1.0 - agg, 0.76, 0.82)
+    img += chip_hi[..., None] * np.array([22.0, 20.0, 14.0]) - chip_lo[..., None] * np.array([34.0, 33.0, 30.0])
+    # air-void pits
+    pit = _smooth(pits, 0.86, 0.93)
+    img *= (1.0 - 0.45 * pit)[..., None]
+    # salt staining: pale vertical-biased streaks
+    salt_n = _tile_noise(n, rng, 40, 5, 1.4)
+    salt = _smooth(salt_n, 0.58, 0.82) * (0.5 + 0.5 * mid)
+    img = img * (1.0 - 0.55 * salt[..., None]) + 0.55 * salt[..., None] * np.array([214.0, 210.0, 198.0])
+    # rust-brown tide-line tint
+    tide = _smooth(_tile_noise(n, rng, 3, 8, 1.6), 0.62, 0.9) * 0.22
+    img = img * (1.0 - tide[..., None]) + tide[..., None] * np.array([128.0, 104.0, 82.0])
+    # sea-moss / algae speckles
+    moss_zone = _smooth(_tile_noise(n, rng, 6, 6, 1.8), 0.50, 0.85)
+    moss_spk = _smooth(_tile_noise(n, rng, 120, 120, 0.5), 0.60, 0.78)
+    moss_bld = _smooth(_tile_noise(n, rng, 28, 28, 1.0), 0.66, 0.84)
+    moss = np.clip(moss_zone * np.maximum(moss_spk * 0.9, moss_bld * 0.7), 0, 1)
+    moss_col = np.array([58.0, 72.0, 38.0]) + (mid[..., None] - 0.5) * np.array([30.0, 18.0, 16.0])
+    img = img * (1.0 - 0.80 * moss[..., None]) + 0.80 * moss[..., None] * moss_col
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").convert("RGBA").save(
+        os.path.join(TEX_DIR, "coastal_ttp_concrete.png"))
+
+    # 2. Jeju dried eulalia (mooksae) thatch: layered bundles, fibrous vertical strands, weathered streaks
+    strand = _tile_noise(n, rng, 200, 4, 0.7)       # thin vertical fibres
+    strand2 = _tile_noise(n, rng, 90, 7, 0.8)       # coarser reed clusters
+    streak = _tile_noise(n, rng, 10, 3, 1.5)        # large weathering streaks
+    tone = _tile_noise(n, rng, 6, 6, 1.6)
+    yy = np.arange(n)[:, None] * np.ones((1, n))
+    xx = np.ones((n, 1)) * np.arange(n)[None, :]
+    layer_h = 64.0
+    # slightly wavy course boundaries (whole waves per tile -> seamless)
+    wave = 3.5 * np.sin(2 * np.pi * xx / n * 3.0 + 1.3) + 2.0 * np.sin(2 * np.pi * xx / n * 7.0)
+    ly = np.mod(yy + wave, layer_h) / layer_h       # 0 top .. 1 bottom of each course
+    layer_id = np.floor((yy + wave) / layer_h)
+    layer_shift = np.sin(layer_id * 12.9898) * 0.5  # per-course tone variation
+    cast = np.exp(-ly * 9.0) * 0.55                 # shadow under overlapping course above
+    butt = _smooth(ly, 0.90, 0.99) * 0.35           # lit trimmed butt ends
+    fib = 0.55 * strand + 0.45 * strand2
+    gold = np.array([204.0, 158.0, 84.0])
+    dark = np.array([104.0, 72.0, 38.0])
+    silver = np.array([172.0, 158.0, 128.0])
+    t = np.clip(0.25 + 0.95 * (fib - 0.35) + 0.30 * (tone - 0.5) + 0.14 * layer_shift, 0, 1)
+    col = dark[None, None, :] * (1 - t[..., None]) + gold[None, None, :] * t[..., None]
+    wk = _smooth(streak, 0.60, 0.88) * 0.55         # weathered grey-silver streaks
+    col = col * (1 - wk[..., None]) + silver[None, None, :] * wk[..., None] * (0.7 + 0.5 * strand[..., None])
+    dk = _smooth(1.0 - streak, 0.68, 0.92) * 0.35   # damp dark streaks
+    col *= (1.0 - dk)[..., None]
+    col *= (1.0 - cast + butt)[..., None]
+    gap = _smooth(1.0 - strand, 0.72, 0.95) * 0.35  # dark gaps between fibres
+    col *= (1.0 - gap)[..., None]
+    Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB").convert("RGBA").save(
+        os.path.join(TEX_DIR, "jeju_straw_thatch.png"))
+
+
 def main() -> None:
     os.makedirs(TEX_DIR, exist_ok=True)
     gen_rtx4090_badge()
@@ -709,7 +929,10 @@ def main() -> None:
     gen_appliance_ui_textures()
     gen_parcel_box_textures()
     gen_cinema_outdoor_textures()
-    print("[generate_hw_textures] Built all textures, skyboxes, particles, appliance UIs, parcels, cinema outdoor & cozy sprites in", TEX_DIR)
+    gen_lg_gram_textures()
+    gen_modern_furniture_textures()
+    gen_realistic_coastal_textures()
+    print("[generate_hw_textures] Built all textures, skyboxes, particles, appliance UIs, parcels, cinema outdoor, LG Gram, modern furniture & cozy sprites in", TEX_DIR)
 
 
 if __name__ == "__main__":

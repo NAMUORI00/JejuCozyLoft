@@ -26,6 +26,7 @@ Shader "Custom/JejuOutdoorWeather"
             Tags { "LightMode"="ForwardBase" }
 
             CGPROGRAM
+            #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fwdbase
@@ -76,6 +77,7 @@ Shader "Custom/JejuOutdoorWeather"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_OUTPUT(v2f, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
@@ -83,18 +85,27 @@ Shader "Custom/JejuOutdoorWeather"
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.worldNormal = UnityObjectToWorldNormal(v.normal);
                 o.worldTangent = UnityObjectToWorldDir(v.tangent.xyz);
-                float sign = v.tangent.w * unity_WorldTransformParams.w;
-                o.worldBinormal = cross(o.worldNormal, o.worldTangent) * sign;
+                float tsign = v.tangent.w * unity_WorldTransformParams.w;
+                o.worldBinormal = cross(o.worldNormal, o.worldTangent) * tsign;
                 UNITY_TRANSFER_SHADOW(o, v.texcoord1.xy);
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
 
+            // ---------------------------------------------------------------
+            // Procedural noise helpers (world-space, texture-free)
+            // ---------------------------------------------------------------
             float hash21(float2 p)
             {
                 p = frac(p * float2(127.1, 311.7));
                 p += dot(p, p + 41.23);
                 return frac(p.x * p.y);
+            }
+
+            float2 hash22(float2 p)
+            {
+                float n = hash21(p);
+                return float2(n, hash21(p + n * 17.17 + 5.31));
             }
 
             float vnoise(float2 p)
@@ -123,21 +134,37 @@ Shader "Custom/JejuOutdoorWeather"
                 return s;
             }
 
+            // Snow surface height: soft drifted undulation + wind-pack grain + fine sugar grain (0..~1)
+            float snowHeight(float2 p)
+            {
+                float h = fbm3(p * 6.5) * 0.58;
+                h += vnoise(p * 27.0) * 0.26;
+                h += vnoise(p * 83.0) * 0.16;
+                return h;
+            }
+
+            // Animated raindrop rings, returned as a horizontal normal perturbation
             float2 rainRippleOffset(float2 wp, float t)
             {
                 float2 off = float2(0.0, 0.0);
-                for (int k = 0; k < 2; k++)
+                [unroll]
+                for (int k = 0; k < 3; k++)
                 {
-                    float2 cell = floor(wp * (3.2 + k * 1.4));
+                    float sc = 3.0 + k * 1.7;
+                    float2 g = wp * sc + float2(17.3, 5.1) * k;
+                    float2 cell = floor(g);
                     float rnd = hash21(cell + k * 19.3);
-                    float phase = frac(t * (1.25 + rnd * 0.4) + rnd);
-                    float2 localP = frac(wp * (3.2 + k * 1.4)) - 0.5;
-                    float dist = length(localP);
-                    float ring = sin((dist - phase * 0.45) * 38.0) * exp(-dist * 7.5) * (1.0 - phase) * step(dist, 0.46);
-                    float2 dir = dist > 0.001 ? (localP / dist) : float2(0.0, 0.0);
+                    float phase = frac(t * (0.85 + rnd * 0.55) + rnd * 7.0);
+                    float2 jitter = (hash22(cell + 3.1) - 0.5) * 0.42;
+                    float2 lp = frac(g) - 0.5 - jitter;
+                    float dist = length(lp);
+                    float radius = phase * 0.46;
+                    float env = exp(-abs(dist - radius) * 15.0) * (1.0 - phase) * (1.0 - phase);
+                    float ring = sin((dist - radius) * 48.0) * env * step(dist, 0.5) * step(0.30, rnd);
+                    float2 dir = dist > 0.001 ? (lp / dist) : float2(0.0, 0.0);
                     off += dir * ring;
                 }
-                return off * 0.14;
+                return off * 0.17;
             }
 
             fixed4 frag(v2f i) : SV_Target
@@ -150,6 +177,12 @@ Shader "Custom/JejuOutdoorWeather"
                 float3 wNBase = normalize(i.worldNormal);
                 float3 wN = normalize(wT * tNorm.x + wB * tNorm.y + wNBase * tNorm.z);
 
+                float3 lightDir = normalize(_WorldSpaceLightPos0.xyz);
+                float3 viewVec = _WorldSpaceCameraPos - i.worldPos;
+                float camDist = length(viewVec);
+                float3 viewDir = viewVec / max(camDist, 0.0001);
+                UNITY_LIGHT_ATTENUATION(atten, i, i.worldPos);
+
                 // Organic World-Space Patch Fields (non-uniform wind-blown drifts & puddles)
                 float2 driftUV = i.worldPos.xz * _SnowScale + float2(i.worldPos.y * 0.28, -i.worldPos.y * 0.22);
                 float snowNoise = fbm3(driftUV * 0.68) * 0.56 + fbm3(driftUV * 2.4 + 4.3) * 0.44;
@@ -158,61 +191,168 @@ Shader "Custom/JejuOutdoorWeather"
                 float eavesShelter = 1.0 - 0.58 * _EavesDryMask;
                 float upMask = smoothstep(0.32, 0.80, wNBase.y);
 
-                // Organic Non-Uniform Snow Drifts (keeps natural stone/grass contrast between drifts)
-                float snowThresh = lerp(1.12, 0.30, saturate(_SnowAmount * (0.42 + 0.58 * eavesShelter)));
-                float snowMask = saturate((snowNoise + upMask * 0.36 - snowThresh) * 4.2) * upMask * smoothstep(0.01, 0.14, _SnowAmount);
+                // ---------- Snow micro-relief (height, gradient) ----------
+                float2 microUV = i.worldPos.xz + float2(i.worldPos.y * 0.37, -i.worldPos.y * 0.23);
+                float snowH = 0.5;
+                float3 snowGrad = float3(0.0, 0.0, 0.0);
+                if (_SnowAmount > 0.01)
+                {
+                    const float eps = 0.0035;
+                    snowH = snowHeight(microUV);
+                    float hx = snowHeight(microUV + float2(eps, 0.0));
+                    float hz = snowHeight(microUV + float2(0.0, eps));
+                    float2 g2 = float2(hx - snowH, hz - snowH) / eps;
+                    // fade finest grain with distance (avoids shimmering aliasing)
+                    g2 *= (1.0 - smoothstep(10.0, 34.0, camDist) * 0.8);
+                    float3 g3 = float3(g2.x, 0.0, g2.y);
+                    snowGrad = g3 - wNBase * dot(g3, wNBase);
+                }
 
-                // Rain Wetness Darkening & Irregular Rippling Puddles on Upward Surfaces
+                // Organic Non-Uniform Snow Drifts, ragged melt edges driven by micro height
+                float snowThresh = lerp(1.12, 0.30, saturate(_SnowAmount * (0.42 + 0.58 * eavesShelter)));
+                float edgeJitter = (snowH - 0.5) * 0.20;
+                float snowMask = saturate((snowNoise + edgeJitter + upMask * 0.36 - snowThresh) * 4.2) * upMask * smoothstep(0.01, 0.14, _SnowAmount);
+
+                // Rain Wetness Darkening & Irregular Puddles on Upward Surfaces
                 float wetFactor = saturate(_Wetness * (0.50 + 0.50 * wetNoise) * (1.0 - 0.32 * _EavesDryMask));
                 float puddleMask = saturate((wetNoise - 0.42) * 3.6) * smoothstep(0.64, 0.92, wNBase.y) * _Wetness * (1.0 - snowMask * 0.92) * (1.0 - 0.32 * _EavesDryMask);
 
-                fixed3 dampAlbedo = texAlbedo * lerp(1.0, 0.46, wetFactor);
-                fixed3 snowAlbedo = lerp(float3(0.86, 0.90, 0.96), float3(0.95, 0.97, 1.00), snowNoise);
-                fixed3 albedo = lerp(dampAlbedo, snowAlbedo, snowMask);
+                // Wet albedo: saturated, deeper pigment (water fills pores) + dark pooled water
+                float3 dryAlb = texAlbedo;
+                float3 wetAlb = pow(max(dryAlb, 0.001), 1.0 + wetFactor * 0.9) * lerp(1.0, 0.70, wetFactor);
+                wetAlb *= lerp(1.0, 0.62, puddleMask);
+                float3 dampAlbedo = wetAlb;
 
-                // Puddle Flattening + Raindrop Ripples + Softened Normal Under Snow
-                wN = normalize(lerp(wN, wNBase, snowMask * 0.75));
-                wN = normalize(lerp(wN, float3(0.0, 1.0, 0.0), puddleMask * 0.85));
-                if (_RainIntensity > 0.04 && puddleMask > 0.05)
+                // Puddle Flattening + Raindrop Ripples + Snow normal
+                wN = normalize(lerp(wN, wNBase, snowMask * 0.70));
+                wN = normalize(lerp(wN, float3(0.0, 1.0, 0.0), puddleMask * 0.88));
+
+                if (_RainIntensity > 0.1)
                 {
-                    float2 rip = rainRippleOffset(i.worldPos.xz, _Time.y) * _RainIntensity * puddleMask;
-                    wN = normalize(wN + float3(rip.x, 0.0, rip.y));
+                    float rippleMask = saturate(wetFactor * 1.4 + puddleMask) * smoothstep(0.70, 0.95, wNBase.y)
+                                     * (1.0 - snowMask) * (1.0 - 0.7 * _EavesDryMask) * smoothstep(0.10, 0.30, _RainIntensity);
+                    if (rippleMask > 0.02)
+                    {
+                        float2 rip = rainRippleOffset(i.worldPos.xz, _Time.y) * (_RainIntensity * rippleMask);
+                        wN = normalize(wN + float3(rip.x, 0.0, rip.y));
+                    }
                 }
 
-                // Lighting: Baked Lightmap + Dynamic Realtime Sunlight/Moonlight + Dynamic Sky Tint
+                // Snow shading normal: soft packed relief
+                float3 snowN = normalize(wNBase - snowGrad * 0.045);
+                float3 shadeN = normalize(lerp(wN, snowN, snowMask * 0.92));
+
+                // ---------- Lighting inputs ----------
                 fixed3 indirect = max(_SkyTint.rgb * 0.42, fixed3(_ShadowFloor, _ShadowFloor, _ShadowFloor * 1.04));
                 #ifdef LIGHTMAP_ON
                     fixed3 lm = DecodeLightmap(UNITY_SAMPLE_TEX2D(unity_Lightmap, i.uvLM));
                     indirect = max(indirect, lm * lerp(1.0, 0.85, _Wetness * 0.35));
                 #endif
 
-                float3 lightDir = normalize(_WorldSpaceLightPos0.xyz);
-                float3 viewDir = normalize(_WorldSpaceCameraPos - i.worldPos);
-                UNITY_LIGHT_ATTENUATION(atten, i, i.worldPos);
-
                 float ndotl = saturate(dot(wN, lightDir));
-                fixed3 direct = _LightColor0.rgb * (ndotl * atten);
+                float3 direct = _LightColor0.rgb * (ndotl * atten);
 
-                // Snow receives soft cool azure sky scattering + crisp crystalline sparkle
-                fixed3 snowShadowFill = lerp(float3(0.0, 0.0, 0.0), _SkyTint.rgb * 0.55 + float3(0.18, 0.22, 0.30), snowMask * 0.65);
-                fixed3 litCol = albedo * (indirect + direct + snowShadowFill);
+                float3 litBase = dampAlbedo * (indirect + direct);
 
-                // Rain Specular Glint + Sky Fresnel Reflection on Damp Surfaces & Puddles
-                float3 halfDir = normalize(lightDir + viewDir);
-                float ndoth = saturate(dot(wN, halfDir));
-                float effSmooth = saturate(lerp(_BaseSmoothness, lerp(0.62, 0.94, puddleMask), wetFactor) * (1.0 - snowMask * 0.85));
-                float specPow = lerp(12.0, 96.0, effSmooth);
-                float wetSpec = pow(ndoth, specPow) * atten * (0.10 + 0.62 * wetFactor + 0.55 * puddleMask) * (1.0 - snowMask * 0.9);
-                float fresnel = pow(1.0 - saturate(dot(wN, viewDir)), 3.2) * (0.06 + 0.44 * wetFactor + 0.62 * puddleMask) * (1.0 - snowMask * 0.9);
-                litCol += _LightColor0.rgb * wetSpec + max(_SkyTint.rgb, fixed3(0.24, 0.30, 0.38)) * fresnel;
+                // ---------- Photoreal snow ----------
+                float3 litSnow = float3(0.0, 0.0, 0.0);
+                if (snowMask > 0.003)
+                {
+                    float crest = smoothstep(0.56, 0.80, snowH);
+                    float cavity = smoothstep(0.26, 0.58, snowH);          // 0 in crevices, 1 on open surface
+                    float ndlS = dot(shadeN, lightDir);
+                    float wrapS = saturate((ndlS + 0.30) / 1.30);          // soft subsurface-ish wrap
+                    float crisp = saturate(ndlS);
 
-                // Subtle Snow Crystal Micro-Glint under sunlight/moonlight
-                float sparkleCell = hash21(floor(i.worldPos.xz * 42.0));
-                float sparkle = step(0.965, sparkleCell) * pow(ndoth, 16.0) * snowMask * atten * 0.35;
-                litCol += _LightColor0.rgb * sparkle;
+                    float3 warmSun = float3(1.00, 0.965, 0.90);
+                    float3 coolFill = float3(0.50, 0.64, 0.92);
+                    float3 snowBase = lerp(float3(0.80, 0.86, 0.96), float3(0.965, 0.975, 0.99), cavity);
+                    snowBase *= (1.0 + 0.05 * crest);
+                    snowBase *= (0.94 + 0.12 * snowNoise);
+
+                    // sun: crisp on crests, soft wrapped in the body
+                    float3 sunTerm = _LightColor0.rgb * warmSun * (lerp(wrapS, crisp, crest * 0.7) * atten);
+                    // cool scattered sky light, deeper blue in crevices & shadow
+                    float skyLum = dot(_SkyTint.rgb, float3(0.3, 0.55, 0.15));
+                    float3 skyFill = coolFill * (0.20 + skyLum * 0.9) * (0.45 + 0.55 * saturate(shadeN.y * 0.5 + 0.5));
+                    skyFill *= lerp(0.72, 1.0, cavity);
+                    float3 crevice = (1.0 - cavity) * float3(0.040, 0.075, 0.150) * (0.5 + skyLum);
+                    float3 ambS = max(indirect, skyFill * 0.8);
+                    litSnow = snowBase * (ambS * float3(0.92, 0.98, 1.08) + sunTerm + skyFill * 0.45) + crevice;
+
+                    // soft grazing sky rim (powder scatter)
+                    float ndv = saturate(dot(shadeN, viewDir));
+                    litSnow += pow(1.0 - ndv, 4.0) * max(_SkyTint.rgb, float3(0.20, 0.26, 0.36)) * 0.30;
+
+                    // fine ice-crystal micro-glints: per-cell random facet normals
+                    float glintFade = 1.0 - smoothstep(8.0, 32.0, camDist);
+                    if (glintFade > 0.01)
+                    {
+                        float3 halfS = normalize(lightDir + viewDir);
+                        float glint = 0.0;
+                        [unroll]
+                        for (int gk = 0; gk < 2; gk++)
+                        {
+                            float gs = (gk == 0) ? 58.0 : 131.0;
+                            float2 gc = microUV * gs;
+                            float2 cid = floor(gc);
+                            float2 r2 = hash22(cid + gk * 31.7);
+                            float live = step(0.78 - 0.06 * gk, hash21(cid * 1.37 + 9.1));
+                            float3 fn = normalize(shadeN + float3(r2.x - 0.5, (r2.y - 0.5) * 0.35, r2.y - 0.5) * 1.5);
+                            float lobe = pow(saturate(dot(fn, halfS)), 260.0);
+                            float2 fp = frac(gc) - 0.5;
+                            float disc = saturate(1.0 - dot(fp, fp) * 5.0);  // keeps each glint a tiny round spark
+                            glint += live * lobe * disc * (1.0 + 0.6 * gk);
+                        }
+                        glint *= atten * glintFade * smoothstep(0.0, 0.25, saturate(dot(wNBase, lightDir) + 0.15));
+                        litSnow += _LightColor0.rgb * float3(1.0, 0.98, 1.0) * glint * 1.6;
+                    }
+                }
+
+                float3 litCol = lerp(litBase, litSnow, snowMask);
+
+                // ---------- Wet basalt / cobble response: sky reflections + sun glints ----------
+                float wetStrength = saturate(wetFactor + puddleMask) * (1.0 - snowMask * 0.92);
+                if (wetStrength > 0.01 || _BaseSmoothness > 0.3)
+                {
+                    float3 halfDir = normalize(lightDir + viewDir);
+                    float ndoth = saturate(dot(wN, halfDir));
+                    float ndv2 = saturate(dot(wN, viewDir));
+                    float effSmooth = saturate(lerp(_BaseSmoothness, lerp(0.70, 0.97, puddleMask), wetFactor));
+                    effSmooth = lerp(effSmooth, 0.985, puddleMask * puddleMask);
+                    effSmooth *= (1.0 - snowMask * 0.9);
+                    float specPow = lerp(10.0, 520.0, effSmooth * effSmooth);
+
+                    // sharp sun/moon highlight
+                    float wetSpec = pow(ndoth, specPow) * atten * (0.08 + 0.55 * wetFactor + 0.90 * puddleMask) * (specPow * 0.012 + 0.6) * 0.5;
+                    wetSpec *= (1.0 - snowMask * 0.9);
+
+                    // sky reflection (analytic dynamic sky + baked probe), Schlick fresnel
+                    float3 R = reflect(-viewDir, wN);
+                    float3 skyBase = _SkyTint.rgb;
+                    float3 horizonC = skyBase * 1.35 + float3(0.06, 0.07, 0.09);
+                    float3 zenithC = skyBase * 0.85 + float3(0.02, 0.04, 0.09);
+                    float3 skyRefl = lerp(horizonC, zenithC, pow(saturate(R.y), 0.55));
+                    skyRefl = max(skyRefl, float3(0.10, 0.13, 0.19));
+                    float probeLod = lerp(5.0, 0.0, effSmooth);
+                    float4 probeRaw = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, R, probeLod);
+                    float3 probeC = DecodeHDR(probeRaw, unity_SpecCube0_HDR);
+                    float probeW = saturate(dot(_SkyTint.rgb, float3(0.33, 0.33, 0.33)) * 2.5) * 0.45;
+                    float3 refl = skyRefl * (1.0 - probeW) + min(probeC, float3(1.5, 1.5, 1.5)) * probeW;
+
+                    float F0 = lerp(0.035, 0.02, puddleMask);
+                    float fres = F0 + (1.0 - F0) * pow(1.0 - ndv2, 5.0);
+                    float reflAmt = saturate(fres * (0.35 + 1.4 * puddleMask) + puddleMask * 0.07 + wetFactor * 0.025) * wetStrength;
+                    // base glossy sheen even when dry & smooth surfaces
+                    reflAmt += fres * _BaseSmoothness * 0.25 * (1.0 - snowMask);
+                    reflAmt *= (1.0 - snowMask * 0.9);
+
+                    litCol = litCol * (1.0 - reflAmt * 0.6) + refl * reflAmt;
+                    litCol += _LightColor0.rgb * wetSpec;
+                }
 
                 // VR Eye-Comfort Highlight Clamp
-                litCol = min(litCol, fixed3(1.05, 1.04, 1.06));
+                litCol = min(litCol, float3(1.12, 1.10, 1.12));
                 fixed4 finalCol = fixed4(litCol, 1.0);
                 UNITY_APPLY_FOG(i.fogCoord, finalCol);
                 return finalCol;

@@ -20,6 +20,11 @@ namespace JejuCozyLoft
         public Light sunLightHighSpec;
         public GameObject rainWindowOverlay;
         public Material villageWindowMaterial;
+        public Material fishingLampWarmMaterial;
+        public Material fishingLampCoolMaterial;
+        public Material boatReflectMaterial;
+        public Transform[] nightFleetBoats;
+        public Vector3[] nightFleetBasePositions;
 
         [Header("Weather Particle Layers (8 Layers)")]
         public ParticleSystem rainParticles;
@@ -438,6 +443,23 @@ namespace JejuCozyLoft
                 float villageGlow = Mathf.Clamp01(sunsetW * 0.65f + nightW * 0.92f + overcast * 0.45f) * 0.95f;
                 villageWindowMaterial.SetColor("_EmissionColor", new Color(1.0f, 0.52f, 0.14f) * villageGlow);
             }
+            // Nighttime Jeju Squid/Hairtail Fishing Fleet (갈치잡이 집어등):
+            // Dusk (15:30-18:45): depart from coast toward far horizon; Night (18:45-04:45): far horizon starlight;
+            // Morning (04:45-09:15): lamps off, sail away along sea & gradually fade/disappear during daytime!
+            float fleetGlow = Mathf.Clamp01(sunsetW * 0.45f + nightW * 1.15f);
+            if (fishingLampWarmMaterial != null)
+            {
+                fishingLampWarmMaterial.SetColor("_EmissionColor", new Color(1.0f, 0.90f, 0.64f) * Mathf.Lerp(0.02f, 3.6f, fleetGlow));
+            }
+            if (fishingLampCoolMaterial != null)
+            {
+                fishingLampCoolMaterial.SetColor("_EmissionColor", new Color(0.84f, 0.96f, 1.0f) * Mathf.Lerp(0.02f, 3.8f, fleetGlow));
+            }
+            if (boatReflectMaterial != null)
+            {
+                boatReflectMaterial.SetFloat("_Intensity", Mathf.Lerp(0.0f, 2.35f, fleetGlow));
+            }
+            UpdateNightFishingFleet(gameHour, (float)(serverSec % 86400.0));
 
             // Weather-Reactive Outdoor Atmospheric Particle Layers (Zero indoor particle clutter!)
             bool activeRain = _smoothRain > 0.14f;
@@ -477,6 +499,72 @@ namespace JejuCozyLoft
             if (ps == null) return;
             if (active && !ps.isPlaying) ps.Play();
             else if (!active && ps.isPlaying) ps.Stop();
+        }
+
+        private void UpdateNightFishingFleet(float gameHour, float nowSec)
+        {
+            if (nightFleetBoats == null || nightFleetBasePositions == null) return;
+            int n = Mathf.Min(nightFleetBoats.Length, nightFleetBasePositions.Length);
+            for (int i = 0; i < n; i++)
+            {
+                Transform boat = nightFleetBoats[i];
+                if (boat == null) continue;
+                Vector3 basePos = nightFleetBasePositions[i];
+                float stagger = (i * 0.16f);
+
+                // Schedule per boat:
+                // - Daytime (09:10+stagger .. 15:30+stagger): completely departed / hidden
+                // - Late Afternoon / Sunset Departure (15:30 .. 18:30): sail outward from near-coast toward far horizon
+                // - Night Fishing (18:30 .. 04:45): anchored far out on horizon (hulls invisible, star-like 집어등 lights glow!)
+                // - Dawn / Morning Return & Fade-Out (04:45 .. 09:10): lamps dim, cruise sideways/away & smoothly vanish!
+                float departStart = 15.30f + stagger;
+                float departEnd = 18.30f + stagger;
+                float vanishStart = 4.75f + stagger;
+                float vanishEnd = 9.00f + stagger;
+
+                bool visible = true;
+                float scaleFactor = 1.0f;
+                Vector3 offset = Vector3.zero;
+                float dirZ = basePos.z >= 0f ? 1f : -1f; // outward sea axis in Unity world space
+                float sideDir = (i % 2 == 0) ? 1f : -1f;
+
+                if (gameHour >= vanishEnd && gameHour < departStart)
+                {
+                    visible = false;
+                }
+                else if (gameHour >= departStart && gameHour < departEnd)
+                {
+                    // Departing outward toward the far night horizon around sunset
+                    float u = Mathf.Clamp01((gameHour - departStart) / (departEnd - departStart));
+                    float ease = u * u * (3f - 2f * u);
+                    float approachDist = Mathf.Lerp(-58f, 0f, ease);
+                    float driftX = Mathf.Lerp(-18f * sideDir, 0f, ease);
+                    offset = new Vector3(driftX, Mathf.Sin(nowSec * 0.65f + i) * 0.08f, dirZ * approachDist);
+                    scaleFactor = Mathf.SmoothStep(0.05f, 1.0f, Mathf.Clamp01(u * 2.5f));
+                }
+                else if (gameHour >= vanishStart && gameHour < vanishEnd)
+                {
+                    // Morning/daytime departure: boats cruise away along sea & gradually fade/disappear!
+                    float u = Mathf.Clamp01((gameHour - vanishStart) / (vanishEnd - vanishStart));
+                    float ease = u * u;
+                    offset = new Vector3(sideDir * 52f * u, Mathf.Sin(nowSec * 0.55f + i) * 0.06f, dirZ * (36f * ease));
+                    scaleFactor = Mathf.SmoothStep(1.0f, 0.0f, Mathf.Clamp01((u - 0.15f) / 0.85f));
+                    if (scaleFactor < 0.02f) visible = false;
+                }
+                else
+                {
+                    // Deep Night Fishing far out on the horizon: gentle ocean swell bobbing & minimal drift
+                    offset = new Vector3(Mathf.Sin(nowSec * 0.08f + i * 1.7f) * 1.4f, Mathf.Sin(nowSec * 0.7f + i * 1.3f) * 0.09f, Mathf.Cos(nowSec * 0.06f + i) * 0.9f);
+                    scaleFactor = 1.0f;
+                }
+
+                if (boat.gameObject.activeSelf != visible) boat.gameObject.SetActive(visible);
+                if (visible)
+                {
+                    boat.position = basePos + offset;
+                    boat.localScale = Vector3.one * scaleFactor;
+                }
+            }
         }
 
         private void ApplyAudioMix(float rainAmt, float snowAmt, float gameHour, float gust)
