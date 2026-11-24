@@ -19,7 +19,10 @@ namespace JejuCozyLoft
         public Light sunLightComfort;
         public Light sunLightHighSpec;
         public GameObject rainWindowOverlay;
+        public Material rainWindowOverlayMaterial;
         public Material villageWindowMaterial;
+        public Material roadLampWhiteMaterial;
+        public Material alleyLampWarmMaterial;
         public Material fishingLampWarmMaterial;
         public Material fishingLampCoolMaterial;
         public Material boatReflectMaterial;
@@ -27,7 +30,7 @@ namespace JejuCozyLoft
         public Vector3[] nightFleetBasePositions;
         public Transform[] windTurbineRotors;
 
-        [Header("Weather Particle Layers (11 Layers incl. Eaves Rain/Snow)")]
+        [Header("Weather Particle Layers (13 Layers incl. Eaves Slow Drip & Tree Shed Leaves)")]
         public ParticleSystem rainParticles;
         public ParticleSystem rainSplashParticles;
         public ParticleSystem snowParticles;
@@ -37,10 +40,13 @@ namespace JejuCozyLoft
         public ParticleSystem coastalSurfMistParticles;
         public ParticleSystem breakwaterSprayParticles;
         public ParticleSystem eavesRainDripParticles;
+        public ParticleSystem eavesSlowDripParticles;
         public ParticleSystem eavesRainSplashParticles;
         public ParticleSystem eavesSnowDriftParticles;
+        public ParticleSystem treeShedLeavesParticles;
         public GameObject eavesSnowIciclesObj;
         public Material coastalSprayMaterial;
+        public Material treeCanopyMaterial;
 
         [Header("Exterior Dynamic Weather Materials")]
         public Material[] outdoorWeatherMaterials;
@@ -76,14 +82,39 @@ namespace JejuCozyLoft
         private float _tickTimer = 0f;
         private float _smoothRain = 0f;
         private float _smoothSnow = 0f;
+        private float _smoothOvercast = 0f;
         private float _surfaceWetness = 0f;
+        private float _roofRunoff = 0f;
         private float _snowAccumulation = 0f;
+        private float _icicleGrowth = 0f;
+        private float _icicleMeltRate = 0f;
+        private float _icicleFreezeDrip = 0f;
+        private float _snowMeltRate = 0f;
+        private float _treeLeafDensity = 1.0f;
+        private float _treeAutumnTint = 0f;
+        private float _leafShedActivity = 0f;
         private int _lastMinuteInt = -1;
         private float[] _turbineAngles;
         private float[] _turbineSpeeds;
 
+        // Cached base emission rates for continuous gradual particle intensity ramping (UdonSharp-safe)
+        private bool _baseRatesCached = false;
+        private float _baseRainRate = 850f;
+        private float _baseRainSplashRate = 190f;
+        private float _baseSnowRate = 340f;
+        private float _baseFirefliesRate = 6.5f;
+        private float _basePetalsRate = 5.5f;
+        private float _baseCoastalSurfRate = 6.5f;
+        private float _baseBreakwaterSprayRate = 5.2f;
+        private float _baseEavesRainDripRate = 185f;
+        private float _baseEavesSlowDripRate = 28f;
+        private float _baseEavesRainSplashRate = 135f;
+        private float _baseEavesSnowDriftRate = 105f;
+        private float _baseTreeShedLeavesRate = 38f;
+
         private void Start()
         {
+            CacheParticleBaseRates();
             double nowSec = GetSyncedSeconds();
             InitWindTurbines(nowSec);
             SimulateInitialInertia(nowSec);
@@ -246,61 +277,191 @@ namespace JejuCozyLoft
             }
         }
 
+        private void CacheParticleBaseRates()
+        {
+            if (_baseRatesCached) return;
+            _baseRatesCached = true;
+            _baseRainRate = ReadBaseRate(rainParticles, 850f);
+            _baseRainSplashRate = ReadBaseRate(rainSplashParticles, 190f);
+            _baseSnowRate = ReadBaseRate(snowParticles, 340f);
+            _baseFirefliesRate = ReadBaseRate(firefliesParticles, 6.5f);
+            _basePetalsRate = ReadBaseRate(breezePetalsParticles, 5.5f);
+            _baseCoastalSurfRate = ReadBaseRate(coastalSurfMistParticles, 6.5f);
+            _baseBreakwaterSprayRate = ReadBaseRate(breakwaterSprayParticles, 5.2f);
+            _baseEavesRainDripRate = ReadBaseRate(eavesRainDripParticles, 185f);
+            _baseEavesSlowDripRate = ReadBaseRate(eavesSlowDripParticles, 28f);
+            _baseEavesRainSplashRate = ReadBaseRate(eavesRainSplashParticles, 135f);
+            _baseEavesSnowDriftRate = ReadBaseRate(eavesSnowDriftParticles, 105f);
+            _baseTreeShedLeavesRate = ReadBaseRate(treeShedLeavesParticles, 38f);
+        }
+
+        private float ReadBaseRate(ParticleSystem ps, float fallback)
+        {
+            if (ps == null) return fallback;
+            ParticleSystem.EmissionModule em = ps.emission;
+            float r = em.rateOverTimeMultiplier;
+            return r > 0.01f ? r : fallback;
+        }
+
         private void SimulateInitialInertia(double nowSec)
         {
             _surfaceWetness = 0f;
+            _roofRunoff = 0f;
             _snowAccumulation = 0f;
+            _icicleGrowth = 0f;
+            _icicleMeltRate = 0f;
+            _icicleFreezeDrip = 0f;
+            _snowMeltRate = 0f;
+            _treeLeafDensity = 1.0f;
+            _treeAutumnTint = 0f;
+            _leafShedActivity = 0f;
+            _smoothRain = 0f;
+            _smoothSnow = 0f;
+            _smoothOvercast = 0f;
             float r, s, g, cw;
-            for (int step = 18; step >= 0; step--)
+            for (int step = 24; step >= 0; step--)
             {
                 double tSample = nowSec - (double)step * 5.0;
+                float hrSample = ComputeGameHour(tSample);
+                bool isDaySample = hrSample >= 5.5f && hrSample <= 18.8f;
                 EvaluateWeatherField(tSample, out r, out s, out g, out cw);
-                StepSurfaceInertia(r, s, 5.0f);
-                _smoothRain = r;
-                _smoothSnow = s;
+                _smoothRain = Mathf.Lerp(_smoothRain, r, 0.72f);
+                _smoothSnow = Mathf.Lerp(_smoothSnow, s, 0.72f);
+                float pMax = Mathf.Clamp01(Mathf.Max(r + s, _smoothRain + _smoothSnow));
+                float ovTarget = Mathf.Clamp01(Mathf.Pow(pMax, 0.72f) * 0.94f + cw * 0.06f * pMax);
+                _smoothOvercast = Mathf.Lerp(_smoothOvercast, ovTarget, 0.62f);
+                float cVis = 1f - _smoothOvercast * 0.85f;
+                StepSurfaceInertia(_smoothRain, _smoothSnow, 5.0f, isDaySample, cVis, g);
             }
         }
 
-        private void StepSurfaceInertia(float r, float s, float dt)
+        private void StepSurfaceInertia(float r, float s, float dt, bool isDayArc, float clearVis, float gust)
         {
-            float wetTarget = Mathf.Clamp01(Mathf.Max(r * 1.12f, s * 0.26f));
+            // 1. Ground/stone surface wetness inertia
+            float wetTarget = Mathf.Clamp01(Mathf.Max(r * 1.12f, s * 0.24f));
             if (wetTarget > _surfaceWetness)
             {
-                _surfaceWetness = Mathf.Min(wetTarget, _surfaceWetness + 0.085f * dt);
+                _surfaceWetness = Mathf.Min(wetTarget, _surfaceWetness + 0.060f * dt);
             }
             else
             {
                 // Melted snow leaves ground gently damp until clear & dry
                 float dampFloor = _snowAccumulation * 0.22f;
                 float target = Mathf.Max(wetTarget, dampFloor);
-                _surfaceWetness = Mathf.Max(target, _surfaceWetness - 0.016f * dt);
+                _surfaceWetness = Mathf.Max(target, _surfaceWetness - 0.014f * dt);
             }
 
-            if (s > 0.12f)
+            // 2. Physical roof rainwater runoff inertia (roof saturates slightly behind rain, drains slowly afterward)
+            float runoffTarget = Mathf.Clamp01(r * 1.05f);
+            if (runoffTarget > _roofRunoff)
             {
-                _snowAccumulation = Mathf.Min(Mathf.Clamp01(0.35f + s * 0.70f), _snowAccumulation + (0.025f + 0.025f * s) * dt);
+                _roofRunoff = Mathf.Min(runoffTarget, _roofRunoff + 0.048f * dt);
             }
             else
             {
-                float meltRate = 0.015f + r * 0.035f;
+                _roofRunoff = Mathf.Max(runoffTarget, _roofRunoff - 0.018f * dt);
+            }
+
+            // 3. Snow accumulation & gradual melt
+            float prevSnow = _snowAccumulation;
+            bool isWarmThaw = (r > 0.10f) || (isDayArc && clearVis > 0.45f && s < 0.05f);
+            if (s > 0.08f)
+            {
+                float snowTarget = Mathf.Clamp01(0.25f + s * 0.80f);
+                _snowAccumulation = Mathf.Min(snowTarget, _snowAccumulation + (0.018f + 0.024f * s) * dt);
+            }
+            else if (isWarmThaw || _snowAccumulation <= 0.25f)
+            {
+                float meltRate = 0.012f + r * 0.036f + (isDayArc ? clearVis * 0.008f : 0f);
                 _snowAccumulation = Mathf.Max(0f, _snowAccumulation - meltRate * dt);
             }
+            else
+            {
+                // Cold night post-snow: snow lingers slowly rather than vanishing immediately
+                _snowAccumulation = Mathf.Max(0f, _snowAccumulation - 0.0025f * dt);
+            }
+            _snowMeltRate = dt > 0.0001f ? Mathf.Clamp01((prevSnow - _snowAccumulation) / (0.050f * dt)) : 0f;
+
+            // 4. Natural-law 4-phase icicle lifecycle (Seepage -> Freezing Growth -> Fixed Rigid Ice -> Thawing Drip)
+            float prevIcicle = _icicleGrowth;
+            _icicleFreezeDrip = 0f;
+            if (s > 0.08f && _snowAccumulation > 0.18f)
+            {
+                // Phase B: Water drips off slightly warm roof snow and freezes layer by layer into growing icicles
+                float icicleTarget = Mathf.InverseLerp(0.18f, 0.90f, _snowAccumulation);
+                if (icicleTarget > _icicleGrowth)
+                {
+                    _icicleGrowth = Mathf.Min(icicleTarget, _icicleGrowth + 0.011f * dt);
+                    _icicleFreezeDrip = 0.28f;
+                }
+                else
+                {
+                    _icicleFreezeDrip = 0.14f;
+                }
+            }
+            else if (s > 0.05f && _snowAccumulation > 0.14f)
+            {
+                // Phase A: Early roof-snow seepage before icicles begin elongating
+                _icicleFreezeDrip = 0.18f;
+            }
+            else if (!isWarmThaw && _snowAccumulation > 0.25f && _icicleGrowth > 0.05f)
+            {
+                // Phase C: Frozen fixed ice (얼음이 고정) — holds length steadily in cold night/overcast air, tip dripping pauses!
+                _icicleFreezeDrip = 0f;
+            }
+            else
+            {
+                // Phase D: Warm daytime sun or warm rain thaws icicles slowly, actively dripping meltwater
+                float thawSpeed = 0.010f + r * 0.028f + (isDayArc ? clearVis * 0.008f : 0f);
+                _icicleGrowth = Mathf.Max(0f, _icicleGrowth - thawSpeed * dt);
+            }
+            _icicleMeltRate = dt > 0.0001f ? Mathf.Clamp01((prevIcicle - _icicleGrowth) / (0.036f * dt)) : 0f;
+
+            // 5. Gradual seasonal tree canopy leaf shedding & regrowth (lush green <-> sparse russet winter branches)
+            float prevLeaf = _treeLeafDensity;
+            if (s > 0.08f || _snowAccumulation > 0.14f)
+            {
+                float targetLeaf = Mathf.Lerp(1.0f, 0.20f, Mathf.Clamp01(_snowAccumulation * 1.15f));
+                float targetAutumn = Mathf.Clamp01(_snowAccumulation * 1.25f);
+                if (targetLeaf < _treeLeafDensity)
+                {
+                    _treeLeafDensity = Mathf.Max(targetLeaf, _treeLeafDensity - 0.012f * dt);
+                }
+                _treeAutumnTint = Mathf.MoveTowards(_treeAutumnTint, targetAutumn, 0.018f * dt);
+            }
+            else if (_snowAccumulation < 0.10f && s < 0.05f)
+            {
+                _treeLeafDensity = Mathf.Min(1.0f, _treeLeafDensity + 0.014f * dt);
+                _treeAutumnTint = Mathf.Max(0f, _treeAutumnTint - 0.016f * dt);
+            }
+            float shedRate = dt > 0.0001f ? Mathf.Clamp01((prevLeaf - _treeLeafDensity) / (0.012f * dt)) : 0f;
+            float gustShed = (_treeLeafDensity > 0.22f && gust > 0.72f)
+                ? Mathf.InverseLerp(0.72f, 1.0f, gust) * (0.18f + 0.35f * _treeAutumnTint)
+                : 0f;
+            _leafShedActivity = Mathf.Clamp01(shedRate * 0.85f + gustShed);
         }
 
         private void EvaluateCycleAndApply(double serverSec, float dt, bool forceClock)
         {
+            if (!_baseRatesCached) CacheParticleBaseRates();
             float gameHour = ComputeGameHour(serverSec);
 
             float rainTarget, snowTarget, gust, cloudWobble;
             EvaluateWeatherField(serverSec, out rainTarget, out snowTarget, out gust, out cloudWobble);
 
-            float blendStep = Mathf.Clamp01(dt * 0.65f);
-            _smoothRain = Mathf.Lerp(_smoothRain, rainTarget, blendStep);
-            _smoothSnow = Mathf.Lerp(_smoothSnow, snowTarget, blendStep);
-            StepSurfaceInertia(_smoothRain, _smoothSnow, dt);
+            // Gradual inertial precipitation blending (zero abrupt on/off weather pops)
+            float precipBlend = Mathf.Clamp01(dt * 0.22f);
+            _smoothRain = Mathf.Lerp(_smoothRain, rainTarget, precipBlend);
+            _smoothSnow = Mathf.Lerp(_smoothSnow, snowTarget, precipBlend);
 
+            float targetPrecip = Mathf.Clamp01(rainTarget + snowTarget);
             float precip = Mathf.Clamp01(_smoothRain + _smoothSnow);
-            float overcast = Mathf.Clamp01(Mathf.Pow(precip, 0.72f) * 0.94f + cloudWobble * 0.06f * precip);
+            // Leading overcast inertia: sky clouds gather ahead of incoming rain/snow and linger gently afterward
+            float leadPrecip = Mathf.Max(targetPrecip, precip);
+            float targetOvercast = Mathf.Clamp01(Mathf.Pow(leadPrecip, 0.72f) * 0.94f + cloudWobble * 0.06f * leadPrecip);
+            float overcastBlend = Mathf.Clamp01(dt * 0.16f);
+            _smoothOvercast = Mathf.Lerp(_smoothOvercast, targetOvercast, overcastBlend);
+            float overcast = _smoothOvercast;
             float snowTint = precip > 0.02f ? Mathf.Clamp01(_smoothSnow / precip) : 0f;
 
             // Smooth Sunrise/Noon/Sunset/Night Weights & Solar Orbit
@@ -319,6 +480,9 @@ namespace JejuCozyLoft
             // Continuous Sun/Moon Trajectory
             float elevRad = (gameHour - 6.0f) / 12.6f * Mathf.PI;
             bool isDayArc = gameHour >= 5.5f && gameHour <= 18.8f;
+
+            // Step thermal/surface/runoff/icicle/canopy inertia using live solar arc & sky clarity
+            StepSurfaceInertia(_smoothRain, _smoothSnow, dt, isDayArc, clearVis, gust);
             float sunElevDeg;
             float sunAzimDeg;
             if (isDayArc)
@@ -453,6 +617,16 @@ namespace JejuCozyLoft
                 float villageGlow = Mathf.Clamp01(sunsetW * 0.65f + nightW * 0.92f + overcast * 0.45f) * 0.95f;
                 villageWindowMaterial.SetColor("_EmissionColor", new Color(1.0f, 0.52f, 0.14f) * villageGlow);
             }
+            // Korean coastal road white LED streetlights vs warm golden-yellow residential alley lamps (smooth dusk/night ramp)
+            float streetLampOn = Mathf.Lerp(0.12f, 1.0f, Mathf.Clamp01(sunsetW * 0.75f + nightW * 1.15f + overcast * 0.55f));
+            if (roadLampWhiteMaterial != null)
+            {
+                roadLampWhiteMaterial.SetColor("_EmissionColor", new Color(2.8f, 3.2f, 3.6f) * streetLampOn);
+            }
+            if (alleyLampWarmMaterial != null)
+            {
+                alleyLampWarmMaterial.SetColor("_EmissionColor", new Color(1.9f, 1.32f, 0.56f) * streetLampOn);
+            }
             // Nighttime Jeju Squid/Hairtail Fishing Fleet (갈치잡이 집어등):
             // Dusk (15:30-18:45): depart from coast toward far horizon; Night (18:45-04:45): far horizon starlight;
             // Morning (04:45-09:15): lamps off, sail away along sea & gradually fade/disappear during daytime!
@@ -471,26 +645,68 @@ namespace JejuCozyLoft
             }
             UpdateNightFishingFleet(gameHour, (float)(serverSec % 86400.0));
 
-            // Weather-Reactive Outdoor Atmospheric Particle Layers (Zero indoor particle clutter!)
-            bool activeRain = _smoothRain > 0.14f;
-            bool activeSnow = _smoothSnow > 0.14f;
-            bool activeFireflies = !activeRain && !activeSnow && (sunsetW > 0.32f || nightW > 0.32f);
-            bool activePetals = !activeRain && !activeSnow && dayVis > 0.20f;
+            // Continuous Weather-Reactive Outdoor Atmospheric Particle Layers (ZERO binary pops!)
+            float gustMod = 0.78f + 0.22f * gust;
+            float meltRateFactor = Mathf.Clamp01(Mathf.Max(_icicleMeltRate, _snowMeltRate));
+            float liquidWet = _surfaceWetness * Mathf.Clamp01(1f - _smoothSnow * 1.15f);
 
-            ToggleParticle(rainParticles, activeRain);
-            ToggleParticle(rainSplashParticles, activeRain);
-            ToggleParticle(snowParticles, activeSnow);
-            ToggleParticle(dustMotesParticles, false);
-            ToggleParticle(firefliesParticles, activeFireflies);
-            ToggleParticle(breezePetalsParticles, activePetals);
-            ToggleParticle(coastalSurfMistParticles, true);
-            ToggleParticle(breakwaterSprayParticles, true);
-            ToggleParticle(eavesRainDripParticles, activeRain);
-            ToggleParticle(eavesRainSplashParticles, activeRain);
-            ToggleParticle(eavesSnowDriftParticles, activeSnow);
+            float rainFactor = Mathf.SmoothStep(0.03f, 0.92f, _smoothRain) * gustMod;
+            float rainSplashFactor = Mathf.SmoothStep(0.08f, 0.90f, _smoothRain) * Mathf.Lerp(0.35f, 1.0f, _surfaceWetness) * gustMod;
+
+            // Natural-law eaves dripping:
+            // - Light rain / post-rain runoff / icicle freezing seepage / thawing meltwater -> Eaves_SlowDrip_Beads (individual drops)
+            // - Heavy steady roof runoff (_roofRunoff > 0.35) -> Eaves_Rain_DripCurtain ramps smoothly in alongside splashes!
+            float rainSlowDrip = Mathf.Clamp01(_roofRunoff * 1.45f) * (1f - Mathf.SmoothStep(0.45f, 0.90f, _roofRunoff) * 0.45f);
+            float eavesSlowDripFactor = Mathf.Clamp01(Mathf.Max(rainSlowDrip, Mathf.Max(_icicleFreezeDrip, meltRateFactor * 0.85f)));
+            float eavesCurtainFactor = Mathf.SmoothStep(0.35f, 0.92f, _roofRunoff);
+            float eavesSplashFactor = Mathf.Clamp01(eavesCurtainFactor * 0.90f + eavesSlowDripFactor * 0.38f);
+
+            float snowFactor = Mathf.SmoothStep(0.03f, 0.92f, _smoothSnow) * gustMod;
+            float eavesSnowRaw = Mathf.Clamp01(_smoothSnow * 0.75f + _snowAccumulation * 0.45f * gust);
+            float eavesSnowFactor = Mathf.SmoothStep(0.03f, 0.95f, eavesSnowRaw);
+
+            float fireflyFactor = Mathf.Clamp01((sunsetW + nightW) * (1f - precip * 1.4f));
+            float petalFactor = Mathf.Clamp01(dayVis * (1f - precip * 1.4f));
+            float stormSurfFactor = Mathf.Lerp(0.65f, 1.45f, Mathf.Clamp01(overcast * 0.65f + gust * 0.35f));
+
+            SetParticleIntensity(rainParticles, _baseRainRate, rainFactor);
+            SetParticleIntensity(rainSplashParticles, _baseRainSplashRate, rainSplashFactor);
+            SetParticleIntensity(snowParticles, _baseSnowRate, snowFactor);
+            SetParticleIntensity(dustMotesParticles, 0f, 0f);
+            SetParticleIntensity(firefliesParticles, _baseFirefliesRate, fireflyFactor);
+            SetParticleIntensity(breezePetalsParticles, _basePetalsRate, petalFactor);
+            SetParticleIntensity(coastalSurfMistParticles, _baseCoastalSurfRate, stormSurfFactor);
+            SetParticleIntensity(breakwaterSprayParticles, _baseBreakwaterSprayRate, stormSurfFactor);
+            SetParticleIntensity(eavesRainDripParticles, _baseEavesRainDripRate, eavesCurtainFactor);
+            SetParticleIntensity(eavesSlowDripParticles, _baseEavesSlowDripRate, eavesSlowDripFactor);
+            SetParticleIntensity(eavesRainSplashParticles, _baseEavesRainSplashRate, eavesSplashFactor);
+            SetParticleIntensity(eavesSnowDriftParticles, _baseEavesSnowDriftRate, eavesSnowFactor);
+            SetParticleIntensity(treeShedLeavesParticles, _baseTreeShedLeavesRate, _leafShedActivity);
+
+            // Dynamic seasonal tree leaf density & autumn russet tint
+            if (treeCanopyMaterial != null)
+            {
+                treeCanopyMaterial.SetFloat("_LeafDensity", _treeLeafDensity);
+                treeCanopyMaterial.SetFloat("_AutumnTint", _treeAutumnTint);
+            }
+
+            // Gradual downward icicle growth, rigid cold hold, & thawing melt from the top-anchored eaves GrowPivot
             if (eavesSnowIciclesObj != null)
             {
-                eavesSnowIciclesObj.SetActive(_snowAccumulation > 0.22f || activeSnow);
+                bool showIcicles = _icicleGrowth >= 0.01f;
+                if (eavesSnowIciclesObj.activeSelf != showIcicles)
+                {
+                    eavesSnowIciclesObj.SetActive(showIcicles);
+                }
+                if (showIcicles)
+                {
+                    float xzScale = Mathf.Lerp(0.32f, 1.0f, _icicleGrowth);
+                    eavesSnowIciclesObj.transform.localScale = new Vector3(xzScale, _icicleGrowth, xzScale);
+                }
+                else
+                {
+                    eavesSnowIciclesObj.transform.localScale = Vector3.zero;
+                }
             }
 
             if (coastalSprayMaterial != null)
@@ -502,20 +718,45 @@ namespace JejuCozyLoft
                 if (coastalSprayMaterial.HasProperty("_Color")) coastalSprayMaterial.SetColor("_Color", sprayCol);
             }
 
+            // Gradual window rain glass overlay fade-in/out (zero binary pop)
+            float overlayFactor = Mathf.Clamp01(_smoothRain * 0.85f + liquidWet * 0.35f);
             if (rainWindowOverlay != null)
             {
-                rainWindowOverlay.SetActive(activeRain);
+                bool showOverlay = overlayFactor >= 0.01f;
+                if (rainWindowOverlay.activeSelf != showOverlay)
+                {
+                    rainWindowOverlay.SetActive(showOverlay);
+                }
+            }
+            if (rainWindowOverlayMaterial != null)
+            {
+                if (rainWindowOverlayMaterial.HasProperty("_TintColor"))
+                {
+                    rainWindowOverlayMaterial.SetColor("_TintColor", new Color(0.75f, 0.88f, 1.0f, 0.40f * overlayFactor));
+                }
+                if (rainWindowOverlayMaterial.HasProperty("_RainAmount"))
+                {
+                    rainWindowOverlayMaterial.SetFloat("_RainAmount", Mathf.Lerp(0.25f, 1.0f, overlayFactor));
+                }
             }
 
             ApplyAudioMix(_smoothRain, _smoothSnow, gameHour, gust);
             UpdateClockAndLabels(gameHour, sunsetW, nightW, _smoothRain, _smoothSnow, forceClock);
         }
 
-        private void ToggleParticle(ParticleSystem ps, bool active)
+        private void SetParticleIntensity(ParticleSystem ps, float baseRate, float factor01)
         {
             if (ps == null) return;
-            if (active && !ps.isPlaying) ps.Play();
-            else if (!active && ps.isPlaying) ps.Stop();
+            float clamped = Mathf.Max(0f, factor01);
+            ParticleSystem.EmissionModule em = ps.emission;
+            if (clamped <= 0.005f || baseRate <= 0.0001f)
+            {
+                em.rateOverTime = 0f;
+                if (ps.isPlaying) ps.Stop();
+                return;
+            }
+            em.rateOverTime = baseRate * clamped;
+            if (!ps.isPlaying) ps.Play();
         }
 
         private void InitWindTurbines(double nowSec)
@@ -533,21 +774,33 @@ namespace JejuCozyLoft
 
         /// <summary>
         /// Deterministic per-turbine Jeju wind speed + autonomous grid-curtailment (출력제어/컷테일) schedule.
-        /// Some turbines spin organically at varying wind speeds while 2-3 turbines slowly feather & park for curtailment.
+        /// With 3 offshore turbines, 2-3 spin organically at varying coastal wind speeds while 0-1 periodically feathers & parks.
         /// </summary>
         private float ComputeTargetTurbineDegPerSec(int idx, double nowSec)
         {
-            // Long non-uniform curtailment block per turbine (~90s to ~155s cycle, unique prime offset per turbine)
-            double cycleLen = 95.0 + (idx % 4) * 21.0 + (idx / 4) * 17.0;
-            double phase = nowSec + idx * 41.3;
-            int blockIdx = (int)Math.Floor(phase / cycleLen);
-            float h = Mathf.Abs(Mathf.Sin(blockIdx * 12.9898f + idx * 78.233f) * 43758.5453f);
-            float frac = h - Mathf.Floor(h);
-            // ~34% chance a given turbine is currently curtailed (출력제어 -> target speed 0 -> coasts gently to a stop!)
-            if (frac < 0.34f)
+            // Shared ~130s grid-dispatch epoch across the 3 offshore turbines:
+            // At most ONE turbine is curtailed in any epoch (~26% curtailment duty cycle per turbine),
+            // guaranteeing 2-3 turbines are always gracefully spinning and never all 3 parked simultaneously.
+            double epochLen = 130.0;
+            int epoch = (int)Math.Floor(nowSec / epochLen);
+            float eh = Mathf.Abs(Mathf.Sin(epoch * 12.9898f + 37.719f) * 43758.5453f);
+            float eFrac = eh - Mathf.Floor(eh);
+            int curtailedIdx = -1;
+            if (eFrac < 0.28f) curtailedIdx = 0;
+            else if (eFrac < 0.56f) curtailedIdx = 1;
+            else if (eFrac < 0.84f) curtailedIdx = 2;
+
+            if (idx == curtailedIdx)
             {
-                return 0f;
+                double localTime = nowSec - (double)epoch * epochLen;
+                double startPad = 3.0 + (idx * 3.0);
+                double endPad = epochLen - 3.0;
+                if (localTime >= startPad && localTime <= endPad)
+                {
+                    return 0f;
+                }
             }
+
             // Active spinning turbine: realistic Jeju coastal wind (~6 to 14 RPM = 36 to 84 deg/sec) with organic gust wave
             float t = (float)(nowSec % 3600.0);
             float gustWave = 0.72f + 0.28f * Mathf.Sin(t * (0.045f + idx * 0.008f) + idx * 2.1f)
@@ -648,22 +901,27 @@ namespace JejuCozyLoft
         {
             if (rainAudio != null)
             {
-                rainAudio.volume = rainAmt > 0.10f ? (0.42f * rainAmt * _rainVolumeScale) : 0.0f;
+                // Continuous rain + gentle residual eaves runoff crossfade (zero sudden cutoff)
+                float liquidResidue = _surfaceWetness * Mathf.Clamp01(1f - snowAmt * 1.15f) * 0.20f;
+                float rainAudFactor = Mathf.SmoothStep(0.015f, 0.92f, Mathf.Clamp01(rainAmt + liquidResidue));
+                rainAudio.volume = 0.42f * rainAudFactor * _rainVolumeScale;
             }
-            bool isNightOrDusk = gameHour >= 17.5f || gameHour <= 5.5f;
             if (cricketsAudio != null)
             {
-                float calmFactor = Mathf.Clamp01(1f - (rainAmt + snowAmt));
-                cricketsAudio.volume = isNightOrDusk ? (0.26f * calmFactor * _natureVolumeScale) : 0.0f;
+                float duskFadeIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16.8f, 18.6f, gameHour));
+                float dawnFadeOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4.8f, 6.4f, gameHour));
+                float nightOrDuskWeight = gameHour >= 12f ? duskFadeIn : dawnFadeOut;
+                float calmFactor = Mathf.Clamp01(1f - (rainAmt + snowAmt) * 1.15f);
+                cricketsAudio.volume = 0.26f * nightOrDuskWeight * calmFactor * _natureVolumeScale;
             }
             if (breezeAudio != null)
             {
-                breezeAudio.volume = (0.16f + 0.14f * gust + 0.10f * snowAmt) * _natureVolumeScale;
+                breezeAudio.volume = (0.16f + 0.14f * gust + 0.12f * snowAmt + 0.08f * _smoothOvercast) * _natureVolumeScale;
             }
             if (oceanWavesAudio != null)
             {
-                // Distant coastal ocean waves: gentle rolling swell, slightly livelier in rainy coastal wind
-                oceanWavesAudio.volume = (0.34f + 0.16f * rainAmt + 0.08f * gust) * _natureVolumeScale;
+                // Distant coastal ocean waves: gentle rolling swell, gradually livelier in rainy/overcast coastal wind
+                oceanWavesAudio.volume = (0.34f + 0.16f * rainAmt + 0.08f * gust + 0.06f * _smoothOvercast) * _natureVolumeScale;
             }
         }
 

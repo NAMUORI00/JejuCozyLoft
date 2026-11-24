@@ -39,6 +39,8 @@ Shader "JejuCozyLoft/JejuFoliageWind"
         _RainIntensity ("Rain Intensity", Range(0, 1)) = 0
         _SkyTint ("Dynamic Sky Ambient Tint", Color) = (0.36, 0.32, 0.34, 1)
         _SnowColor ("Frost Color", Color) = (0.90, 0.93, 0.98, 1)
+        _LeafDensity ("Leaf Canopy Density", Range(0.0, 1.0)) = 1.0
+        _AutumnTint ("Seasonal Russet Tint", Range(0.0, 1.0)) = 0.0
     }
 
     CGINCLUDE
@@ -71,6 +73,8 @@ Shader "JejuCozyLoft/JejuFoliageWind"
     half _RainIntensity;
     fixed4 _SkyTint;
     fixed4 _SnowColor;
+    half _LeafDensity;
+    half _AutumnTint;
 
     struct appdata_foliage
     {
@@ -93,6 +97,35 @@ Shader "JejuCozyLoft/JejuFoliageWind"
         p = frac(p * float2(127.1, 311.7));
         p += dot(p, p + 41.23);
         return frac(p.x * p.y);
+    }
+
+    float JejuValueNoise2D(float2 p)
+    {
+        float2 i = floor(p);
+        float2 f = frac(p);
+        float2 u = f * f * (3.0 - 2.0 * f);
+        float a = JejuHash21(i);
+        float b = JejuHash21(i + float2(1.0, 0.0));
+        float c = JejuHash21(i + float2(0.0, 1.0));
+        float d = JejuHash21(i + float2(1.0, 1.0));
+        return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+    }
+
+    // Organic smooth botanical canopy leaf shedding / regrowth mask (ZERO square grid blocks!):
+    // - density >= 0.995 -> returns 1.0 (zero effect on reeds/grass or full-canopy trees)
+    // - density < 0.995  -> smooth continuous multi-scale value noise + outer-tip-first organic shedding
+    half JejuLeafKeepMask(float3 worldPos, float2 uv, half density)
+    {
+        if (density >= 0.995) return 1.0;
+        float2 wpSeed = worldPos.xz * 1.15 + worldPos.y * float2(0.83, -0.61);
+        float nBroad = JejuValueNoise2D(wpSeed * 1.6);
+        float nMid   = JejuValueNoise2D(uv * 3.8 + wpSeed * 0.65);
+        float nFine  = JejuValueNoise2D(uv * 8.5 + wpSeed * 1.25);
+        // Outer leaves on each twig cluster shed slightly earlier than inner buds near branch base
+        float coreBias = 1.0 - saturate(length(uv - float2(0.5, 0.28)) * 1.15);
+        float organic = saturate((nBroad * 0.42 + nMid * 0.34 + nFine * 0.14 + coreBias * 0.18 - 0.14) / 0.72);
+        float thresh = 1.0 - saturate(density);
+        return smoothstep(thresh - 0.10, thresh + 0.10, organic);
     }
 
     // World-space coastal breeze: rolling gust bands travelling downwind + per-tuft sway + tip flutter.
@@ -149,6 +182,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
         N = normalize(lerp(N, float3(0.0, 1.0, 0.0), _NormalUpBlend));
 
         float3 alb = tex.rgb * _Color.rgb;
+        alb = lerp(alb, float3(0.46, 0.28, 0.12), saturate(_AutumnTint) * 0.55);
         float wet = saturate(_Wetness);
         alb = pow(max(alb, float3(0.0001, 0.0001, 0.0001)), 1.0 + wet * 0.55) * lerp(1.0, 0.74, wet);
         float smooth = lerp(_Smoothness, 0.78, wet * 0.85);
@@ -274,9 +308,10 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 fixed4 tex = tex2D(_MainTex, i.uvs.xy);
-                clip(tex.a * _Color.a - _Cutoff);
-
                 float3 worldPos = i.worldPosH.xyz;
+                half leafKeep = JejuLeafKeepMask(worldPos, i.uvs.xy, _LeafDensity);
+                clip(tex.a * _Color.a * leafKeep - _Cutoff);
+
                 FoliageSurface s = JejuBuildSurface(tex, i.worldNormal, worldPos, i.worldPosH.w, facing);
 
                 float3 vRaw = UnityWorldSpaceViewDir(worldPos);
@@ -361,9 +396,10 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 fixed4 tex = tex2D(_MainTex, i.uv);
-                clip(tex.a * _Color.a - _Cutoff);
-
                 float3 worldPos = i.worldPosH.xyz;
+                half leafKeep = JejuLeafKeepMask(worldPos, i.uv, _LeafDensity);
+                clip(tex.a * _Color.a * leafKeep - _Cutoff);
+
                 FoliageSurface s = JejuBuildSurface(tex, i.worldNormal, worldPos, i.worldPosH.w, facing);
                 float3 vRaw = UnityWorldSpaceViewDir(worldPos);
                 float3 V = vRaw * rsqrt(max(dot(vRaw, vRaw), 1e-6));
@@ -398,6 +434,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             {
                 V2F_SHADOW_CASTER;
                 float2 uv : TEXCOORD1;
+                float3 worldPos : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -409,6 +446,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 JejuApplyWind(v);
                 o.uv = TRANSFORM_TEX(v.texcoord.xy, _MainTex);
+                o.worldPos = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.0)).xyz;
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;
             }
@@ -416,7 +454,8 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             float4 fragShadow(v2fShadow i) : SV_Target
             {
                 fixed4 tex = tex2D(_MainTex, i.uv);
-                clip(tex.a * _Color.a - _Cutoff);
+                half leafKeep = JejuLeafKeepMask(i.worldPos, i.uv, _LeafDensity);
+                clip(tex.a * _Color.a * leafKeep - _Cutoff);
                 SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG
@@ -438,6 +477,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             {
                 float4 pos : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float3 worldPos : TEXCOORD1;
             };
 
             v2fMeta vertMeta(appdata_foliage v)
@@ -446,13 +486,15 @@ Shader "JejuCozyLoft/JejuFoliageWind"
                 UNITY_INITIALIZE_OUTPUT(v2fMeta, o);
                 o.pos = UnityMetaVertexPosition(v.vertex, v.texcoord1.xy, v.texcoord2.xy, unity_LightmapST, unity_DynamicLightmapST);
                 o.uv = TRANSFORM_TEX(v.texcoord.xy, _MainTex);
+                o.worldPos = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.0)).xyz;
                 return o;
             }
 
             half4 fragMeta(v2fMeta i) : SV_Target
             {
                 fixed4 tex = tex2D(_MainTex, i.uv);
-                clip(tex.a * _Color.a - _Cutoff);
+                half leafKeep = JejuLeafKeepMask(i.worldPos, i.uv, _LeafDensity);
+                clip(tex.a * _Color.a * leafKeep - _Cutoff);
                 UnityMetaInput mi;
                 UNITY_INITIALIZE_OUTPUT(UnityMetaInput, mi);
                 mi.Albedo = tex.rgb * _Color.rgb;

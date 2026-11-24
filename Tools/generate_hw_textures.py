@@ -393,6 +393,8 @@ def gen_chair_and_psu_textures() -> None:
 
 
 def gen_particle_sprites() -> None:
+    import numpy as np
+
     # 1. Soft Radial Bokeh Glow Orb (Dust Motes / Fireflies / Rain Mist)
     w = 128
     gimg = Image.new("RGBA", (w, w), (255, 255, 255, 0))
@@ -408,59 +410,469 @@ def gen_particle_sprites() -> None:
                 gpx[x, y] = (255, 255, 255, a)
     gimg.save(os.path.join(TEX_DIR, "fx_soft_glow.png"))
 
-    # 2. Delicate Feathered Vertical Raindrop Streak (fixes opaque rectangular bars)
-    rw, rh = 32, 128
-    rimg = Image.new("RGBA", (rw, rh), (240, 248, 255, 0))
-    rpx = rimg.load()
-    rc = (rw - 1) * 0.5
-    for y in range(rh):
-        v_env = math.sin(math.pi * (y / float(rh - 1))) ** 1.35
-        # Slightly thicker bottom teardrop tip
-        taper = 0.72 + 0.28 * (y / float(rh - 1))
-        for x in range(rw):
-            xn = abs(x - rc) / (rc * taper)
-            if xn < 1.0:
-                h_env = (1.0 - xn * xn) ** 3.2
-                a = int(round(220.0 * v_env * h_env))
-                rpx[x, y] = (242, 248, 255, a)
-    rimg.save(os.path.join(TEX_DIR, "fx_rain_streak.png"))
+    # 2. Razor-Thin Continuous Liquid-Glass Raindrop Filament (64x256 RGBA, 4x supersampled)
+    # Balanced evenly across y = 20%..92% so falling rain reads as sleek continuous streaks (no bright dot/comma bulb!)
+    rw, rh, ss = 64, 256, 4
+    yy, xx = np.mgrid[0 : rh * ss, 0 : rw * ss].astype(np.float32)
+    xf = (xx + 0.5) / ss
+    yf = (yy + 0.5) / ss
+    dx = xf - 31.5
+    adx = np.abs(dx)
+    yn = yf / float(rh - 1)
 
-    # 3. Organic Feathered Petal / Coastal Leaf Silhouette (64x64)
+    # Very narrow uniform silver-glass filament core (~3.4-4.2px wide around x=31.5) with zero muddy wide halo
+    hw = 1.25 + 0.35 * _smooth(yn, 0.15, 0.85) - 0.35 * _smooth(yn, 0.90, 0.98)
+    edge_clip = 1.0 - _smooth(adx, 2.8, 4.4)
+    h_core = np.exp(-np.power(adx / np.maximum(hw, 0.45), 2.5)) * edge_clip
+    h_spine = np.exp(-np.power(adx / np.maximum(hw * 0.48, 0.32), 2.2)) * edge_clip
+
+    # Even continuous vertical envelope: smooth fade-in 2%..22%, steady streak 20%..92%, smooth taper 90%..98%
+    v_top = _smooth(yn, 0.02, 0.22)
+    v_bot = 1.0 - _smooth(yn, 0.90, 0.985)
+    # Subtle 1.15x sheen near y ~ 82% (gentle downward luminance gradient, NOT a bright dot)
+    v_sheen = 0.88 + 0.12 * _smooth(yn, 0.20, 0.80) + 0.13 * np.exp(-((yn - 0.82) / 0.11) ** 2)
+    v_env = v_top * v_bot * np.minimum(v_sheen, 1.15)
+
+    rain_a = np.clip(v_env * (0.64 * h_core + 0.24 * h_spine), 0.0, 0.92)
+    rain_a *= _smooth(yf, 2.0, 6.0) * (1.0 - _smooth(yf, 248.0, 253.5))
+
+    # Crisp cool-white silver-glass highlight (235, 245, 255) -> bright specular center spine
+    spec = np.clip(0.65 * h_spine * v_top * v_bot + 0.20 * np.exp(-((yn - 0.82) / 0.12) ** 2) * h_spine, 0.0, 1.0)
+    rain_rgb = np.empty((rh * ss, rw * ss, 3), dtype=np.float32)
+    rain_rgb[..., 0] = 228.0 + 24.0 * spec
+    rain_rgb[..., 1] = 240.0 + 14.0 * spec
+    rain_rgb[..., 2] = 255.0
+    rain_rgba = np.dstack([rain_rgb, rain_a * 255.0])
+    rain_img = Image.fromarray(np.clip(rain_rgba, 0, 255).astype(np.uint8), "RGBA")
+    rain_img = rain_img.resize((rw, rh), Image.Resampling.LANCZOS)
+    rain_img.save(os.path.join(TEX_DIR, "fx_rain_streak.png"))
+
+    # 3. Crisp Rain Impact Splash Crown (128x128 RGBA, 4x supersampled)
+    spw, sps = 128, 4
+    syy, sxx = np.mgrid[0 : spw * sps, 0 : spw * sps].astype(np.float32)
+    sx = (sxx + 0.5) / sps
+    sy = (syy + 0.5) / sps
+    scx, scy = 64.0, 96.0
+
+    # Faint concentric perspective water ripples near bottom
+    d_out = np.sqrt(((sx - scx) / 42.5) ** 2 + ((sy - 98.5) / 9.5) ** 2)
+    persp_out = 0.62 + 0.38 * _smooth(sy, 92.0, 105.0)
+    ang_out = np.arctan2((sy - 98.5) * 4.4, sx - scx)
+    shimmer_out = 0.86 + 0.14 * np.cos(ang_out * 3.0 + 0.7)
+    ripple_out = np.exp(-((d_out - 1.0) / 0.052) ** 2) * persp_out * shimmer_out * 0.44
+
+    d_in = np.sqrt(((sx - scx) / 22.5) ** 2 + ((sy - 96.8) / 5.2) ** 2)
+    persp_in = 0.68 + 0.32 * _smooth(sy, 93.0, 101.0)
+    ripple_in = np.exp(-((d_in - 1.0) / 0.088) ** 2) * persp_in * 0.54
+
+    # Delicate tiny central impact meniscus ring (NOT a heavy opaque blob)
+    d_mid = np.sqrt(((sx - scx) / 9.2) ** 2 + ((sy - 95.6) / 2.4) ** 2)
+    meniscus = np.exp(-((d_mid - 1.0) / 0.24) ** 2) * 0.36
+
+    # Gossamer translucent crown cup rim at base of rising spray arcs
+    d_cup_x = np.abs(sx - scx) / (11.5 + 0.38 * np.maximum(0.0, 96.0 - sy))
+    cup_v = _smooth(sy, 84.0, 91.0) * (1.0 - _smooth(sy, 94.5, 97.5))
+    cup_rim = np.exp(-((d_cup_x - 0.92) / 0.22) ** 2) * cup_v * 0.32
+    cup_fill = (1.0 - _smooth(d_cup_x, 0.72, 1.08)) * cup_v * 0.14
+
+    splash_a = np.maximum.reduce([ripple_out, ripple_in, meniscus, cup_rim + cup_fill])
+    splash_hi = np.clip(ripple_in * 0.7 + meniscus * 0.8 + cup_rim * 0.9, 0.0, 1.0)
+
+    # 6 fine translucent ballistic spray arcs + 7 crisp micro-droplet beads
+    # (x0_off, vx, vy, grav, t_drop, arc_w, arc_a, bead_r)
+    arcs = [
+        (-10.5, -34.0, -48.0, 50.0, 0.88, 0.95, 0.46, 2.05),
+        (-6.2, -23.0, -68.0, 58.0, 0.90, 1.08, 0.54, 2.45),
+        (-2.0, -10.0, -80.0, 58.0, 0.86, 1.02, 0.50, 2.25),
+        (2.4, 11.5, -76.0, 56.0, 0.86, 1.02, 0.50, 2.30),
+        (6.8, 24.5, -63.0, 54.0, 0.89, 1.08, 0.52, 2.40),
+        (11.0, 35.0, -43.0, 48.0, 0.86, 0.92, 0.44, 1.95),
+    ]
+    ts_arc = np.linspace(0.02, 0.74, 28, dtype=np.float32)
+    for x0_off, vx, vy, grav, t_drop, arc_w, arc_a, bead_r in arcs:
+        # Fine translucent spray filament up to breakup point
+        best_a = np.zeros_like(splash_a)
+        for ti in range(len(ts_arc) - 1):
+            t0, t1 = ts_arc[ti] * t_drop, ts_arc[ti + 1] * t_drop
+            p0x = scx + x0_off + vx * t0
+            p0y = 95.5 + vy * t0 + 0.5 * grav * t0 * t0
+            p1x = scx + x0_off + vx * t1
+            p1y = 95.5 + vy * t1 + 0.5 * grav * t1 * t1
+            segx, segy = p1x - p0x, p1y - p0y
+            seg_len2 = segx * segx + segy * segy + 1e-6
+            proj = np.clip(((sx - p0x) * segx + (sy - p0y) * segy) / seg_len2, 0.0, 1.0)
+            dist = np.hypot(sx - (p0x + proj * segx), sy - (p0y + proj * segy))
+            frac = (ti + 0.5) / float(len(ts_arc) - 1)
+            w_loc = arc_w * (1.15 - 0.50 * frac)
+            fade_t = _smooth(frac, 0.0, 0.14) * (1.0 - _smooth(frac, 0.52, 1.0))
+            seg_a = np.exp(-np.power(dist / np.maximum(w_loc, 0.35), 2.4)) * arc_a * fade_t
+            best_a = np.maximum(best_a, seg_a)
+        splash_a = np.maximum(splash_a, best_a)
+        splash_hi = np.maximum(splash_hi, best_a * 1.15)
+
+        # Crisp glistening micro-droplet bead detached past the arc tip
+        bx = scx + x0_off + vx * t_drop
+        by = 95.5 + vy * t_drop + 0.5 * grav * t_drop * t_drop
+        tvx = vx
+        tvy = vy + grav * t_drop
+        tlen = math.hypot(tvx, tvy) + 1e-6
+        tx_u, ty_u = tvx / tlen, tvy / tlen
+        nx_u, ny_u = -ty_u, tx_u
+        dbx, dby = sx - bx, sy - by
+        u_par = dbx * tx_u + dby * ty_u
+        u_perp = dbx * nx_u + dby * ny_u
+        r_bead = np.sqrt((u_par / (bead_r * 1.38)) ** 2 + (u_perp / (bead_r * 0.88)) ** 2)
+        b_a = (1.0 - _smooth(r_bead, 0.38, 1.0)) * 0.84
+        b_glint = np.exp(-((u_par + bead_r * 0.2) / (bead_r * 0.55)) ** 2 - ((u_perp - bead_r * 0.18) / (bead_r * 0.42)) ** 2)
+        splash_a = np.maximum(splash_a, b_a)
+        splash_hi = np.maximum(splash_hi, b_a * (0.65 + 0.55 * b_glint))
+
+    # 7th tiny floating secondary micro-bead near upper crown center
+    bx7, by7, br7 = 62.5, 44.0, 1.65
+    r7 = np.hypot(sx - bx7, (sy - by7) * 0.82) / br7
+    b7 = (1.0 - _smooth(r7, 0.35, 1.0)) * 0.78
+    splash_a = np.maximum(splash_a, b7)
+    splash_hi = np.maximum(splash_hi, b7 * 0.95)
+
+    # Clean edge margin so zero clipping
+    edge_sp = (
+        _smooth(sx, 6.0, 14.0)
+        * (1.0 - _smooth(sx, 114.0, 122.0))
+        * _smooth(sy, 8.0, 16.0)
+        * (1.0 - _smooth(sy, 112.0, 120.0))
+    )
+    splash_a = np.clip(splash_a * edge_sp, 0.0, 0.92)
+    splash_hi = np.clip(splash_hi, 0.0, 1.0)
+    sp_rgb = np.empty((spw * sps, spw * sps, 3), dtype=np.float32)
+    sp_rgb[..., 0] = 228.0 + 25.0 * splash_hi
+    sp_rgb[..., 1] = 241.0 + 13.0 * splash_hi
+    sp_rgb[..., 2] = 255.0
+    sp_img = Image.fromarray(np.clip(np.dstack([sp_rgb, splash_a * 255.0]), 0, 255).astype(np.uint8), "RGBA")
+    sp_img = sp_img.resize((spw, spw), Image.Resampling.LANCZOS)
+    sp_img.save(os.path.join(TEX_DIR, "fx_rain_splash.png"))
+
+    # 4. Organic Feathered Petal / Coastal Leaf Silhouette (64x64)
     lw = 64
     limg = Image.new("RGBA", (lw, lw), (255, 250, 242, 0))
     lpx = limg.load()
     lc = (lw - 1) * 0.5
     for y in range(lw):
-        yn = (y - lc) / (lc * 0.78)
+        yn_l = (y - lc) / (lc * 0.78)
         for x in range(lw):
-            xn = (x - lc) / (lc * 0.56)
-            # Almond / cherry-blossom petal curve pinched at stem & tip
-            pinch = 1.0 - 0.34 * (yn * yn)
-            d = math.hypot(xn / max(0.25, pinch), yn)
+            xn_l = (x - lc) / (lc * 0.56)
+            pinch = 1.0 - 0.34 * (yn_l * yn_l)
+            d = math.hypot(xn_l / max(0.25, pinch), yn_l)
             if d < 1.0:
                 edge = max(0.0, min(1.0, (1.0 - d) * 3.8))
-                rib = 242 - int(18 * math.exp(-((xn * 4.5) ** 2)))
+                rib = 242 - int(18 * math.exp(-((xn_l * 4.5) ** 2)))
                 lpx[x, y] = (252, rib, rib - 6, int(round(240.0 * edge)))
     limg.save(os.path.join(TEX_DIR, "fx_petal_leaf.png"))
 
-    # 4. Soft Radial Snowflake Puff + Delicate 6-Point Crystal Hint (64x64 RGBA)
-    sw = 64
-    simg = Image.new("RGBA", (sw, sw), (246, 250, 255, 0))
-    spx = simg.load()
-    sc = (sw - 1) * 0.5
-    for y in range(sw):
-        dy = (y - sc) / sc
-        for x in range(sw):
-            dx = (x - sc) / sc
-            r = math.hypot(dx, dy)
-            if r < 1.0:
-                ang = math.atan2(dy, dx)
-                spoke = (0.5 + 0.5 * math.cos(6.0 * ang)) ** 3.0
-                core = max(0.0, 1.0 - r * r) ** 2.2
-                crystal = spoke * max(0.0, 1.0 - r) ** 1.3 * 0.45
-                a = int(round(255.0 * min(1.0, core * 0.85 + crystal)))
-                spx[x, y] = (246, 250, 255, a)
-    simg.save(os.path.join(TEX_DIR, "fx_snowflake.png"))
+    # 5. High-Detail 2x2 Snowflake Crystal Sprite Sheet (512x512 RGBA) + Upgraded fx_snowflake.png (128x128 RGBA)
+    def _taper_poly(p0: tuple[float, float], p1: tuple[float, float], w0: float, w1: float, tip_ext: float = 0.0):
+        vx, vy = p1[0] - p0[0], p1[1] - p0[1]
+        ln = math.hypot(vx, vy) + 1e-9
+        ux, uy = vx / ln, vy / ln
+        nx, ny = -uy, ux
+        pts = [
+            (p0[0] + nx * w0, p0[1] + ny * w0),
+            (p1[0] + nx * w1, p1[1] + ny * w1),
+        ]
+        if tip_ext > 0.0:
+            pts.append((p1[0] + ux * tip_ext, p1[1] + uy * tip_ext))
+        pts.extend([
+            (p1[0] - nx * w1, p1[1] - ny * w1),
+            (p0[0] - nx * w0, p0[1] - ny * w0),
+        ])
+        return pts
+
+    def _hex_pts(cx: float, cy: float, rad: float, rot: float = -math.pi / 2.0):
+        return [(cx + math.cos(rot + k * math.pi / 3.0) * rad, cy + math.sin(rot + k * math.pi / 3.0) * rad) for k in range(6)]
+
+    def _add_frost_glow(tile_hr: Image.Image, blur_r: float, glow_strength: float, pad_r: float) -> Image.Image:
+        """Composite a subtle cool-icy glow behind crisp crystal geometry with strict radial tile padding."""
+        sz = tile_hr.size[0]
+        arr = np.asarray(tile_hr, dtype=np.float32)
+        glow_im = tile_hr.filter(ImageFilter.GaussianBlur(radius=blur_r))
+        g_arr = np.asarray(glow_im, dtype=np.float32)
+        # Strict circular padding inside tile so adjacent 2x2 tiles NEVER bleed
+        gy, gx = np.mgrid[0:sz, 0:sz].astype(np.float32)
+        c_mid = (sz - 1) * 0.5
+        rad_n = np.hypot(gx - c_mid, gy - c_mid) / pad_r
+        pad_mask = 1.0 - _smooth(rad_n, 0.88, 1.0)
+        ga = np.clip(g_arr[..., 3] * glow_strength * pad_mask, 0.0, 255.0)
+        # Cool icy frost tint on glow layer
+        g_layer = np.zeros_like(arr)
+        g_layer[..., 0] = 224.0
+        g_layer[..., 1] = 240.0
+        g_layer[..., 2] = 255.0
+        g_layer[..., 3] = ga
+        bg = Image.fromarray(g_layer.astype(np.uint8), "RGBA")
+        # Also apply pad_mask to foreground crystal to guarantee zero border alpha
+        arr[..., 3] *= pad_mask
+        fg = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
+        return Image.alpha_composite(bg, fg)
+
+    def _render_dendrite_hr() -> Image.Image:
+        """Tile (0,0): Intricate 6-pointed dendritic stellar snow crystal (1024x1024 HR -> 256 & 128)."""
+        S = 1024
+        sc = S / 256.0
+        cx, cy = S * 0.5, S * 0.5
+        im = Image.new("RGBA", (S, S), (235, 246, 255, 0))
+        d = ImageDraw.Draw(im, "RGBA")
+
+        # Translucent glowing icy hexagonal center
+        d.polygon(_hex_pts(cx, cy, 22.0 * sc), fill=(226, 241, 255, 118))
+        d.polygon(_hex_pts(cx, cy, 15.0 * sc), fill=(238, 248, 255, 178), outline=(250, 253, 255, 235))
+        d.polygon(_hex_pts(cx, cy, 7.5 * sc), fill=(252, 254, 255, 238))
+
+        for k in range(6):
+            ang = -math.pi / 2.0 + k * (math.pi / 3.0)
+            ux, uy = math.cos(ang), math.sin(ang)
+
+            # Main dendritic spine (r = 8..96 in 256px units)
+            p0 = (cx + ux * 6.0 * sc, cy + uy * 6.0 * sc)
+            p1 = (cx + ux * 92.0 * sc, cy + uy * 92.0 * sc)
+            d.polygon(_taper_poly(p0, p1, 3.0 * sc, 1.35 * sc, tip_ext=6.5 * sc), fill=(236, 246, 255, 230))
+            # Bright narrow specular central ridge along main branch
+            d.polygon(_taper_poly(p0, p1, 1.3 * sc, 0.55 * sc, tip_ext=3.5 * sc), fill=(254, 255, 255, 248))
+
+            # Delicate diamond facet node near mid-arm
+            mid_n = (cx + ux * 36.0 * sc, cy + uy * 36.0 * sc)
+            nx, ny = -uy, ux
+            d.polygon(
+                [
+                    (mid_n[0] + ux * 7.5 * sc, mid_n[1] + uy * 7.5 * sc),
+                    (mid_n[0] + nx * 5.2 * sc, mid_n[1] + ny * 5.2 * sc),
+                    (mid_n[0] - ux * 6.5 * sc, mid_n[1] - uy * 6.5 * sc),
+                    (mid_n[0] - nx * 5.2 * sc, mid_n[1] - ny * 5.2 * sc),
+                ],
+                fill=(232, 244, 255, 195),
+            )
+
+            # 4 tiers of exact 60-degree angled secondary branches + tertiary micro-twigs
+            tiers = [
+                (26.0, 22.0, 1.95, 0.85, [(0.52, 6.5)]),
+                (45.0, 33.0, 2.15, 0.90, [(0.38, 10.5), (0.68, 7.5)]),
+                (65.0, 25.0, 1.85, 0.80, [(0.48, 7.5)]),
+                (81.0, 13.5, 1.50, 0.65, []),
+            ]
+            for r_pos, b_len, bw0, bw1, tert in tiers:
+                bx = cx + ux * r_pos * sc
+                by = cy + uy * r_pos * sc
+                for side in (-1.0, 1.0):
+                    bang = ang + side * (math.pi / 3.0)
+                    bux, buy = math.cos(bang), math.sin(bang)
+                    bp0 = (bx, by)
+                    bp1 = (bx + bux * b_len * sc, by + buy * b_len * sc)
+                    d.polygon(_taper_poly(bp0, bp1, bw0 * sc, bw1 * sc, tip_ext=3.2 * sc), fill=(235, 246, 255, 222))
+                    d.polygon(_taper_poly(bp0, bp1, bw0 * 0.45 * sc, bw1 * 0.40 * sc, tip_ext=1.8 * sc), fill=(252, 254, 255, 244))
+                    # Tertiary 60-degree side sprigs on outer & inner faces
+                    for tf, tlen in tert:
+                        tx0 = bx + bux * (b_len * tf) * sc
+                        ty0 = by + buy * (b_len * tf) * sc
+                        for tside in (-1.0, 1.0):
+                            tang = bang + tside * (math.pi / 3.0)
+                            tux, tuy = math.cos(tang), math.sin(tang)
+                            tp1 = (tx0 + tux * tlen * sc, ty0 + tuy * tlen * sc)
+                            d.polygon(_taper_poly((tx0, ty0), tp1, 1.15 * sc, 0.55 * sc, tip_ext=1.6 * sc), fill=(238, 247, 255, 205))
+
+        return _add_frost_glow(im, blur_r=11.0, glow_strength=0.40, pad_r=108.0 * sc)
+
+    def _render_hex_plate_hr() -> Image.Image:
+        """Tile (1,0): Hexagonal stellar plate snowflake with 6-fold geometric rim facets & frost halo."""
+        S = 1024
+        sc = S / 256.0
+        cx, cy = S * 0.5, S * 0.5
+        im = Image.new("RGBA", (S, S), (232, 244, 255, 0))
+        d = ImageDraw.Draw(im, "RGBA")
+
+        # Soft concentric translucent hexagonal crystal plates
+        d.polygon(_hex_pts(cx, cy, 48.0 * sc), fill=(224, 239, 255, 138))
+        d.polygon(_hex_pts(cx, cy, 34.0 * sc), fill=(234, 245, 255, 168))
+        d.polygon(_hex_pts(cx, cy, 20.0 * sc), fill=(244, 250, 255, 205))
+        d.polygon(_hex_pts(cx, cy, 9.5 * sc), fill=(254, 255, 255, 242))
+
+        # Crisp concentric hexagonal rim facet rings
+        for rad, wid, col in [
+            (48.0, 2.8, (246, 252, 255, 232)),
+            (34.0, 2.0, (240, 248, 255, 215)),
+            (20.0, 1.8, (250, 253, 255, 235)),
+        ]:
+            hpts = _hex_pts(cx, cy, rad * sc)
+            for i in range(6):
+                p0, p1 = hpts[i], hpts[(i + 1) % 6]
+                d.polygon(_taper_poly(p0, p1, wid * 0.65 * sc, wid * 0.65 * sc), fill=col)
+
+        # 6 geometric broad sector plates + notched facet tips
+        for k in range(6):
+            ang = -math.pi / 2.0 + k * (math.pi / 3.0)
+            ux, uy = math.cos(ang), math.sin(ang)
+            nx, ny = -uy, ux
+
+            # Broad hexagonal sector arm extending from r=40 to r=92
+            sector = [
+                (cx + ux * 38.0 * sc + nx * 12.0 * sc, cy + uy * 38.0 * sc + ny * 12.0 * sc),
+                (cx + ux * 60.0 * sc + nx * 21.0 * sc, cy + uy * 60.0 * sc + ny * 21.0 * sc),
+                (cx + ux * 79.0 * sc + nx * 14.5 * sc, cy + uy * 79.0 * sc + ny * 14.5 * sc),
+                (cx + ux * 92.5 * sc, cy + uy * 92.5 * sc),
+                (cx + ux * 79.0 * sc - nx * 14.5 * sc, cy + uy * 79.0 * sc - ny * 14.5 * sc),
+                (cx + ux * 60.0 * sc - nx * 21.0 * sc, cy + uy * 60.0 * sc - ny * 21.0 * sc),
+                (cx + ux * 38.0 * sc - nx * 12.0 * sc, cy + uy * 38.0 * sc - ny * 12.0 * sc),
+            ]
+            d.polygon(sector, fill=(228, 242, 255, 162))
+            # Crisp glowing facet rim along each sector perimeter
+            for i in range(len(sector) - 1):
+                d.polygon(_taper_poly(sector[i], sector[i + 1], 1.55 * sc, 1.55 * sc), fill=(248, 253, 255, 236))
+
+            # Internal bright radial vein & chevron facet lines
+            p0 = (cx + ux * 8.0 * sc, cy + uy * 8.0 * sc)
+            p1 = (cx + ux * 88.0 * sc, cy + uy * 88.0 * sc)
+            d.polygon(_taper_poly(p0, p1, 1.75 * sc, 0.95 * sc, tip_ext=3.0 * sc), fill=(252, 254, 255, 242))
+            for r_c, c_len in ((52.0, 15.0), (68.0, 12.0)):
+                bx, by = cx + ux * r_c * sc, cy + uy * r_c * sc
+                for side in (-1.0, 1.0):
+                    bang = ang + side * (math.pi / 3.0)
+                    bp1 = (bx + math.cos(bang) * c_len * sc, by + math.sin(bang) * c_len * sc)
+                    d.polygon(_taper_poly((bx, by), bp1, 1.25 * sc, 0.65 * sc), fill=(246, 252, 255, 218))
+
+        return _add_frost_glow(im, blur_r=16.0, glow_strength=0.48, pad_r=108.0 * sc)
+
+    def _render_snow_puff_hr() -> Image.Image:
+        """Tile (0,1): Natural soft aggregated multi-crystal snow puff (함박눈 cluster, irregular organic silhouette)."""
+        S = 512
+        sc = S / 256.0
+        yy_p, xx_p = np.mgrid[0:S, 0:S].astype(np.float32)
+        px_u = (xx_p + 0.5) / sc
+        py_u = (yy_p + 0.5) / sc
+
+        # 5 main overlapping organic puffs + 2 small outer rimed snow-nibs (clearly non-circular cluster!)
+        lobes = [
+            (108.0, 108.0, 39.0, 0.88, 0.4),
+            (150.0, 112.0, 35.0, 0.84, 1.9),
+            (103.0, 148.0, 35.0, 0.82, 3.2),
+            (145.0, 149.0, 41.0, 0.90, 4.7),
+            (126.0, 127.0, 33.0, 0.92, 0.9),
+            (84.0, 128.0, 22.0, 0.68, 2.4),
+            (168.0, 132.0, 23.0, 0.70, 5.1),
+        ]
+        puff_a = np.zeros((S, S), dtype=np.float32)
+        core_l = np.zeros((S, S), dtype=np.float32)
+        for lx, ly, lrad, lstr, ph in lobes:
+            ddx, ddy = px_u - lx, py_u - ly
+            ang = np.arctan2(ddy, ddx)
+            # Irregular scalloped organic frost contour
+            r_mod = lrad * (1.0 + 0.13 * np.sin(3.0 * ang + ph) + 0.08 * np.cos(5.0 * ang - ph * 1.4))
+            rn = np.hypot(ddx, ddy) / np.maximum(r_mod, 1.0)
+            contrib = np.power(np.clip(1.0 - rn, 0.0, 1.0), 1.45) * lstr
+            puff_a = 1.0 - (1.0 - puff_a) * (1.0 - contrib)
+            core_l = np.maximum(core_l, np.power(np.clip(1.0 - rn * 1.15, 0.0, 1.0), 1.6) * lstr)
+
+        # Soft organic powdery snow depth (isotropic multi-scale puffiness, zero stripe artifacts)
+        rng_p = np.random.default_rng(7711)
+        soft_n = _tile_noise(S, rng_p, 10, 10, 1.8)
+        fine_n = _tile_noise(S, rng_p, 28, 28, 1.4)
+        fluff = 0.84 + 0.14 * soft_n + 0.08 * fine_n
+        rad_pad = np.hypot(px_u - 128.0, py_u - 128.0) / 106.0
+        pad_mask = 1.0 - _smooth(rad_pad, 0.85, 1.0)
+        puff_a = np.clip(puff_a * fluff * pad_mask, 0.0, 0.94)
+
+        rgb = np.empty((S, S, 3), dtype=np.float32)
+        rgb[..., 0] = 236.0 + 18.0 * core_l
+        rgb[..., 1] = 244.0 + 10.0 * core_l
+        rgb[..., 2] = 255.0
+        im = Image.fromarray(np.clip(np.dstack([rgb, puff_a * 255.0]), 0, 255).astype(np.uint8), "RGBA")
+
+        # Embed 4 delicate tiny internal crystal stars so aggregate reads as real clumped snowflakes
+        d = ImageDraw.Draw(im, "RGBA")
+        mini_stars = [
+            (108.0, 110.0, 18.0, 0.20, 165),
+            (147.0, 146.0, 20.0, 0.65, 178),
+            (146.0, 112.0, 14.0, 1.05, 152),
+            (106.0, 146.0, 15.0, 0.45, 158),
+        ]
+        for mx, my, mrad, mrot, ma in mini_stars:
+            mcx, mcy = mx * sc, my * sc
+            for k in range(6):
+                a_k = mrot + k * (math.pi / 3.0)
+                ux, uy = math.cos(a_k), math.sin(a_k)
+                p1 = (mcx + ux * mrad * sc, mcy + uy * mrad * sc)
+                d.polygon(_taper_poly((mcx, mcy), p1, 1.45 * sc, 0.45 * sc, tip_ext=1.8 * sc), fill=(252, 254, 255, ma))
+                bx, by = mcx + ux * (mrad * 0.56) * sc, mcy + uy * (mrad * 0.56) * sc
+                for side in (-1.0, 1.0):
+                    ba = a_k + side * (math.pi / 3.0)
+                    bp1 = (bx + math.cos(ba) * (mrad * 0.35) * sc, by + math.sin(ba) * (mrad * 0.35) * sc)
+                    d.polygon(_taper_poly((bx, by), bp1, 0.85 * sc, 0.35 * sc), fill=(248, 253, 255, int(ma * 0.82)))
+
+        return im
+
+    def _render_wind_powder_hr() -> Image.Image:
+        """Tile (1,1): Delicate fine winter wind-powder ice crystal (irregular crystalline glint + soft micro-halo)."""
+        S = 1024
+        sc = S / 256.0
+        cx, cy = S * 0.5, S * 0.5
+        im = Image.new("RGBA", (S, S), (235, 246, 255, 0))
+        d = ImageDraw.Draw(im, "RGBA")
+
+        # Soft atmospheric icy micro-halo behind the wind-powder crystal
+        yy_w, xx_w = np.mgrid[0:S, 0:S].astype(np.float32)
+        rw_n = np.hypot(xx_w - cx, yy_w - cy) / (82.0 * sc)
+        halo_a = np.power(np.clip(1.0 - rw_n, 0.0, 1.0), 2.5) * 92.0
+        halo_arr = np.zeros((S, S, 4), dtype=np.uint8)
+        halo_arr[..., 0] = 228
+        halo_arr[..., 1] = 242
+        halo_arr[..., 2] = 255
+        halo_arr[..., 3] = np.clip(halo_a, 0, 255).astype(np.uint8)
+        halo_im = Image.fromarray(halo_arr, "RGBA")
+
+        # Irregular delicate ice-prism shard (translucent soft crystalline facets)
+        shard_angles = [
+            (-0.38, 34.0), (0.66, 21.0), (1.70, 29.0),
+            (2.76, 36.0), (3.84, 20.0), (4.90, 27.0),
+        ]
+        outer_pts = [(cx + math.cos(a) * r * sc, cy + math.sin(a) * r * sc) for a, r in shard_angles]
+        inner_pts = [(cx + math.cos(a + 0.10) * (r * 0.56) * sc, cy + math.sin(a + 0.10) * (r * 0.56) * sc) for a, r in shard_angles]
+        d.polygon(outer_pts, fill=(230, 243, 255, 138))
+        d.polygon(inner_pts, fill=(246, 252, 255, 212))
+
+        # Delicate crisp asymmetrical crystalline glint rays (6 uneven needles)
+        glint_rays = [
+            (-0.38, 56.0, 2.0), (2.76, 54.0, 2.0),
+            (1.18, 42.0, 1.6), (4.32, 44.0, 1.6),
+            (0.42, 30.0, 1.1), (3.56, 28.0, 1.1),
+        ]
+        for ga, glen, gw in glint_rays:
+            ux, uy = math.cos(ga), math.sin(ga)
+            p1 = (cx + ux * glen * sc, cy + uy * glen * sc)
+            d.polygon(_taper_poly((cx, cy), p1, gw * sc, 0.30 * sc, tip_ext=4.0 * sc), fill=(248, 253, 255, 224))
+
+        # Bright ice glint pinpoint center
+        d.ellipse([cx - 9.0 * sc, cy - 9.0 * sc, cx + 9.0 * sc, cy + 9.0 * sc], fill=(255, 255, 255, 246))
+
+        # 2 tiny accompanying drifting wind-powder micro-crystals for atmospheric flurry richness
+        for ox, oy, mrad in ((-40.0, 26.0, 7.5), (38.0, -28.0, 6.5)):
+            mx, my = cx + ox * sc, cy + oy * sc
+            d.polygon(_hex_pts(mx, my, mrad * sc, rot=0.4), fill=(238, 248, 255, 155))
+            d.ellipse([mx - mrad * 0.45 * sc, my - mrad * 0.45 * sc, mx + mrad * 0.45 * sc, my + mrad * 0.45 * sc], fill=(254, 255, 255, 224))
+
+        crisp = _add_frost_glow(im, blur_r=18.0, glow_strength=0.45, pad_r=102.0 * sc)
+        return Image.alpha_composite(halo_im, crisp)
+
+    t00_hr = _render_dendrite_hr()
+    t10_hr = _render_hex_plate_hr()
+    t01_hr = _render_snow_puff_hr()
+    t11_hr = _render_wind_powder_hr()
+
+    # Assemble 512x512 2x2 snowflake sprite sheet (each tile 256x256, zero inter-tile bleed)
+    sheet = Image.new("RGBA", (512, 512), (240, 248, 255, 0))
+    sheet.paste(t00_hr.resize((256, 256), Image.Resampling.LANCZOS), (0, 0))
+    sheet.paste(t10_hr.resize((256, 256), Image.Resampling.LANCZOS), (256, 0))
+    sheet.paste(t01_hr.resize((256, 256), Image.Resampling.LANCZOS), (0, 256))
+    sheet.paste(t11_hr.resize((256, 256), Image.Resampling.LANCZOS), (256, 256))
+    sheet.save(os.path.join(TEX_DIR, "fx_snowflake_sheet.png"))
+
+    # Upgrade single-texture fallback fx_snowflake.png (128x128 RGBA) to match the detailed dendritic crystal
+    t00_hr.resize((128, 128), Image.Resampling.LANCZOS).save(os.path.join(TEX_DIR, "fx_snowflake.png"))
 
 
 def _make_hanji_card_texture(w: int, h: int, header_rule_y: int) -> Image.Image:

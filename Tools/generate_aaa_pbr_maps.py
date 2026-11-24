@@ -224,17 +224,19 @@ def lerp_col(stops, t):
 
 
 def make_reed():
-    print("[jeju_reed_plume_alpha] 1024x1024 RGBA silver-grass tuft")
-    rng = np.random.default_rng(7)
+    print("[jeju_reed_plume_alpha] 1024x1024 RGBA calm knee-high Jeju meadow grass & subtle reed clump")
+    rng = np.random.default_rng(2026)
     SS = 3
     S = 1024 * SS
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     dr = ImageDraw.Draw(img)
 
     def bez(p0, p1, p2, p3, t):
-        mt = 1 - t
-        return (mt ** 3 * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t ** 3 * p3[0],
-                mt ** 3 * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t ** 3 * p3[1])
+        mt = 1.0 - t
+        return (
+            mt ** 3 * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t ** 3 * p3[0],
+            mt ** 3 * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t ** 3 * p3[1],
+        )
 
     def path(p0, p1, p2, p3, n):
         pts = [bez(p0, p1, p2, p3, i / n) for i in range(n + 1)]
@@ -247,20 +249,43 @@ def make_reed():
             tans.append((dx / l, dy / l))
         return pts, tans
 
-    base_stops = [(0.0, (88, 84, 44)), (0.18, (140, 128, 62)), (0.5, (205, 168, 84)), (0.8, (226, 196, 120)), (1.0, (238, 220, 170))]
-    silver_stops = [(0.0, (110, 106, 70)), (0.25, (170, 160, 110)), (0.6, (205, 196, 160)), (1.0, (232, 228, 208))]
+    # Calm, natural Jeju coastal meadow palette (olive-green -> muted coastal grass -> soft golden-olive tips)
+    meadow_stops = [
+        (0.00, (54, 80, 40)),
+        (0.18, (64, 92, 46)),
+        (0.48, (92, 118, 58)),
+        (0.78, (132, 142, 76)),
+        (1.00, (158, 152, 94)),
+    ]
+    # Subtle warm dry-sedge blades mixed lightly through the meadow (calm golden-olive -> muted beige-tan)
+    sedge_stops = [
+        (0.00, (66, 86, 46)),
+        (0.32, (104, 118, 64)),
+        (0.70, (144, 144, 86)),
+        (1.00, (172, 160, 110)),
+    ]
 
-    def draw_blade(x0, height, dx_tip, droop, w0, depth, silver):
+    def canopy_height(x):
+        """Soft organic undulating knee-high meadow canopy (top y ~ 260..460 across x = 40..984)."""
+        u = (x - 512.0) / 472.0  # -1 at x=40, +1 at x=984
+        # Gentle organic taper at outer shoulders so neighboring meadow cards interlock seamlessly
+        shoulder = 1.0 - 0.30 * (u ** 4)
+        wave = 48.0 * math.sin(u * 2.4 + 0.5) + 30.0 * math.cos(u * 4.6 - 0.8) + 16.0 * math.sin(u * 7.2 + 1.1)
+        return max(380.0, (695.0 + wave) * shoulder)
+
+    def draw_blade(x0, height, dx_tip, arch_droop, w0, depth, dry_sedge):
         y0 = 1024 + 24
+        # Smooth, natural graceful grass curve (NO candy-cane hook at tip!)
         p0 = (x0, y0)
-        p1 = (x0 + dx_tip * 0.10, y0 - height * 0.50)
-        p2 = (x0 + dx_tip * 0.55, y0 - height * (1.0 + 0.04))
-        p3 = (x0 + dx_tip, y0 - height * (1.0 - droop))
-        N = 34
+        p1 = (x0 + dx_tip * 0.16, y0 - height * 0.42)
+        p2 = (x0 + dx_tip * 0.56, y0 - height * 0.82)
+        p3 = (x0 + dx_tip, y0 - height * (1.0 - arch_droop * 0.22))
+        N = 26
         pts, tans = path(p0, p1, p2, p3, N)
-        stops = silver_stops if silver else base_stops
-        shade = 0.70 + 0.30 * depth
-        tint = rng.uniform(0.93, 1.07, 3)
+        stops = sedge_stops if dry_sedge else meadow_stops
+        # Calm, low-noise depth shading (no harsh high-frequency contrast)
+        shade = 0.78 + 0.24 * depth
+        tint = rng.uniform(0.95, 1.05, 3)
         cols = []
         for i in range(N + 1):
             t = i / N
@@ -269,124 +294,387 @@ def make_reed():
         L, R = [], []
         for i, ((x, y), (tx, ty)) in enumerate(zip(pts, tans)):
             t = i / N
-            w = w0 * (1 - t) ** 0.72 * (1 - 0.35 * math.exp(-t * 14)) + 0.4
+            # Natural smooth taper to a soft pointed meadow blade tip (uncluttered, zero blunt ribbon ends)
+            w = w0 * ((1.0 - t) ** 0.92) * (1.0 - 0.10 * math.exp(-t * 10.0)) + 0.35
             nx, ny = -ty, tx
             L.append(((x + nx * w) * SS, (y + ny * w) * SS))
             R.append(((x - nx * w) * SS, (y - ny * w) * SS))
-            L[-1], R[-1] = L[-1], R[-1]
         mid = [(p[0] * SS, p[1] * SS) for p in pts]
         for i in range(N):
             c = cols[i]
-            cl = tuple(int(min(255, v * 1.10)) for v in c) + (255,)
-            cr = tuple(int(v * 0.78) for v in c) + (255,)
+            cl = tuple(int(min(255, v * 1.04)) for v in c) + (255,)
+            cr = tuple(int(v * 0.91) for v in c) + (255,)
             dr.polygon([L[i], L[i + 1], mid[i + 1], mid[i]], fill=cl)
             dr.polygon([R[i], R[i + 1], mid[i + 1], mid[i]], fill=cr)
-            if i % 1 == 0 and i < N - 3:
-                cm = tuple(int(min(255, v * 1.22)) for v in c) + (255,)
-                dr.line([mid[i], mid[i + 1]], fill=cm, width=max(1, int(0.9 * SS)))
 
-    def draw_plume(pts, tans, t0, depth, scale):
+    def draw_soft_reed_head(pts, tans, t0, depth, scale):
+        """Understated, soft gracefully-swept coastal reed head (muted golden-olive to beige-tan, NOT bright white)."""
         N = len(pts) - 1
-        hairs = int(520 * scale)
-        for _ in range(hairs):
-            t = rng.uniform(t0, 1.0)
+        # Soft tapered panicle core along top of arching stem
+        for i in range(int(t0 * N), N + 1):
+            t = i / N
+            prog = (t - t0) / (1.0 - t0 + 1e-6)
+            env = math.sin(math.pi * min(1.0, prog * 0.95 + 0.05)) ** 0.72 * (1.0 - 0.35 * prog)
+            rad = (1.6 + 6.5 * env) * scale
+            c = lerp_col([(0.0, (144, 138, 86)), (0.55, (166, 154, 104)), (1.0, (176, 162, 114))], prog)
+            sh = 0.84 + 0.16 * depth
+            col = tuple(int(min(255, v * sh)) for v in c) + (255,)
+            x, y = pts[i]
+            dr.ellipse([(x - rad) * SS, (y - rad * 1.15) * SS, (x + rad) * SS, (y + rad * 1.15) * SS], fill=col)
+
+        # ~64 soft slender swept seed-tufts hugging the breeze direction (calm & airy, zero stiff brush spikes)
+        tufts = int(64 * scale)
+        for _ in range(tufts):
+            t = rng.uniform(t0, 0.97)
             i = min(int(t * N), N)
             x, y = pts[i]
             tx, ty = tans[i]
-            prog = (t - t0) / (1 - t0)
-            Lh = (38 + 112 * math.sin(math.pi * min(1, prog * 0.92 + 0.08)) ** 0.8) * scale * rng.uniform(0.55, 1.15)
+            prog = (t - t0) / (1.0 - t0)
+            # Slender graceful taper toward tip
+            env = (math.sin(math.pi * min(1.0, prog * 0.94 + 0.06)) ** 0.8) * (1.15 - 0.55 * prog)
+            Lh = (16.0 + 38.0 * env) * scale * rng.uniform(0.72, 1.15)
             side = rng.choice([-1, 1])
-            ang = math.radians(rng.uniform(14, 52)) * side
+            ang = math.radians(rng.uniform(5, 22)) * side
             ca, sa = math.cos(ang), math.sin(ang)
             hx, hy = tx * ca - ty * sa, tx * sa + ty * ca
-            # curved feathery hair: 3 segments drooping with gravity
             seg = []
             px, py = x, y
-            for k in range(4):
+            for k in range(5):
                 seg.append((px * SS, py * SS))
-                px += hx * Lh / 4
-                py += hy * Lh / 4 + (k * 2.4) * scale
-                hx, hy = hx * 0.97, hy * 0.97 + 0.03
-            if rng.random() < 0.55:
-                col = (236, 230, 208)
-            elif rng.random() < 0.5:
-                col = (222, 196, 142)
-            else:
-                col = (198, 160, 100)
-            sh = 0.78 + 0.22 * depth
-            col = tuple(int(min(255, c * sh * rng.uniform(0.94, 1.06))) for c in col) + (255,)
-            wid = max(1, int(rng.choice([0.7, 1.0, 1.4]) * SS * scale))
+                px += hx * (Lh / 4.2) + 0.9 * scale * (1.0 if tx >= 0 else -1.0)
+                py += hy * (Lh / 4.2) + (k * 1.45) * scale
+                hx, hy = hx * 0.96, hy * 0.95 + 0.05
+            c_base = lerp_col([(0.0, (146, 140, 88)), (0.5, (166, 154, 104)), (1.0, (176, 162, 112))], prog)
+            sh = (0.82 + 0.18 * depth) * rng.uniform(0.95, 1.05)
+            col = tuple(int(min(255, v * sh)) for v in c_base) + (255,)
+            wid = max(2, int(rng.uniform(1.3, 2.2) * SS * scale))
             dr.line(seg, fill=col, width=wid, joint="curve")
 
-    # --- composition (1024 space; base centred, bottom clipped by canvas)
+    # --- Wide interlocking meadow composition (x = 40..984, lush grounded base, calm undulating canopy)
     items = []
-    for _ in range(120):  # dense understorey blades
-        x0 = 512 + rng.normal(0, 70)
-        h = rng.uniform(260, 700)
-        side = rng.choice([-1, 1])
-        dx = side * rng.uniform(20, 190) * (h / 700)
-        items.append(("b", rng.uniform(0, 0.55), x0, h, dx, rng.uniform(0.15, 0.4), rng.uniform(6, 11), rng.random() < 0.18))
-    for _ in range(30):  # long arched mid blades
-        x0 = 512 + rng.normal(0, 55)
-        h = rng.uniform(560, 880)
-        side = rng.choice([-1, 1])
-        dx = side * rng.uniform(140, 380)
-        items.append(("b", rng.uniform(0.3, 0.85), x0, h, dx, rng.uniform(0.25, 0.55), rng.uniform(7, 12), rng.random() < 0.25))
-    plume_specs = []
-    for k in range(9):  # plume stalks
-        x0 = 512 + rng.normal(0, 45)
-        h = rng.uniform(720, 985)
-        dx = rng.uniform(-300, 300) * (1.0 if k > 1 else 0.35)
-        items.append(("p", rng.uniform(0.35, 1.0), x0, h, dx, rng.uniform(0.10, 0.30), 3.4, False))
-    for _ in range(46):  # foreground short blades
-        x0 = 512 + rng.normal(0, 85)
-        h = rng.uniform(150, 420)
-        dx = rng.choice([-1, 1]) * rng.uniform(30, 190)
-        items.append(("b", rng.uniform(0.7, 1.0), x0, h, dx, rng.uniform(0.2, 0.5), rng.uniform(7, 12), rng.random() < 0.15))
+
+    # 1. Back lush meadow carpet blades (even dense coverage across x=44..980, prevents bare gaps!)
+    for idx in range(165):
+        base_x = 44.0 + (idx + rng.uniform(0.10, 0.90)) * (936.0 / 165.0)
+        ch = canopy_height(base_x)
+        h = ch * rng.uniform(0.80, 1.04)
+        # Outer edges gently fan slightly outward for soft organic silhouette (no straight vertical cut!)
+        edge_bias = -35.0 if base_x < 100 else (35.0 if base_x > 924 else 0.0)
+        sway = edge_bias + rng.uniform(-75.0, 130.0) * (h / 700.0)
+        items.append(("b", rng.uniform(0.0, 0.38), base_x, h, sway, rng.uniform(0.05, 0.20), rng.uniform(9.5, 13.8), rng.random() < 0.16))
+
+    # 2. Mid-layer gently arching meadow blades (organic undulating top around y = 260..460)
+    for idx in range(110):
+        base_x = 52.0 + (idx + rng.uniform(0.10, 0.90)) * (920.0 / 110.0)
+        ch = canopy_height(base_x)
+        h = ch * rng.uniform(0.86, 1.08)
+        sway = rng.uniform(-95.0, 165.0) * (h / 720.0)
+        items.append(("b", rng.uniform(0.38, 0.72), base_x, h, sway, rng.uniform(0.08, 0.24), rng.uniform(8.2, 12.2), rng.random() < 0.24))
+
+    # 3. ONLY 5 understated soft slender reed stems reaching gently to y = 145..250 (h = 774..879)
+    reed_xs = [205.0, 375.0, 540.0, 715.0, 835.0]
+    reed_hs = [800.0, 855.0, 875.0, 825.0, 785.0]
+    for rx, rh in zip(reed_xs, reed_hs):
+        x0 = rx + rng.uniform(-18.0, 18.0)
+        h = rh + rng.uniform(-14.0, 14.0)
+        # Graceful breeze arch on stems
+        sway = rng.uniform(65.0, 135.0) * (1.0 if x0 < 760.0 else -0.75)
+        items.append(("p", rng.uniform(0.45, 0.80), x0, h, sway, rng.uniform(0.06, 0.14), 3.0, False))
+
+    # 4. Foreground shorter soft knee-high grass blades (anchors the lower meadow smoothly into terrain)
+    for idx in range(88):
+        base_x = 42.0 + (idx + rng.uniform(0.10, 0.90)) * (940.0 / 88.0)
+        h = rng.uniform(250.0, 500.0)
+        edge_bias = -25.0 if base_x < 95 else (25.0 if base_x > 929 else 0.0)
+        sway = edge_bias + rng.uniform(-65.0, 110.0) * (h / 480.0)
+        items.append(("b", rng.uniform(0.72, 1.0), base_x, h, sway, rng.uniform(0.06, 0.20), rng.uniform(8.8, 12.8), rng.random() < 0.14))
+
     items.sort(key=lambda it: it[1])
-    for kind, depth, x0, h, dx, droop, w0, silver in items:
-        # keep tips inside the card
+    for kind, depth, x0, h, dx, droop, w0, dry_sedge in items:
         x_tip = x0 + dx
-        if x_tip < 30 or x_tip > 994:
-            dx = (np.clip(x_tip, 30, 994)) - x0
+        if x_tip < 28.0 or x_tip > 996.0:
+            dx = float(np.clip(x_tip, 28.0, 996.0)) - x0
         if kind == "b":
-            draw_blade(x0, h, dx, droop, w0, depth, silver)
+            draw_blade(x0, h, dx, droop, w0, depth, dry_sedge)
         else:
-            # stem + plume
-            y0 = 1048
+            y0 = 1044.0
             p0 = (x0, y0)
-            p1 = (x0 + dx * 0.08, y0 - h * 0.5)
-            p2 = (x0 + dx * 0.6, y0 - h * 1.02)
-            p3 = (x0 + dx, y0 - h * (1 - droop))
-            pts, tans = path(p0, p1, p2, p3, 60)
-            for i in range(60):
-                t = i / 60
-                c = lerp_col([(0, (96, 90, 48)), (0.5, (180, 150, 80)), (1, (214, 190, 130))], t)
-                c = tuple(int(v * (0.75 + 0.25 * depth)) for v in c) + (255,)
-                dr.line([(pts[i][0] * SS, pts[i][1] * SS), (pts[i + 1][0] * SS, pts[i + 1][1] * SS)], fill=c,
-                        width=max(2, int((4.2 - 2.6 * t) * SS)))
-            draw_plume(pts, tans, 0.60, depth, rng.uniform(0.85, 1.15))
+            p1 = (x0 + dx * 0.14, y0 - h * 0.44)
+            p2 = (x0 + dx * 0.54, y0 - h * 0.84)
+            p3 = (x0 + dx, y0 - h * (1.0 - droop * 0.28))
+            pts, tans = path(p0, p1, p2, p3, 56)
+            for i in range(56):
+                t = i / 56.0
+                c = lerp_col([(0.0, (66, 90, 44)), (0.55, (114, 124, 66)), (1.0, (148, 142, 92))], t)
+                c = tuple(int(v * (0.82 + 0.18 * depth)) for v in c) + (255,)
+                dr.line(
+                    [(pts[i][0] * SS, pts[i][1] * SS), (pts[i + 1][0] * SS, pts[i + 1][1] * SS)],
+                    fill=c,
+                    width=max(2, int((3.6 - 1.9 * t) * SS)),
+                )
+            draw_soft_reed_head(pts, tans, 0.72, depth, rng.uniform(0.88, 1.05))
 
     # --- downsample (PIL premultiplies RGBA internally -> clean AA edges)
     out = img.resize((1024, 1024), Image.LANCZOS)
     a = np.asarray(out).astype(np.float32)
     alpha = a[..., 3]
-    # soften isolated fringe a touch & make alpha crisp for cutout
-    alpha = np.clip((alpha - 8) * 1.05, 0, 255)
-    # edge-safe margin: nothing on the side/top borders
-    alpha[:3, :] = 0
-    alpha[:, :3] = 0
-    alpha[:, -3:] = 0
-    # colour bleed into transparent texels (prevents dark mip halos)
+    alpha = np.clip((alpha - 8.0) * 1.05, 0.0, 255.0)
+    # edge-safe margin on top & sides (bottom stays lushly grounded!)
+    alpha[:4, :] = 0
+    alpha[:, :4] = 0
+    alpha[:, -4:] = 0
+
+    # RGB color bleed into transparent texels so mipmaps never create dark fringes
     solid = alpha > 24
     idx = ndi.distance_transform_edt(~solid, return_distances=False, return_indices=True)
     rgb = a[..., :3][idx[0], idx[1]]
-    # subtle global photographic grade: warm highlights, gentle contrast
-    rgb = np.clip((rgb / 255.0 - 0.5) * 1.06 + 0.5, 0, 1)
-    final = np.dstack([rgb * 255, alpha]).astype(np.uint8)
+
+    # Subtle grounded root AO near very bottom (y = 880..1024) for seamless terrain blending
+    yy_r = np.linspace(0.0, 1.0, 1024, dtype=np.float32)[:, None, None]
+    root_ao = 1.0 - 0.14 * sstep(0.84, 1.0, yy_r)
+    rgb = np.clip(rgb * root_ao, 0.0, 255.0)
+
+    final = np.dstack([rgb, alpha]).astype(np.uint8)
     Image.fromarray(final, "RGBA").save(os.path.join(TEX, "jeju_reed_plume_alpha.png"), optimize=True)
     cov = (alpha > 127).mean() * 100
     print("  wrote jeju_reed_plume_alpha.png 1024x1024 RGBA  opaque coverage %.1f%%" % cov)
+
+
+# ----------------------------------------------------------------------------- Jeju broadleaf tree canopy cluster
+def make_tree_leaves():
+    """Generate 1024x1024 RGBA (2x supersampled) photorealistic Jeju coastal broadleaf leafy branch cluster."""
+    print("[jeju_tree_leaves_alpha] 1024x1024 RGBA lush Jeju coastal broadleaf branch cluster")
+    rng = np.random.default_rng(202611)
+    SS = 2
+    S = 1024 * SS
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img, "RGBA")
+
+    def bez(p0, p1, p2, p3, t):
+        mt = 1.0 - t
+        return (
+            mt ** 3 * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t ** 3 * p3[0],
+            mt ** 3 * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t ** 3 * p3[1],
+        )
+
+    def sample_branch(p0, p1, p2, p3, n=36):
+        pts = [bez(p0, p1, p2, p3, i / n) for i in range(n + 1)]
+        tans = []
+        for i in range(n + 1):
+            a = pts[max(i - 1, 0)]
+            b = pts[min(i + 1, n)]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            ln = math.hypot(dx, dy) + 1e-9
+            tans.append((dx / ln, dy / ln))
+        return pts, tans
+
+    def draw_twig(pts, w0, w1, shade=1.0):
+        n = len(pts) - 1
+        for i in range(n):
+            t = i / n
+            w = (w0 + (w1 - w0) * t) * SS
+            r = int(min(255, (64 + 14 * t) * shade))
+            g = int(min(255, (50 + 12 * t) * shade))
+            b = int(min(255, (38 + 8 * t) * shade))
+            dr.line(
+                [(pts[i][0] * SS, pts[i][1] * SS), (pts[i + 1][0] * SS, pts[i + 1][1] * SS)],
+                fill=(r, g, b, 255),
+                width=max(2, int(round(w))),
+            )
+
+    def draw_leaf(bx, by, ang, length, width, bend, base_rgb, tip_rgb, depth):
+        """Draw a single gracefully curved ovate/lanceolate Jeju coastal leaf (camellia/zelkova style) with subtle midrib."""
+        ux, uy = math.cos(ang), math.sin(ang)
+        nx, ny = -uy, ux
+        steps = 16
+        left_pts = []
+        right_pts = []
+        spine_pts = []
+
+        # Short slender petiole stem connecting leaf cleanly to twig
+        pet = max(6.0, length * 0.11)
+        px0, py0 = bx - ux * pet * 0.35, by - uy * pet * 0.35
+        dr.line(
+            [(px0 * SS, py0 * SS), ((bx + ux * pet * 0.7) * SS, (by + uy * pet * 0.7) * SS)],
+            fill=(int(base_rgb[0] * 0.72), int(base_rgb[1] * 0.75), int(base_rgb[2] * 0.62), 255),
+            width=max(2, int(2.4 * SS)),
+        )
+
+        for i in range(steps + 1):
+            t = i / float(steps)
+            # Natural gentle arc along leaf spine
+            s_curv = bend * (t * t) * length * 0.22
+            sx = bx + ux * (t * length) + nx * s_curv
+            sy = by + uy * (t * length) + ny * s_curv
+            # Ovate-lanceolate profile: full rounded lower-mid belly (peak ~t=0.38) -> graceful pointed tip
+            w_env = math.sin(math.pi * (t ** 0.78)) * (1.0 - 0.18 * (t ** 2.2))
+            hw = width * 0.5 * max(0.0, w_env)
+            spine_pts.append((sx * SS, sy * SS))
+            left_pts.append(((sx + nx * hw) * SS, (sy + ny * hw) * SS))
+            right_pts.append(((sx - nx * hw) * SS, (sy - ny * hw) * SS))
+
+        # Render two halves along spine (sunlit upper-side vs subtly shaded lower-side + base->tip gradient)
+        # Note: zero semi-transparent outer drop-shadow so alpha cutout silhouette stays 100% razor-clean!
+        for i in range(steps):
+            t = (i + 0.5) / float(steps)
+            c = [base_rgb[k] + (tip_rgb[k] - base_rgb[k]) * (t ** 0.85) for k in range(3)]
+            # Gentle waxy sheen near middle-upper surface of glossy coastal camellia/zelkova leaf
+            sheen = 1.0 + 0.08 * depth * math.exp(-((t - 0.42) / 0.26) ** 2)
+            cl = tuple(int(min(255, max(0, v * 1.06 * sheen))) for v in c) + (255,)
+            cr = tuple(int(min(255, max(0, v * 0.88 * sheen))) for v in c) + (255,)
+            dr.polygon([left_pts[i], left_pts[i + 1], spine_pts[i + 1], spine_pts[i]], fill=cl)
+            dr.polygon([right_pts[i], right_pts[i + 1], spine_pts[i + 1], spine_pts[i]], fill=cr)
+
+        # Subtle natural central midrib & faint lateral veins (low-contrast botanical realism)
+        mid_col = tuple(int(min(255, v * 1.10 + 4)) for v in (base_rgb[0] * 0.45 + tip_rgb[0] * 0.55,
+                                                               base_rgb[1] * 0.45 + tip_rgb[1] * 0.55,
+                                                               base_rgb[2] * 0.45 + tip_rgb[2] * 0.55)) + (115,)
+        for i in range(steps - 2):
+            t = i / float(steps)
+            w_rib = max(1, int((1.8 * (1.0 - 0.72 * t)) * SS))
+            dr.line([spine_pts[i], spine_pts[i + 1]], fill=mid_col, width=w_rib)
+            if i in (3, 6, 9, 11):
+                vein_col = (mid_col[0], mid_col[1], mid_col[2], 55)
+                lp = left_pts[min(steps, i + 2)]
+                rp = right_pts[min(steps, i + 2)]
+                sp = spine_pts[i]
+                dr.line([sp, ((sp[0] * 0.40 + lp[0] * 0.60), (sp[1] * 0.40 + lp[1] * 0.60))], fill=vein_col, width=max(1, int(0.8 * SS)))
+                dr.line([sp, ((sp[0] * 0.40 + rp[0] * 0.60), (sp[1] * 0.40 + rp[1] * 0.60))], fill=vein_col, width=max(1, int(0.8 * SS)))
+
+    # 1. Define graceful radiating slender dark-bark twigs from bottom-center (512, 935)
+    # Endpoints span wide & full while keeping all leaves strictly inside >=28px zero-alpha edge margin!
+    branch_defs = [
+        # Main central rising stem
+        ((512, 935), (506, 710), (526, 440), (504, 155), 11.5, 3.2),
+        # Left sweeping main bough
+        ((508, 865), (390, 720), (260, 540), (145, 345), 8.6, 2.6),
+        # Right sweeping main bough
+        ((516, 855), (636, 710), (766, 530), (880, 340), 8.6, 2.6),
+        # Upper-left fork twig
+        ((510, 610), (410, 470), (325, 325), (255, 165), 6.5, 2.2),
+        # Upper-right fork twig
+        ((518, 595), (618, 455), (705, 315), (772, 165), 6.5, 2.2),
+        # Lower-left filling twig
+        ((472, 815), (355, 760), (245, 695), (155, 585), 6.0, 2.0),
+        # Lower-right filling twig
+        ((552, 805), (670, 750), (780, 685), (870, 575), 6.0, 2.0),
+    ]
+    branches = [sample_branch(p0, p1, p2, p3, 36) + (w0, w1) for p0, p1, p2, p3, w0, w1 in branch_defs]
+
+    # 2. Generate ~122 rich overlapping broadleaf leaves across 3 depth layers (~58-65% lush coverage!)
+    leaf_items = []
+
+    def clamp_leaf_inside(bx, by, ang, length, width):
+        """Ensure leaf tip & sides stay strictly inside >=30px margin of 1024x1024 canvas."""
+        margin = 34.0
+        tip_x = bx + math.cos(ang) * length
+        tip_y = by + math.sin(ang) * length
+        for _ in range(5):
+            if margin <= tip_x <= 1024.0 - margin and margin <= tip_y <= 1024.0 - margin:
+                break
+            length *= 0.87
+            width *= 0.91
+            tip_x = bx + math.cos(ang) * length
+            tip_y = by + math.sin(ang) * length
+        return length, width
+
+    # Layer A (Back shaded interior canopy mass — deep forest greens (34, 62, 32) -> (52, 84, 40))
+    # Generous overlapping interior leaves create lush volumetric fullness without gaps!
+    for k in range(44):
+        pts, tans, _, _ = branches[k % len(branches)]
+        t = rng.uniform(0.14, 0.94)
+        idx = min(int(t * (len(pts) - 1)), len(pts) - 1)
+        px, py = pts[idx]
+        tx, ty = tans[idx]
+        b_ang = math.atan2(ty, tx)
+        side = rng.choice([-1.0, 1.0])
+        ang = b_ang + side * rng.uniform(0.28, 1.35) + rng.uniform(-0.20, 0.20)
+        ox = px + rng.uniform(-48.0, 48.0)
+        oy = py + rng.uniform(-48.0, 48.0)
+        ln, wd = clamp_leaf_inside(ox, oy, ang, rng.uniform(168.0, 238.0), rng.uniform(92.0, 130.0))
+        tint = rng.uniform(0.92, 1.08, 3)
+        c0 = tuple(v * tint[j] for j, v in enumerate((34, 62, 32)))
+        c1 = tuple(v * tint[j] for j, v in enumerate((52, 86, 40)))
+        leaf_items.append((rng.uniform(0.0, 0.34), ox, oy, ang, ln, wd, rng.uniform(-0.42, 0.42), c0, c1))
+
+    # Layer B (Mid lush coastal broadleaf layer — rich greens (56, 94, 44) & (74, 114, 52))
+    for b_idx, (pts, tans, _, _) in enumerate(branches):
+        count = 9 if b_idx < 3 else 6
+        for k in range(count):
+            t = 0.14 + (k + rng.uniform(0.05, 0.85)) * (0.84 / count)
+            idx = min(int(t * (len(pts) - 1)), len(pts) - 1)
+            px, py = pts[idx]
+            tx, ty = tans[idx]
+            b_ang = math.atan2(ty, tx)
+            side = 1.0 if (k % 2 == 0) else -1.0
+            ang = b_ang + side * rng.uniform(0.32, 1.08) + rng.uniform(-0.18, 0.18)
+            ox = px + rng.uniform(-22.0, 22.0)
+            oy = py + rng.uniform(-22.0, 22.0)
+            sz_sc = 1.08 - 0.22 * t
+            ln, wd = clamp_leaf_inside(ox, oy, ang, rng.uniform(155.0, 212.0) * sz_sc, rng.uniform(82.0, 114.0) * sz_sc)
+            tint = rng.uniform(0.93, 1.07, 3)
+            c0 = tuple(v * tint[j] for j, v in enumerate((56, 94, 44)))
+            c1 = tuple(v * tint[j] for j, v in enumerate((76, 116, 52)))
+            leaf_items.append((rng.uniform(0.35, 0.72), ox, oy, ang, ln, wd, rng.uniform(-0.48, 0.48), c0, c1))
+
+    # Layer C (Front & outer-tip sunlit young leaves — vibrant translucent greens (76, 116, 52) -> (108, 138, 66))
+    for b_idx, (pts, tans, _, _) in enumerate(branches):
+        for k in range(4):
+            t = rng.uniform(0.38, 0.98) if k < 3 else 0.98
+            idx = min(int(t * (len(pts) - 1)), len(pts) - 1)
+            px, py = pts[idx]
+            tx, ty = tans[idx]
+            b_ang = math.atan2(ty, tx)
+            if k == 3:
+                ang = b_ang + rng.uniform(-0.24, 0.24)
+            else:
+                side = 1.0 if (k % 2 == 0) else -1.0
+                ang = b_ang + side * rng.uniform(0.24, 0.88)
+            ox = px + rng.uniform(-16.0, 16.0)
+            oy = py + rng.uniform(-16.0, 16.0)
+            ln, wd = clamp_leaf_inside(ox, oy, ang, rng.uniform(134.0, 184.0), rng.uniform(70.0, 98.0))
+            tint = rng.uniform(0.94, 1.06, 3)
+            c0 = tuple(v * tint[j] for j, v in enumerate((74, 114, 52)))
+            c1 = tuple(v * tint[j] for j, v in enumerate((108, 138, 66)))
+            leaf_items.append((rng.uniform(0.73, 1.0), ox, oy, ang, ln, wd, rng.uniform(-0.40, 0.40), c0, c1))
+
+    leaf_items.sort(key=lambda it: it[0])
+
+    # Draw back layer leaves -> dark-bark twigs peeking naturally through -> mid & front sunlit leaves!
+    for it in leaf_items:
+        if it[0] < 0.35:
+            draw_leaf(it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[0])
+
+    for pts, _, w0, w1 in branches:
+        draw_twig(pts, w0, w1, shade=0.92)
+
+    for it in leaf_items:
+        if it[0] >= 0.35:
+            draw_leaf(it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[0])
+
+    # Re-draw lower base trunk/stem anchor cleanly on top so branch base feels organically attached
+    base_pts, _, bw0, bw1 = branches[0]
+    draw_twig(base_pts[:11], bw0 * 0.95, bw0 * 0.65, shade=0.96)
+
+    # Downsample 2048 -> 1024 with LANCZOS for crisp anti-aliased botanical silhouettes
+    out = img.resize((1024, 1024), Image.LANCZOS)
+    a = np.asarray(out).astype(np.float32)
+    alpha = np.clip((a[..., 3] - 6.0) * 1.04, 0.0, 255.0)
+    # Generous 24px zero-alpha edge margin all around so no card borders EVER clip
+    alpha[:24, :] = 0
+    alpha[-24:, :] = 0
+    alpha[:, :24] = 0
+    alpha[:, -24:] = 0
+
+    # RGB color bleed into transparent texels so Unity mipmaps never create dark fringes
+    solid = alpha > 24
+    idx = ndi.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+    rgb = a[..., :3][idx[0], idx[1]]
+
+    final = np.dstack([np.clip(rgb, 0.0, 255.0), alpha]).astype(np.uint8)
+    Image.fromarray(final, "RGBA").save(os.path.join(TEX, "jeju_tree_leaves_alpha.png"), optimize=True)
+    cov = (alpha > 127).mean() * 100
+    print("  wrote jeju_tree_leaves_alpha.png 1024x1024 RGBA  opaque coverage %.1f%%  leaves=%d" % (cov, len(leaf_items)))
 
 
 # ----------------------------------------------------------------------------- convenience store interior
@@ -573,6 +861,7 @@ def make_store():
 # ----------------------------------------------------------------------------- verify
 EXPECT = {
     "jeju_reed_plume_alpha.png": ((1024, 1024), "RGBA"),
+    "jeju_tree_leaves_alpha.png": ((1024, 1024), "RGBA"),
     "conv_store_interior.png": ((1024, 512), "RGB"),
     "floor_wood_metsmooth.png": ((2048, 2048), "RGBA"), "floor_wood_ao.png": ((2048, 2048), "RGB"),
     "deck_wood_metsmooth.png": ((2048, 2048), "RGBA"), "deck_wood_ao.png": ((2048, 2048), "RGB"),
@@ -610,9 +899,11 @@ def verify():
 
 
 if __name__ == "__main__":
-    what = sys.argv[1:] or ["reed", "store", "mats", "verify"]
+    what = sys.argv[1:] or ["reed", "leaves", "store", "mats", "verify"]
     if "reed" in what:
         make_reed()
+    if "leaves" in what:
+        make_tree_leaves()
     if "store" in what:
         make_store()
     if "mats" in what:

@@ -671,20 +671,6 @@
       1.0
     ]
   },
-  "Mat_CC0_fern_02_0": {
-    "diff": "cc0_fern_02_0_diff.jpg",
-    "norm": "cc0_fern_02_0_norm.jpg",
-    "alphaCutout": true,
-    "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
   "Mat_CC0_boulder_01_0": {
     "diff": "cc0_boulder_01_0_diff.jpg",
     "norm": "cc0_boulder_01_0_norm.jpg",
@@ -758,20 +744,6 @@
   "Mat_CC0_island_tree_01_1": {
     "diff": "cc0_island_tree_01_1_diff.jpg",
     "norm": "cc0_island_tree_01_1_norm.jpg",
-    "alphaCutout": true,
-    "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_island_tree_01_2": {
-    "diff": "cc0_island_tree_01_2_diff.jpg",
-    "norm": "cc0_island_tree_01_2_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": true,
@@ -814,20 +786,6 @@
   "Mat_CC0_island_tree_02_1": {
     "diff": "cc0_island_tree_02_1_diff.jpg",
     "norm": "cc0_island_tree_02_1_norm.jpg",
-    "alphaCutout": true,
-    "alphaTransparent": false,
-    "isFoliage": true,
-    "outline": false,
-    "color": [
-      1.0,
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  "Mat_CC0_island_tree_02_2": {
-    "diff": "cc0_island_tree_02_2_diff.jpg",
-    "norm": "cc0_island_tree_02_2_norm.jpg",
     "alphaCutout": false,
     "alphaTransparent": false,
     "isFoliage": true,

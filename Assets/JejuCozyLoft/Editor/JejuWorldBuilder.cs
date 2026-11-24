@@ -100,15 +100,18 @@ namespace JejuCozyLoft.Editor
 
             // Weather-Reactive Outdoor Atmospheric Particle Layers + Rain Overlay + Distant Coastal Wave Mist (Zero indoor clutter!)
             ParticleSystem rainPs = CreateRainParticles(deckBounds, loungeCenter, mats["ParticleRain"], interiorKillBox);
-            ParticleSystem rainMistPs = CreateRainSplashMist(deckBounds, loungeCenter, mats["ParticleMist"], interiorKillBox);
+            ParticleSystem rainMistPs = CreateRainSplashMist(deckBounds, loungeCenter, mats["ParticleRainSplash"], interiorKillBox);
             ParticleSystem snowPs = CreateSnowParticles(deckBounds, loungeCenter, mats["ParticleSnow"], interiorKillBox);
             GameObject rainOverlay = CreateRainWindowOverlay(worldRoot.transform, deckBounds, loungeCenter, mats["JejuWindowRain"]);
             ParticleSystem fireflyPs = CreateFirefliesParticles(deckBounds, loungeCenter, mats["ParticleFirefly"], interiorKillBox);
             ParticleSystem petalPs = CreateBreezePetalsParticles(deckBounds, loungeCenter, mats["ParticlePetal"], interiorKillBox);
             ParticleSystem coastalSurfPs, breakwaterSprayPs;
             CreateCoastalWaveParticles(worldRoot, deckBounds, loungeCenter, mats["ParticleCoastalMist"], out coastalSurfPs, out breakwaterSprayPs);
-            ParticleSystem eavesRainDripPs, eavesRainSplashPs, eavesSnowDriftPs;
-            CreateVerandaEavesWeatherParticles(deckBounds, loungeCenter, mats["ParticleRain"], mats["ParticleMist"], mats["ParticleSnow"], out eavesRainDripPs, out eavesRainSplashPs, out eavesSnowDriftPs);
+            ParticleSystem eavesRainDripPs, eavesSlowDripPs, eavesRainSplashPs, eavesSnowDriftPs;
+            CreateVerandaEavesWeatherParticles(
+                deckBounds, loungeCenter, mats["ParticleRain"], mats["ParticleRainSplash"], mats["ParticleSnow"],
+                out eavesRainDripPs, out eavesSlowDripPs, out eavesRainSplashPs, out eavesSnowDriftPs);
+            ParticleSystem treeShedLeavesPs = CreateTreeShedLeavesParticles(worldRoot, deckBounds, loungeCenter, mats["ParticlePetal"], interiorKillBox);
 
             // Distant Spatial Coastal & Outdoor Ambient Audio
             AudioSource rainSrc, cricketsSrc, breezeSrc, oceanWavesSrc, bgmSrc;
@@ -176,7 +179,8 @@ namespace JejuCozyLoft.Editor
                 mats["Mat_HillsideGrass"], mats["Mat_OreumFar"],
                 mats["Mat_CobbleLane"], mats["Mat_SeaFar"],
                 mats["Mat_ConcreteTTP"], mats["Mat_RoofStraw"],
-                mats["Mat_ReedPlumeAlpha"]   // wind-swaying reeds frost in snow & darken in rain too
+                mats["Mat_ReedPlumeAlpha"],  // wind-swaying reeds frost in snow & darken in rain too
+                mats["Mat_TreeLeafCanopy"]   // lush tree crowns: seasonal leaf density, russet tint, wind & frost
             };
 
             // Dynamic 24h Jeju Night Fishing Fleet (non-static so Udon can drift boats smoothly at runtime)
@@ -192,9 +196,9 @@ namespace JejuCozyLoft.Editor
                 fleetBasePos.Add(fleetGo.transform.position);
             }
 
-            // Dynamic Offshore Jeju Wind Turbine Rotors (non-static for autonomous wind-gust + curtailment spin physics!)
+            // Dynamic Offshore Jeju Wind Turbine Rotors (3 distant turbines, non-static for autonomous wind-gust + curtailment spin physics!)
             List<Transform> windRotors = new List<Transform>();
-            for (int wi = 0; wi < 7; wi++)
+            for (int wi = 0; wi < 3; wi++)
             {
                 GameObject rotorGo = FindDescendantExact(vista, $"Jeju_WindRotor_{wi}");
                 if (rotorGo == null) continue;
@@ -202,12 +206,38 @@ namespace JejuCozyLoft.Editor
                 windRotors.Add(rotorGo.transform);
             }
 
-            // Veranda Eaves Winter Icicles (non-static, hidden in Clear/Rain, shown automatically during Snow!)
+            // Veranda Eaves Winter Icicles (unpack terrace prefab root first so Unity permits reparenting under top-anchored GrowPivot!)
+            if (PrefabUtility.IsPartOfPrefabInstance(terrace))
+            {
+                PrefabUtility.UnpackPrefabInstance(terrace, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
             GameObject eavesIciclesGo = FindDescendantExact(terrace, "Veranda_Eaves_Icicles");
+            GameObject eavesIciclesPivot = null;
             if (eavesIciclesGo != null)
             {
-                GameObjectUtility.SetStaticEditorFlags(eavesIciclesGo, 0);
-                eavesIciclesGo.SetActive(false);
+                foreach (Transform it in eavesIciclesGo.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(it.gameObject, 0);
+
+                Bounds iceBounds = new Bounds(eavesIciclesGo.transform.position, Vector3.one * 0.2f);
+                MeshRenderer[] iceMrs = eavesIciclesGo.GetComponentsInChildren<MeshRenderer>(true);
+                if (iceMrs.Length > 0)
+                {
+                    iceBounds = iceMrs[0].bounds;
+                    for (int imi = 1; imi < iceMrs.Length; imi++) iceBounds.Encapsulate(iceMrs[imi].bounds);
+                }
+
+                eavesIciclesPivot = new GameObject("Veranda_Eaves_Icicles_GrowPivot");
+                eavesIciclesPivot.transform.SetParent(eavesIciclesGo.transform.parent, false);
+                eavesIciclesPivot.transform.position = new Vector3(iceBounds.center.x, iceBounds.max.y, iceBounds.center.z);
+                eavesIciclesPivot.transform.rotation = Quaternion.identity;
+                eavesIciclesPivot.transform.localScale = Vector3.one;
+                GameObjectUtility.SetStaticEditorFlags(eavesIciclesPivot, 0);
+
+                eavesIciclesGo.transform.SetParent(eavesIciclesPivot.transform, true);
+                eavesIciclesGo.SetActive(true);
+                eavesIciclesPivot.transform.localScale = Vector3.zero;
+                eavesIciclesPivot.SetActive(false);
+                Debug.Log($"[JejuWorldBuilder] Icicles reparented under GrowPivot: {eavesIciclesGo.transform.parent == eavesIciclesPivot.transform}");
             }
 
             // Wire Controller Fields & Flush Proxy Serialization
@@ -223,11 +253,17 @@ namespace JejuCozyLoft.Editor
             timeCtrl.coastalSurfMistParticles = coastalSurfPs;
             timeCtrl.breakwaterSprayParticles = breakwaterSprayPs;
             timeCtrl.eavesRainDripParticles = eavesRainDripPs;
+            timeCtrl.eavesSlowDripParticles = eavesSlowDripPs;
             timeCtrl.eavesRainSplashParticles = eavesRainSplashPs;
             timeCtrl.eavesSnowDriftParticles = eavesSnowDriftPs;
-            timeCtrl.eavesSnowIciclesObj = eavesIciclesGo;
+            timeCtrl.treeShedLeavesParticles = treeShedLeavesPs;
+            timeCtrl.eavesSnowIciclesObj = eavesIciclesPivot != null ? eavesIciclesPivot : eavesIciclesGo;
             timeCtrl.coastalSprayMaterial = mats["ParticleCoastalMist"];
+            timeCtrl.treeCanopyMaterial = mats["Mat_TreeLeafCanopy"];
+            timeCtrl.roadLampWhiteMaterial = mats["Mat_RoadLampWhite"];
+            timeCtrl.alleyLampWarmMaterial = mats["Mat_StreetLampGlow"];
             timeCtrl.rainWindowOverlay = rainOverlay;
+            timeCtrl.rainWindowOverlayMaterial = mats["JejuWindowRain"];
             timeCtrl.villageWindowMaterial = mats["Mat_VillageWindows"];
             timeCtrl.fishingLampWarmMaterial = mats["Mat_FishingLampWarm"];
             timeCtrl.fishingLampCoolMaterial = mats["Mat_FishingLampCool"];
@@ -299,7 +335,7 @@ namespace JejuCozyLoft.Editor
             CaptureVerificationRenders(
                 worldRoot, entryBounds, loungeCenter, deckBounds, deskBounds, workbenchBounds,
                 mirrorBounds, spawnPanelBounds, rosterPanelBounds, projBounds, bathBounds, pcTowerBounds,
-                mats["JejuProceduralSky"], outdoorMats, mats["Mat_VillageWindows"],
+                mats["JejuProceduralSky"], outdoorMats, mats["Mat_VillageWindows"], mats["Mat_TreeLeafCanopy"],
                 sunComfort, sunHighSpec, filterVolumes,
                 rainPs, rainMistPs, snowPs, fireflyPs, petalPs, rainOverlay,
                 bathDoorPivot, bathWaterTf, bathWaterMr, showerSprayPs, showerMistPs, bathFaucetPs, bathSteamPs);
@@ -311,6 +347,17 @@ namespace JejuCozyLoft.Editor
             sunComfort.gameObject.SetActive(true);
             sunHighSpec.gameObject.SetActive(false);
             rainOverlay.SetActive(false);
+            if (eavesIciclesPivot != null)
+            {
+                eavesIciclesPivot.transform.localScale = Vector3.zero;
+                eavesIciclesPivot.SetActive(false);
+            }
+            if (mats.TryGetValue("Mat_TreeLeafCanopy", out Material restoreCanopyMat) && restoreCanopyMat != null)
+            {
+                restoreCanopyMat.SetFloat("_LeafDensity", 1.0f);
+                restoreCanopyMat.SetFloat("_AutumnTint", 0.0f);
+                EditorUtility.SetDirty(restoreCanopyMat);
+            }
             ApplyPresetToMaterialForCapture(
                 mats["JejuProceduralSky"], outdoorMats, mats["Mat_VillageWindows"],
                 sunComfort, sunHighSpec, 17.8f, 0f, 0f);
@@ -452,14 +499,27 @@ namespace JejuCozyLoft.Editor
                         }
                     }
 
-                    // Alpha-cutout foliage cards: keep alpha coverage stable across mips (no thinning/vanishing reeds at distance)
-                    if (texName == "jeju_reed_plume_alpha")
+                    // Alpha-cutout foliage cards (meadow reeds & lush tree leaf canopies): preserve mip alpha coverage
+                    if (texName == "jeju_reed_plume_alpha" || texName == "jeju_tree_leaves_alpha")
                     {
+                        float refAlpha = texName == "jeju_tree_leaves_alpha" ? 0.45f : 0.5f;
                         if (imp.alphaSource != TextureImporterAlphaSource.FromInput) { imp.alphaSource = TextureImporterAlphaSource.FromInput; changed = true; }
                         if (!imp.alphaIsTransparency) { imp.alphaIsTransparency = true; changed = true; }
                         if (!imp.mipMapsPreserveCoverage) { imp.mipMapsPreserveCoverage = true; changed = true; }
-                        if (Mathf.Abs(imp.alphaTestReferenceValue - 0.5f) > 0.001f) { imp.alphaTestReferenceValue = 0.5f; changed = true; }
+                        if (Mathf.Abs(imp.alphaTestReferenceValue - refAlpha) > 0.001f) { imp.alphaTestReferenceValue = refAlpha; changed = true; }
                         if (imp.wrapMode != TextureWrapMode.Clamp) { imp.wrapMode = TextureWrapMode.Clamp; changed = true; }
+                    }
+
+                    // Particle FX textures: clean alpha transparency, clamped edges (prevents bleed on sheets/streaks), mipmaps enabled
+                    if (texName == "fx_rain_streak" || texName == "fx_rain_splash" ||
+                        texName == "fx_snowflake_sheet" || texName == "fx_snowflake" ||
+                        texName == "fx_soft_glow" || texName == "fx_petal_leaf")
+                    {
+                        if (imp.textureType != TextureImporterType.Default) { imp.textureType = TextureImporterType.Default; changed = true; }
+                        if (imp.alphaSource != TextureImporterAlphaSource.FromInput) { imp.alphaSource = TextureImporterAlphaSource.FromInput; changed = true; }
+                        if (!imp.alphaIsTransparency) { imp.alphaIsTransparency = true; changed = true; }
+                        if (imp.wrapMode != TextureWrapMode.Clamp) { imp.wrapMode = TextureWrapMode.Clamp; changed = true; }
+                        if (!imp.mipmapEnabled) { imp.mipmapEnabled = true; changed = true; }
                     }
                     if (changed) imp.SaveAndReimport();
                 }
@@ -675,7 +735,8 @@ namespace JejuCozyLoft.Editor
             // Wind-swaying, weather-reactive, backlit-translucent alpha-cutout foliage cards (JejuFoliageWind)
             Material MakeFoliageWind(
                 string name, Color col, string diffRel, Color subsurfaceCol,
-                float cutoff = 0.50f, float windStrength = 0.12f, float smoothness = 0.30f, float uvMask = 1f)
+                float cutoff = 0.50f, float windStrength = 0.12f, float smoothness = 0.30f, float uvMask = 1f,
+                float normalUpBlend = 0.40f, float rootOcclusion = 0.50f, float subsurfaceStrength = 1.25f, float windSpeed = 1.10f)
             {
                 string matPath = $"{BasePath}/Materials/{name}.mat";
                 Material m = LoadOrCreateMat(matPath, foliageWindShader);
@@ -686,22 +747,24 @@ namespace JejuCozyLoft.Editor
                 m.SetFloat("_Cutoff", cutoff);
                 m.SetFloat("_Smoothness", smoothness);
                 m.SetFloat("_Specular", 0.04f);
-                m.SetFloat("_NormalUpBlend", 0.40f);
-                m.SetFloat("_RootOcclusion", 0.50f);
+                m.SetFloat("_NormalUpBlend", normalUpBlend);
+                m.SetFloat("_RootOcclusion", rootOcclusion);
                 m.SetColor("_SubsurfaceColor", subsurfaceCol);
-                m.SetFloat("_SubsurfaceStrength", 1.25f);
+                m.SetFloat("_SubsurfaceStrength", subsurfaceStrength);
                 m.SetFloat("_SubsurfaceDistortion", 0.32f);
                 m.SetFloat("_SubsurfacePower", 4.0f);
                 m.SetFloat("_SubsurfaceAmbient", 0.30f);
                 m.SetVector("_WindDirection", new Vector4(0.86f, 0f, 0.51f, 0f));
                 m.SetFloat("_WindStrength", windStrength);
-                m.SetFloat("_WindSpeed", 1.10f);
+                m.SetFloat("_WindSpeed", windSpeed);
                 m.SetFloat("_WindGustScale", 0.16f);
                 m.SetFloat("_WindFlutter", 0.016f);
                 m.SetFloat("_WindUVMask", uvMask);
                 m.SetFloat("_Wetness", 0f);
                 m.SetFloat("_SnowAmount", 0f);
                 m.SetFloat("_RainIntensity", 0f);
+                m.SetFloat("_LeafDensity", 1.0f);
+                m.SetFloat("_AutumnTint", 0.0f);
                 m.SetColor("_SkyTint", new Color(0.36f, 0.32f, 0.34f, 1f));
                 m.SetColor("_SnowColor", new Color(0.90f, 0.93f, 0.98f, 1f));
                 m.SetOverrideTag("RenderType", "TransparentCutout");
@@ -761,11 +824,16 @@ namespace JejuCozyLoft.Editor
             MakePBR("Mat_BuckwheatStem", new Color(0.56f, 0.30f, 0.34f), null, null, null, null, 0f, 0.22f);
             MakeFoliageWind("Mat_ReedPlumeAlpha", new Color(1.0f, 0.97f, 0.92f, 1f), "jeju_reed_plume_alpha.png",
                 new Color(1.0f, 0.70f, 0.36f, 1f), 0.50f, 0.12f, 0.30f);
+            MakeFoliageWind("Mat_TreeLeafCanopy", Color.white, "jeju_tree_leaves_alpha.png",
+                new Color(0.72f, 0.88f, 0.34f, 1f),
+                cutoff: 0.34f, windStrength: 0.075f, smoothness: 0.28f, uvMask: 0.0f,
+                normalUpBlend: 0.30f, rootOcclusion: 0.28f, subsurfaceStrength: 1.15f, windSpeed: 1.0f);
 
             // ---------------- Emissive lamps, LEDs & night fishing fleet (갈치잡이 집어등) ----------------
             MakePBR("Mat_FilamentPLA", new Color(0.32f, 0.34f, 0.38f), null, null, null, null, 0f, 0.55f);
             MakePBR("Mat_ChargeAmberLED", new Color(1.0f, 0.60f, 0.14f), null, null, null, null, 0f, 0.60f, 1f, new Color(1.45f, 0.72f, 0.14f));
-            MakePBR("Mat_StreetLampGlow", new Color(1.0f, 0.88f, 0.58f), null, null, null, null, 0f, 0.50f, 1f, new Color(1.55f, 1.12f, 0.52f));
+            MakePBR("Mat_RoadLampWhite", new Color(0.95f, 0.98f, 1.0f), null, null, null, null, 0f, 0.55f, 1f, new Color(2.8f, 3.2f, 3.6f));
+            MakePBR("Mat_StreetLampGlow", new Color(1.0f, 0.88f, 0.58f), null, null, null, null, 0f, 0.50f, 1f, new Color(1.9f, 1.32f, 0.56f));
             MakePBR("Mat_FishingLampWarm", new Color(1.0f, 0.92f, 0.72f), null, null, null, null, 0f, 0.40f, 1f, new Color(1.0f, 0.88f, 0.60f) * 2.8f);
             MakePBR("Mat_FishingLampCool", new Color(0.86f, 0.96f, 1.0f), null, null, null, null, 0f, 0.40f, 1f, new Color(0.82f, 0.95f, 1.0f) * 3.0f);
             Shader boatRefShader = FindShaderOr("JejuCozyLoft/JejuBoatReflect", "Particles/Additive");
@@ -877,8 +945,8 @@ namespace JejuCozyLoft.Editor
                 null, PbrAlphaMode.Transparent, true);
             MakePBR("Mat_BathWater", new Color(0.60f, 0.84f, 0.88f, 0.42f), null, null, null, null, 0f, 0.96f, 1f,
                 new Color(0.10f, 0.16f, 0.18f), PbrAlphaMode.Transparent, true);
-            MakePBR("Mat_IcicleIce", new Color(0.84f, 0.94f, 1.0f, 0.76f), null, null, null, null, 0f, 0.95f, 1f,
-                new Color(0.12f, 0.16f, 0.22f), PbrAlphaMode.Transparent, true);
+            MakePBR("Mat_IcicleIce", new Color(0.86f, 0.95f, 1.0f, 0.62f), null, null, null, null, 0.08f, 0.98f, 1f,
+                new Color(0.05f, 0.09f, 0.14f), PbrAlphaMode.Transparent, true);
             MakePBR("Mat_HomelabScreen", Color.white, "homelab_server_monitor.png", null, null, null, 0f, 0.60f, 1f, new Color(0.72f, 0.80f, 0.92f));
             MakePBR("Mat_ConvStoreSign", Color.white, "conv_store_sign.png", null, null, null, 0f, 0.45f, 1f, new Color(0.95f, 0.98f, 1.0f));
             MakePBR("Mat_LocalMartSign", Color.white, "local_mart_sign.png", null, null, null, 0f, 0.45f, 1f, new Color(0.95f, 0.84f, 0.66f));
@@ -941,20 +1009,23 @@ namespace JejuCozyLoft.Editor
             dict["JejuWindowRain"] = rainOvMat;
 
             foreach (var pspec in new[] {
-                ("ParticleRain",    particleAlpha, "fx_rain_streak.png"),
-                ("ParticleMist",    particleAlpha, "fx_soft_glow.png"),
-                ("ParticleSnow",    particleAlpha, "fx_snowflake.png"),
-                ("ParticleDust",    particleAdd,   "fx_soft_glow.png"),
-                ("ParticleFirefly", particleAdd,   "fx_soft_glow.png"),
-                ("ParticlePetal",   particleAlpha, "fx_petal_leaf.png"),
+                ("ParticleRain",        particleAlpha, "fx_rain_streak.png"),
+                ("ParticleRainSplash",  particleAlpha, "fx_rain_splash.png|fx_soft_glow.png"),
+                ("ParticleMist",        particleAlpha, "fx_soft_glow.png"),
+                ("ParticleSnow",        particleAlpha, "fx_snowflake_sheet.png|fx_snowflake.png"),
+                ("ParticleDust",        particleAdd,   "fx_soft_glow.png"),
+                ("ParticleFirefly",     particleAdd,   "fx_soft_glow.png"),
+                ("ParticlePetal",       particleAlpha, "fx_petal_leaf.png"),
                 ("ParticleCoastalMist", particleAlpha, "fx_soft_glow.png")
             })
             {
                 string pp = $"{BasePath}/Materials/{pspec.Item1}.mat";
                 Material pm = LoadOrCreateMat(pp, pspec.Item2);
                 pm.shader = pspec.Item2;
-                Texture2D ptex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{BasePath}/Textures/{pspec.Item3}");
+                Texture2D ptex = LoadTex(pspec.Item3);
                 if (ptex != null) pm.mainTexture = ptex;
+                if (pm.HasProperty("_TintColor")) pm.SetColor("_TintColor", Color.white);
+                if (pm.HasProperty("_Color")) pm.SetColor("_Color", Color.white);
                 EditorUtility.SetDirty(pm);
                 dict[pspec.Item1] = pm;
             }
@@ -1025,7 +1096,8 @@ namespace JejuCozyLoft.Editor
                     n == "Curtain_Right" ||
                     n == "WashTower_WashDrum" ||
                     n.StartsWith("WashTower_Laundry") ||
-                    n == "Bath_Water_Surface";
+                    n == "Bath_Water_Surface" ||
+                    n == "Veranda_Eaves_Icicles";
                 if (isDynamicMoving) continue;
 
                 if (n == "Stairs_Ramp_Collider")
@@ -1484,60 +1556,79 @@ namespace JejuCozyLoft.Editor
         {
             GameObject go = new GameObject("Rain_Particles");
             Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
-            go.transform.position = deckBounds.center + deckOut * 4.4f + Vector3.up * 5.0f;
+            float outerHalf = Mathf.Abs(deckOut.x) > 0.5f ? deckBounds.extents.x : deckBounds.extents.z;
+            go.transform.position = new Vector3(deckBounds.center.x, deckBounds.max.y + 6.0f, deckBounds.center.z)
+                + deckOut * (outerHalf + 6.45f);
+            go.transform.rotation = Quaternion.LookRotation(deckOut, Vector3.up);
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
             main.duration = 23f;
             main.loop = true;
             main.playOnAwake = false;
-            main.startLifetime = 1.15f;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(8.5f, 10.8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.034f);
-            main.startColor = new Color(0.78f, 0.88f, 0.98f, 0.44f);
-            main.maxParticles = 380;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.90f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(14.5f, 20.5f);
+            // fx_rain_streak.png has an evenly lit razor-thin filament inside 64px width -> 0.028..0.052m quad renders sleek translucent rain lines
+            main.startSize = new ParticleSystem.MinMaxCurve(0.028f, 0.052f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.84f, 0.91f, 0.98f, 0.38f),
+                new Color(0.93f, 0.97f, 1.0f, 0.62f));
+            main.maxParticles = 1400;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var em = ps.emission;
-            em.rateOverTime = OrganicWaveCurve(300f);
+            em.rateOverTime = OrganicWaveCurve(880f);
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(14f, 0.5f, 8.5f);
-            shape.rotation = new Vector3(96f, 8f, 0f);
+            // With shape.rotation X=98 deg, local X=width (18m), local Y=outward depth (12m), local Z=vertical slab thickness (0.8m)
+            shape.scale = new Vector3(18f, 12f, 0.8f);
+            shape.rotation = new Vector3(98f, 12f, 0f);
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.22f;
+            noise.frequency = 0.35f;
+            noise.damping = true;
             var ren = ps.GetComponent<ParticleSystemRenderer>();
             ren.renderMode = ParticleSystemRenderMode.Stretch;
-            ren.lengthScale = 5.5f;
+            ren.lengthScale = 9.5f;
+            ren.velocityScale = 0.048f;
             ren.material = rainMat;
             AttachOutdoorOnlyTrigger(ps, killBox);
             ps.Stop();
             return ps;
         }
 
-        private static ParticleSystem CreateRainSplashMist(Bounds deckBounds, Vector3 loungeCenter, Material mistMat, BoxCollider killBox)
+        private static ParticleSystem CreateRainSplashMist(Bounds deckBounds, Vector3 loungeCenter, Material rainSplashMat, BoxCollider killBox)
         {
             GameObject go = new GameObject("Rain_SplashMist_Particles");
             Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
-            go.transform.position = deckBounds.center + deckOut * 2.2f + Vector3.up * 0.08f;
+            float outerHalf = Mathf.Abs(deckOut.x) > 0.5f ? deckBounds.extents.x : deckBounds.extents.z;
+            go.transform.position = new Vector3(deckBounds.center.x, deckBounds.max.y + 0.04f, deckBounds.center.z)
+                + deckOut * (outerHalf + 1.85f);
+            go.transform.rotation = Quaternion.LookRotation(deckOut, Vector3.up);
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
             main.duration = 19f;
             main.loop = true;
             main.playOnAwake = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.4f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
-            main.startColor = new Color(0.74f, 0.84f, 0.92f, 0.09f);
-            main.maxParticles = 45;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.30f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.35f);
+            // fx_rain_splash.png has delicate gossamer 2px rings & micro-beads (p99 alpha ~0.42), so 0.095..0.165m quad renders crisp stone crowns
+            main.startSize = new ParticleSystem.MinMaxCurve(0.095f, 0.165f);
+            main.startColor = new Color(0.88f, 0.94f, 1.0f, 0.72f);
+            main.gravityModifier = 0.35f;
+            main.maxParticles = 260;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             ApplyAlphaFadeOverLifetime(ps, Color.white);
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1.0f, AnimationCurve.EaseInOut(0f, 0.45f, 1f, 1.15f));
             var em = ps.emission;
-            em.rateOverTime = OrganicWaveCurve(14f);
+            em.rateOverTime = OrganicWaveCurve(190f);
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(5.6f, 0.12f, 1.8f);
-            var noise = ps.noise;
-            noise.enabled = true;
-            noise.strength = 0.08f;
-            noise.frequency = 0.45f;
-            ps.GetComponent<ParticleSystemRenderer>().material = mistMat;
+            // With shape.rotation X=-90 deg, local X=width (8.5m), local Y=outward depth (3.6m), local Z=vertical height (0.08m), emitting upward
+            shape.scale = new Vector3(8.5f, 3.6f, 0.08f);
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+            ps.GetComponent<ParticleSystemRenderer>().material = rainSplashMat;
             AttachOutdoorOnlyTrigger(ps, killBox);
             ps.Stop();
             return ps;
@@ -1547,29 +1638,61 @@ namespace JejuCozyLoft.Editor
         {
             GameObject go = new GameObject("Snow_Particles");
             Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
-            go.transform.position = deckBounds.center + deckOut * 4.5f + Vector3.up * 5.0f;
+            float outerHalf = Mathf.Abs(deckOut.x) > 0.5f ? deckBounds.extents.x : deckBounds.extents.z;
+            go.transform.position = new Vector3(deckBounds.center.x, deckBounds.max.y + 5.0f, deckBounds.center.z)
+                + deckOut * (outerHalf + 6.2f);
+            go.transform.rotation = Quaternion.LookRotation(deckOut, Vector3.up);
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
             main.duration = 29f;
             main.loop = true;
             main.playOnAwake = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(5.5f, 7.2f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.85f, 1.45f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.085f);
-            main.startColor = new Color(0.95f, 0.98f, 1.0f, 0.82f);
-            main.maxParticles = 460;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(5.0f, 8.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 1.35f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.014f, 0.064f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.90f, 0.95f, 1.0f, 0.62f),
+                new Color(1.0f, 1.0f, 1.0f, 0.92f));
+            main.maxParticles = 1400;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             ApplyAlphaFadeOverLifetime(ps, Color.white);
             var em = ps.emission;
-            em.rateOverTime = OrganicWaveCurve(120f);
+            em.rateOverTime = OrganicWaveCurve(340f);
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(14f, 0.5f, 9f);
+            // With shape.rotation X=94 deg, local X=width (18m), local Y=outward depth (12m), local Z=vertical slab thickness (1.2m)
+            shape.scale = new Vector3(18f, 12f, 1.2f);
             shape.rotation = new Vector3(94f, 10f, 0f);
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.55f);
+            vel.y = new ParticleSystem.MinMaxCurve(-0.12f, 0.04f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
+            var rotLife = ps.rotationOverLifetime;
+            rotLife.enabled = true;
+            rotLife.z = new ParticleSystem.MinMaxCurve(-1.4f, 1.4f);
             var noise = ps.noise;
             noise.enabled = true;
-            noise.strength = 0.45f;
-            noise.frequency = 0.35f;
+            noise.strength = 0.62f;
+            noise.frequency = 0.42f;
+            noise.scrollSpeed = 0.35f;
+            noise.octaveCount = 2;
+            noise.damping = true;
+            bool useSnowSheet = snowMat != null && snowMat.mainTexture != null &&
+                snowMat.mainTexture.name.IndexOf("sheet", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (useSnowSheet)
+            {
+                var tsa = ps.textureSheetAnimation;
+                tsa.enabled = true;
+                tsa.mode = ParticleSystemAnimationMode.Grid;
+                tsa.numTilesX = 2;
+                tsa.numTilesY = 2;
+                tsa.animation = ParticleSystemAnimationType.WholeSheet;
+                tsa.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+                tsa.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.999f);
+            }
             ps.GetComponent<ParticleSystemRenderer>().material = snowMat;
             AttachOutdoorOnlyTrigger(ps, killBox);
             ps.Stop();
@@ -1746,8 +1869,9 @@ namespace JejuCozyLoft.Editor
 
         private static void CreateVerandaEavesWeatherParticles(
             Bounds deckBounds, Vector3 loungeCenter,
-            Material rainMat, Material mistMat, Material snowMat,
-            out ParticleSystem eavesRainDripPs, out ParticleSystem eavesRainSplashPs, out ParticleSystem eavesSnowDriftPs)
+            Material rainMat, Material rainSplashMat, Material snowMat,
+            out ParticleSystem eavesRainDripPs, out ParticleSystem eavesSlowDripPs,
+            out ParticleSystem eavesRainSplashPs, out ParticleSystem eavesSnowDriftPs)
         {
             Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
             Vector3 deckSide = Vector3.Cross(Vector3.up, deckOut).normalized;
@@ -1759,7 +1883,7 @@ namespace JejuCozyLoft.Editor
             Vector3 eavesGroundCenter = new Vector3(eavesLineCenter.x, deckBounds.max.y + 0.04f, eavesLineCenter.z);
             Quaternion alignAlongEaves = Quaternion.LookRotation(deckOut, Vector3.up);
 
-            // 1. Eaves Rain Drip Curtain (shimmering falling raindrops & slender water streaks dripping directly off wooden eaves!)
+            // 1. Eaves Rain Drip Curtain (sleek physical falling water threads during steady/heavy roof runoff!)
             GameObject goDrip = new GameObject("Eaves_Rain_DripCurtain");
             goDrip.transform.position = eavesLineCenter;
             goDrip.transform.rotation = alignAlongEaves;
@@ -1767,26 +1891,57 @@ namespace JejuCozyLoft.Editor
             var dm = eavesRainDripPs.main;
             dm.loop = true;
             dm.playOnAwake = false;
-            dm.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.78f);
-            dm.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.55f);
-            dm.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.068f);
-            dm.startColor = new Color(0.84f, 0.92f, 1.0f, 0.58f);
-            dm.gravityModifier = 0.85f;
-            dm.maxParticles = 240;
+            dm.startLifetime = new ParticleSystem.MinMaxCurve(0.42f, 0.62f);
+            dm.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
+            dm.startSize = new ParticleSystem.MinMaxCurve(0.011f, 0.020f);
+            dm.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.86f, 0.93f, 1.0f, 0.30f),
+                new Color(0.95f, 0.98f, 1.0f, 0.48f));
+            dm.gravityModifier = 1.35f;
+            dm.maxParticles = 360;
             dm.simulationSpace = ParticleSystemSimulationSpace.World;
             var dem = eavesRainDripPs.emission;
-            dem.rateOverTime = 135f;
+            dem.rateOverTime = 195f;
             var dsh = eavesRainDripPs.shape;
             dsh.shapeType = ParticleSystemShapeType.Box;
-            dsh.scale = new Vector3(deckWidth * 0.96f, 0.04f, 0.06f);
+            dsh.scale = new Vector3(deckWidth * 0.96f, 0.06f, 0.04f);
+            dsh.rotation = new Vector3(84f, 0f, 0f);
             var dr = eavesRainDripPs.GetComponent<ParticleSystemRenderer>();
             dr.renderMode = ParticleSystemRenderMode.Stretch;
-            dr.velocityScale = 0.055f;
-            dr.lengthScale = 2.6f;
+            dr.velocityScale = 0.045f;
+            dr.lengthScale = 8.2f;
             dr.material = rainMat;
             eavesRainDripPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
-            // 2. Eaves Ground Rain Splash Bounce (delicate water bead bounce & mist right where eaves drips strike basalt curb!)
+            // 1b. Eaves Slow Individual Drip Beads (light rain, residual runoff, icicle freezing seepage & thawing meltwater!)
+            GameObject goSlowDrip = new GameObject("Eaves_SlowDrip_Beads");
+            goSlowDrip.transform.position = eavesLineCenter - Vector3.up * 0.05f;
+            goSlowDrip.transform.rotation = alignAlongEaves;
+            eavesSlowDripPs = goSlowDrip.AddComponent<ParticleSystem>();
+            var sdm = eavesSlowDripPs.main;
+            sdm.loop = true;
+            sdm.playOnAwake = false;
+            sdm.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.68f);
+            sdm.startSpeed = new ParticleSystem.MinMaxCurve(0.95f, 1.85f);
+            sdm.startSize = new ParticleSystem.MinMaxCurve(0.009f, 0.016f);
+            sdm.startColor = new Color(0.90f, 0.96f, 1.0f, 0.46f);
+            sdm.gravityModifier = 1.35f;
+            sdm.maxParticles = 90;
+            sdm.simulationSpace = ParticleSystemSimulationSpace.World;
+            var sdem = eavesSlowDripPs.emission;
+            sdem.rateOverTime = 28f;
+            var sdsh = eavesSlowDripPs.shape;
+            sdsh.shapeType = ParticleSystemShapeType.Box;
+            sdsh.scale = new Vector3(deckWidth * 0.96f, 0.05f, 0.03f);
+            sdsh.rotation = new Vector3(88f, 0f, 0f);
+            var sdr = eavesSlowDripPs.GetComponent<ParticleSystemRenderer>();
+            sdr.renderMode = ParticleSystemRenderMode.Stretch;
+            sdr.velocityScale = 0.042f;
+            sdr.lengthScale = 5.0f;
+            sdr.material = rainMat;
+            eavesSlowDripPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            // 2. Eaves Ground Rain Splash Bounce (crisp sparkling splash crowns where eaves drops strike the stone curb!)
             GameObject goSplash = new GameObject("Eaves_Rain_SplashBounce");
             goSplash.transform.position = eavesGroundCenter;
             goSplash.transform.rotation = alignAlongEaves;
@@ -1794,24 +1949,27 @@ namespace JejuCozyLoft.Editor
             var sm = eavesRainSplashPs.main;
             sm.loop = true;
             sm.playOnAwake = false;
-            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.52f);
-            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.85f);
-            sm.startSize = new ParticleSystem.MinMaxCurve(0.09f, 0.19f);
-            sm.startColor = new Color(0.86f, 0.93f, 1.0f, 0.28f);
-            sm.gravityModifier = 0.35f;
-            sm.maxParticles = 140;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.68f);
+            sm.startSize = new ParticleSystem.MinMaxCurve(0.072f, 0.130f);
+            sm.startColor = new Color(0.90f, 0.96f, 1.0f, 0.76f);
+            sm.gravityModifier = 0.65f;
+            sm.maxParticles = 200;
             sm.simulationSpace = ParticleSystemSimulationSpace.World;
             ApplyAlphaFadeOverLifetime(eavesRainSplashPs, Color.white);
+            var ssz = eavesRainSplashPs.sizeOverLifetime;
+            ssz.enabled = true;
+            ssz.size = new ParticleSystem.MinMaxCurve(1.0f, AnimationCurve.EaseInOut(0f, 0.40f, 1f, 1.10f));
             var sem = eavesRainSplashPs.emission;
-            sem.rateOverTime = 85f;
+            sem.rateOverTime = 135f;
             var ssh = eavesRainSplashPs.shape;
             ssh.shapeType = ParticleSystemShapeType.Box;
-            ssh.scale = new Vector3(deckWidth * 0.96f, 0.04f, 0.16f);
+            ssh.scale = new Vector3(deckWidth * 0.96f, 0.16f, 0.04f);
             ssh.rotation = new Vector3(-90f, 0f, 0f);
-            eavesRainSplashPs.GetComponent<ParticleSystemRenderer>().material = mistMat;
+            eavesRainSplashPs.GetComponent<ParticleSystemRenderer>().material = rainSplashMat;
             eavesRainSplashPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
-            // 3. Eaves Winter Snow Drift Puffs (soft powdery snow crystals curling & sifting down off the snowy roof overhang!)
+            // 3. Eaves Winter Snow Drift Puffs (powdery spindrift snow crystals curling & sifting down off the snowy roof overhang!)
             GameObject goSnow = new GameObject("Eaves_Snow_DriftFlakes");
             goSnow.transform.position = eavesLineCenter + Vector3.up * 0.06f;
             goSnow.transform.rotation = alignAlongEaves;
@@ -1821,14 +1979,17 @@ namespace JejuCozyLoft.Editor
             snm.playOnAwake = false;
             snm.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
             snm.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.52f);
-            snm.startSize = new ParticleSystem.MinMaxCurve(0.032f, 0.075f);
-            snm.startColor = new Color(0.95f, 0.98f, 1.0f, 0.78f);
+            snm.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.044f);
+            snm.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            snm.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.90f, 0.95f, 1.0f, 0.64f),
+                new Color(1.0f, 1.0f, 1.0f, 0.92f));
             snm.gravityModifier = 0.06f;
-            snm.maxParticles = 160;
+            snm.maxParticles = 240;
             snm.simulationSpace = ParticleSystemSimulationSpace.World;
             ApplyAlphaFadeOverLifetime(eavesSnowDriftPs, Color.white);
             var snem = eavesSnowDriftPs.emission;
-            snem.rateOverTime = 46f;
+            snem.rateOverTime = 105f;
             var snsh = eavesSnowDriftPs.shape;
             snsh.shapeType = ParticleSystemShapeType.Box;
             snsh.scale = new Vector3(deckWidth * 0.96f, 0.08f, 0.14f);
@@ -1837,8 +1998,95 @@ namespace JejuCozyLoft.Editor
             snv.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.45f);
             snv.y = new ParticleSystem.MinMaxCurve(-0.55f, -0.18f);
             snv.z = new ParticleSystem.MinMaxCurve(0.15f, 0.65f);
+            var snRot = eavesSnowDriftPs.rotationOverLifetime;
+            snRot.enabled = true;
+            snRot.z = new ParticleSystem.MinMaxCurve(-1.8f, 1.8f);
+            var snNoise = eavesSnowDriftPs.noise;
+            snNoise.enabled = true;
+            snNoise.strength = 0.45f;
+            snNoise.frequency = 0.55f;
+            snNoise.scrollSpeed = 0.45f;
+            snNoise.octaveCount = 2;
+            snNoise.damping = true;
+            bool useEavesSnowSheet = snowMat != null && snowMat.mainTexture != null &&
+                snowMat.mainTexture.name.IndexOf("sheet", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (useEavesSnowSheet)
+            {
+                var snTsa = eavesSnowDriftPs.textureSheetAnimation;
+                snTsa.enabled = true;
+                snTsa.mode = ParticleSystemAnimationMode.Grid;
+                snTsa.numTilesX = 2;
+                snTsa.numTilesY = 2;
+                snTsa.animation = ParticleSystemAnimationType.WholeSheet;
+                snTsa.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+                snTsa.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.999f);
+            }
             eavesSnowDriftPs.GetComponent<ParticleSystemRenderer>().material = snowMat;
             eavesSnowDriftPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        private static ParticleSystem CreateTreeShedLeavesParticles(
+            GameObject worldRoot, Bounds deckBounds, Vector3 loungeCenter, Material leafMat, BoxCollider killBox)
+        {
+            Vector3 deckOut = GetDeckOutward(deckBounds, loungeCenter);
+            Bounds treeCluster = new Bounds();
+            bool hasTrees = false;
+            for (int ti = 0; ti < 4; ti++)
+            {
+                GameObject treeGo = FindDescendantExact(worldRoot, $"JejuGardenTree_0{ti}");
+                if (treeGo == null) continue;
+                MeshRenderer[] mrs = treeGo.GetComponentsInChildren<MeshRenderer>(true);
+                for (int mi = 0; mi < mrs.Length; mi++)
+                {
+                    if (!hasTrees) { treeCluster = mrs[mi].bounds; hasTrees = true; }
+                    else treeCluster.Encapsulate(mrs[mi].bounds);
+                }
+            }
+
+            Vector3 emitPos = hasTrees
+                ? new Vector3(treeCluster.center.x, treeCluster.min.y + treeCluster.size.y * 0.68f, treeCluster.center.z)
+                : deckBounds.center + deckOut * 5.2f + Vector3.up * 3.2f;
+            Vector3 emitScale = hasTrees
+                ? new Vector3(Mathf.Clamp(treeCluster.size.x * 0.85f, 4.5f, 15.0f), Mathf.Clamp(treeCluster.size.y * 0.42f, 1.2f, 3.2f), Mathf.Clamp(treeCluster.size.z * 0.85f, 4.5f, 12.0f))
+                : new Vector3(11.0f, 1.8f, 7.5f);
+
+            GameObject go = new GameObject("Tree_ShedLeaves_Particles");
+            go.transform.position = emitPos;
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.duration = 25f;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(4.2f, 6.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.042f, 0.078f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(0.56f, 0.52f, 0.24f, 0.85f),
+                new Color(0.78f, 0.46f, 0.18f, 0.92f));
+            main.gravityModifier = 0.055f;
+            main.maxParticles = 140;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            ApplyAlphaFadeOverLifetime(ps, Color.white);
+            var em = ps.emission;
+            em.rateOverTime = OrganicWaveCurve(38f);
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = emitScale;
+            var rotLife = ps.rotationOverLifetime;
+            rotLife.enabled = true;
+            rotLife.z = new ParticleSystem.MinMaxCurve(-2.2f, 2.2f);
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.48f;
+            noise.frequency = 0.45f;
+            noise.scrollSpeed = 0.40f;
+            noise.octaveCount = 2;
+            noise.damping = true;
+            ps.GetComponent<ParticleSystemRenderer>().material = leafMat;
+            AttachOutdoorOnlyTrigger(ps, killBox);
+            ps.Stop();
+            return ps;
         }
 
         private static void CreateAudioRig(
@@ -2600,13 +2848,17 @@ namespace JejuCozyLoft.Editor
                 "Shower_Spray_Particles",
                 rainHeadB.center - Vector3.up * 0.04f,
                 mats["ParticleRain"],
-                new Color(0.78f, 0.90f, 0.98f, 0.56f),
-                new Vector2(0.014f, 0.024f),
+                new Color(0.82f, 0.92f, 0.99f, 0.74f),
+                new Vector2(0.032f, 0.050f),
                 3.6f,
                 220f,
                 new Vector3(0.22f, 0.02f, 0.22f),
                 new Vector3(90f, 0f, 0f),
                 1.8f);
+            var showerRen = showerSprayPs.GetComponent<ParticleSystemRenderer>();
+            showerRen.renderMode = ParticleSystemRenderMode.Stretch;
+            showerRen.lengthScale = 2.6f;
+            showerRen.velocityScale = 0.025f;
             showerMistPs = CreateBathWaterParticle(
                 "Shower_Mist_Particles",
                 new Vector3(rainHeadB.center.x, bathFloorB.max.y + 0.14f, rainHeadB.center.z),
@@ -2646,13 +2898,17 @@ namespace JejuCozyLoft.Editor
                 "Bath_Faucet_Stream_Particles",
                 new Vector3(tubB.center.x, tubB.max.y - 0.14f, tubB.max.z - 0.34f),
                 mats["ParticleRain"],
-                new Color(0.76f, 0.92f, 0.98f, 0.62f),
-                new Vector2(0.018f, 0.032f),
+                new Color(0.82f, 0.94f, 1.0f, 0.78f),
+                new Vector2(0.036f, 0.054f),
                 2.2f,
                 95f,
                 new Vector3(0.04f, 0.02f, 0.04f),
                 new Vector3(95f, 0f, 0f),
                 1.5f);
+            var faucetRen = bathFaucetPs.GetComponent<ParticleSystemRenderer>();
+            faucetRen.renderMode = ParticleSystemRenderMode.Stretch;
+            faucetRen.lengthScale = 2.6f;
+            faucetRen.velocityScale = 0.025f;
             bathSteamPs = CreateBathWaterParticle(
                 "Bath_WarmSteam_Particles",
                 new Vector3(tubB.center.x, tubB.min.y + 0.45f, tubB.center.z),
@@ -2980,7 +3236,7 @@ namespace JejuCozyLoft.Editor
             Bounds deskBounds, Bounds workbenchBounds, Bounds mirrorBounds,
             Bounds spawnPanelBounds, Bounds rosterPanelBounds,
             Bounds projBounds, Bounds bathBounds, Bounds pcTowerBounds,
-            Material skyMat, Material[] outdoorMats, Material villageWinMat,
+            Material skyMat, Material[] outdoorMats, Material villageWinMat, Material treeCanopyMat,
             Light sunComfort, Light sunHighSpec, GameObject[] filterVolumes,
             ParticleSystem rainPs, ParticleSystem rainMistPs, ParticleSystem snowPs,
             ParticleSystem fireflyPs, ParticleSystem petalPs, GameObject rainOverlay,
@@ -3031,23 +3287,75 @@ namespace JejuCozyLoft.Editor
                 void Sim(ParticleSystem ps, bool on, float sec)
                 {
                     if (ps == null) return;
-                    if (on) ps.Simulate(sec, true, true);
-                    else { ps.Clear(true); ps.Stop(true); }
+                    if (on)
+                    {
+                        ps.Clear(true);
+                        ps.Simulate(sec, true, true);
+                    }
+                    else
+                    {
+                        ps.Clear(true);
+                        ps.Stop(true);
+                    }
                 }
-                Sim(rainPs, rainOn, 1.5f);
-                Sim(rainMistPs, rainOn, 2.0f);
-                Sim(snowPs, snowOn, 3.5f);
+                Sim(rainPs, rainOn, 2.5f);
+                Sim(rainMistPs, rainOn, 2.5f);
+                Sim(snowPs, snowOn, 5.5f);
                 Sim(fireflyPs, fireflyOn, 3.5f);
                 Sim(petalPs, petalOn, 3.0f);
-                foreach (string rn in new[] { "Eaves_Rain_DripCurtain", "Eaves_Rain_SplashBounce" })
+                foreach (string rn in new[] { "Eaves_Rain_DripCurtain", "Eaves_SlowDrip_Beads", "Eaves_Rain_SplashBounce" })
                 {
                     GameObject eg = GameObject.Find(rn);
-                    if (eg != null) Sim(eg.GetComponent<ParticleSystem>(), rainOn, 1.2f);
+                    if (eg != null) Sim(eg.GetComponent<ParticleSystem>(), rainOn, 2.5f);
                 }
                 GameObject esGo = GameObject.Find("Eaves_Snow_DriftFlakes");
-                if (esGo != null) Sim(esGo.GetComponent<ParticleSystem>(), snowOn, 2.4f);
-                GameObject iceGo = FindDescendantExact(worldRoot, "Veranda_Eaves_Icicles");
-                if (iceGo != null) iceGo.SetActive(snowOn);
+                ParticleSystem esPs = esGo != null ? esGo.GetComponent<ParticleSystem>() : null;
+                if (esPs != null) Sim(esPs, snowOn, 4.0f);
+                GameObject shedGo = GameObject.Find("Tree_ShedLeaves_Particles");
+                if (shedGo != null) Sim(shedGo.GetComponent<ParticleSystem>(), false, 1.0f);
+
+                // Explicitly hide icicles (localScale=zero + inactive) whenever snowOn is false, and show full grown on snow shots
+                GameObject icePivot = FindDescendantExact(worldRoot, "Veranda_Eaves_Icicles_GrowPivot");
+                GameObject iceMesh = FindDescendantExact(worldRoot, "Veranda_Eaves_Icicles");
+                if (icePivot != null)
+                {
+                    if (iceMesh != null) iceMesh.SetActive(true);
+                    icePivot.transform.localScale = snowOn ? Vector3.one : Vector3.zero;
+                    icePivot.SetActive(snowOn);
+                }
+                else if (iceMesh != null)
+                {
+                    iceMesh.SetActive(snowOn);
+                }
+
+                // Lush full green canopy on Clear/Rain/Starry; visibly thinned frost-dusted russet winter canopy on Snow!
+                if (treeCanopyMat != null)
+                {
+                    if (snowOn)
+                    {
+                        treeCanopyMat.SetFloat("_LeafDensity", 0.28f);
+                        treeCanopyMat.SetFloat("_AutumnTint", 0.70f);
+                        treeCanopyMat.SetFloat("_SnowAmount", 0.85f);
+                    }
+                    else
+                    {
+                        treeCanopyMat.SetFloat("_LeafDensity", 1.0f);
+                        treeCanopyMat.SetFloat("_AutumnTint", 0.0f);
+                    }
+                }
+
+                if (rainOn)
+                {
+                    GameObject dripGo = GameObject.Find("Eaves_Rain_DripCurtain");
+                    GameObject spGo = GameObject.Find("Eaves_Rain_SplashBounce");
+                    int dripCnt = dripGo != null && dripGo.GetComponent<ParticleSystem>() != null ? dripGo.GetComponent<ParticleSystem>().particleCount : 0;
+                    int spCnt = spGo != null && spGo.GetComponent<ParticleSystem>() != null ? spGo.GetComponent<ParticleSystem>().particleCount : 0;
+                    Debug.Log($"[JejuWorldBuilder] Rain pre-warm counts: rain={rainPs?.particleCount ?? 0}, splash={rainMistPs?.particleCount ?? 0}, eavesDrip={dripCnt}, eavesSplash={spCnt}");
+                }
+                if (snowOn)
+                {
+                    Debug.Log($"[JejuWorldBuilder] Snow pre-warm counts: snow={snowPs?.particleCount ?? 0}, eavesSnow={esPs?.particleCount ?? 0}");
+                }
             }
 
             void PrepBathDemo(bool active)
@@ -3312,6 +3620,21 @@ namespace JejuCozyLoft.Editor
             {
                 float villageGlow = Mathf.Clamp01(sunsetW * 0.65f + nightW * 0.92f + overcast * 0.45f) * 0.95f;
                 villageWinMat.SetColor("_EmissionColor", new Color(1.0f, 0.52f, 0.14f) * villageGlow);
+            }
+
+            // Roadway white LED streetlights vs residential warm yellow alley lamps: smooth dusk/night/storm activation
+            float streetLampOn = Mathf.Lerp(0.12f, 1.0f, Mathf.Clamp01(sunsetW * 0.75f + nightW * 1.15f + overcast * 0.55f));
+            Material roadLampMat = AssetDatabase.LoadAssetAtPath<Material>($"{BasePath}/Materials/Mat_RoadLampWhite.mat");
+            if (roadLampMat != null)
+            {
+                roadLampMat.SetColor("_EmissionColor", new Color(2.8f, 3.2f, 3.6f) * streetLampOn);
+                EditorUtility.SetDirty(roadLampMat);
+            }
+            Material alleyLampMat = AssetDatabase.LoadAssetAtPath<Material>($"{BasePath}/Materials/Mat_StreetLampGlow.mat");
+            if (alleyLampMat != null)
+            {
+                alleyLampMat.SetColor("_EmissionColor", new Color(1.9f, 1.32f, 0.56f) * streetLampOn);
+                EditorUtility.SetDirty(alleyLampMat);
             }
 
             // Night fishing fleet lamps (갈치잡이 집어등) + water starlight reflections: dim by day, luminous at dusk/night
