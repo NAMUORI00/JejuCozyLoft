@@ -36,6 +36,7 @@ public static partial class JejuGuestLayout
         changed |= FitRangeFlashing();
         changed |= AlignSportageAxles();
         changed |= FitEntryApproach();
+        changed |= FitCourtyardCamp();
         changed |= PlaceStylerKeepsake();
         changed |= BindWorldPalette();
         changed |= FitFixtureNetworkIds();

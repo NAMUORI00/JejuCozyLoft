@@ -2766,6 +2766,117 @@ RectTransform:
   m_AnchoredPosition: {x: 290, y: 286}
   m_SizeDelta: {x: 460, y: 40}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &53232838
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 53232839}
+  - component: {fileID: 53232842}
+  - component: {fileID: 53232841}
+  - component: {fileID: 53232840}
+  m_Layer: 0
+  m_Name: CourtTunnelTent
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &53232839
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 53232838}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 7.28, y: -0.14, z: 3.32}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2137932441}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &53232840
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 53232838}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4300000, guid: 8dd8269451438a045bda27f2e2fec65f, type: 2}
+--- !u!23 &53232841
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 53232838}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: e8a81758e80856b45a551c195e9384af, type: 2}
+  - {fileID: 2100000, guid: 8ea482d0e5194aa4498ac9f7a36c84f7, type: 2}
+  - {fileID: 2100000, guid: a54f9a5d1699a9b42b2c5e7c13c299b5, type: 2}
+  - {fileID: 2100000, guid: d22bbfd6ced5b3b49accf82b38b13504, type: 2}
+  - {fileID: 2100000, guid: 5611ee6f82f1a8840aa7e167d44637d2, type: 2}
+  - {fileID: 2100000, guid: 1bb26320595ff42419a482354fe84018, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &53232842
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 53232838}
+  m_Mesh: {fileID: 4300000, guid: b84fbc90619b3c84fb5d321145acadaf, type: 2}
 --- !u!1 &56222494
 GameObject:
   m_ObjectHideFlags: 0
@@ -3198,6 +3309,89 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 66402836}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &69360656
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 69360657}
+  - component: {fileID: 69360659}
+  - component: {fileID: 69360658}
+  m_Layer: 0
+  m_Name: VRC_chair_udon
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &69360657
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 69360656}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.70710576, z: -0, w: 0.70710784}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.64, y: 0.64, z: 0.64}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 485778151}
+  m_LocalEulerAnglesHint: {x: 0, y: 90.00001, z: 0}
+--- !u!23 &69360658
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 69360656}
+  m_Enabled: 1
+  m_CastShadows: 2
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 1c987494452b85f4ab4cac3322415907, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 0
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &69360659
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 69360656}
+  m_Mesh: {fileID: 4300008, guid: 70108d78e82c2ec488d6b504865508e0, type: 3}
 --- !u!1 &70846683
 GameObject:
   m_ObjectHideFlags: 0
@@ -27661,6 +27855,175 @@ Transform:
     type: 3}
   m_PrefabInstance: {fileID: 259191962}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &260516002
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 260516003}
+  - component: {fileID: 260516008}
+  - component: {fileID: 260516007}
+  - component: {fileID: 260516006}
+  - component: {fileID: 260516005}
+  - component: {fileID: 260516004}
+  m_Layer: 0
+  m_Name: CourtyardFireBowl
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &260516003
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260516002}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 6.86, y: -0.14, z: 5.61}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 610309849}
+  - {fileID: 1291646465}
+  m_Father: {fileID: 2137932441}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &260516004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260516002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45115577ef41a5b4ca741ed302693907, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  interactTextPlacement: {fileID: 0}
+  interactText: Use
+  interactTextGO: {fileID: 0}
+  proximity: 2.1
+  OutlineRenderers: []
+  SynchronizePosition: 0
+  AllowCollisionOwnershipTransfer: 0
+  Reliable: 0
+  _syncMethod: 3
+  serializedProgramAsset: {fileID: 11400000, guid: 41a8381d0d23bca4e8f6fc938b3a1cc6,
+    type: 2}
+  programSource: {fileID: 11400000, guid: 19acb4521a1e67940bf90869b002fbd2, type: 2}
+  serializedPublicVariablesBytesString: Ai8AAAAAATIAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAFQAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AAAAAAAYBAAAAAAAAACcBBAAAAHQAeQBwAGUAAWgAAABTAHkAcwB0AGUAbQAuAEMAbwBsAGwAZQBjAHQAaQBvAG4AcwAuAEcAZQBuAGUAcgBpAGMALgBMAGkAcwB0AGAAMQBbAFsAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ALgBJAG4AdABlAHIAZgBhAGMAZQBzAC4ASQBVAGQAbwBuAFYAYQByAGkAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AXQBdACwAIABtAHMAYwBvAHIAbABpAGIAAQEJAAAAVgBhAHIAaQBhAGIAbABlAHMALwEAAAABaAAAAFMAeQBzAHQAZQBtAC4AQwBvAGwAbABlAGMAdABpAG8AbgBzAC4ARwBlAG4AZQByAGkAYwAuAEwAaQBzAHQAYAAxAFsAWwBWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAEkAbgB0AGUAcgBmAGEAYwBlAHMALgBJAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlACwAIABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgBdAF0ALAAgAG0AcwBjAG8AcgBsAGkAYgABAAAABgMAAAAAAAAAAi8CAAAAAUkAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAGAAMQBbAFsAUwB5AHMAdABlAG0ALgBJAG4AdAAzADIALAAgAG0AcwBjAG8AcgBsAGkAYgBdAF0ALAAgAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAAIAAAAGAgAAAAAAAAAnAQQAAAB0AHkAcABlAAEXAAAAUwB5AHMAdABlAG0ALgBTAHQAcgBpAG4AZwAsACAAbQBzAGMAbwByAGwAaQBiACcBCgAAAFMAeQBtAGIAbwBsAE4AYQBtAGUAAR8AAABfAF8AXwBVAGQAbwBuAFMAaABhAHIAcABCAGUAaABhAHYAaQBvAHUAcgBWAGUAcgBzAGkAbwBuAF8AXwBfACcBBAAAAHQAeQBwAGUAARYAAABTAHkAcwB0AGUAbQAuAEkAbgB0ADMAMgAsACAAbQBzAGMAbwByAGwAaQBiABcBBQAAAFYAYQBsAHUAZQACAAAABwUCLwMAAAABYQAAAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAC4AVQBkAG8AbgBWAGEAcgBpAGEAYgBsAGUAYAAxAFsAWwBVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBHAGEAbQBlAE8AYgBqAGUAYwB0ACwAIABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBDAG8AcgBlAE0AbwBkAHUAbABlAF0AXQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AAwAAAAYCAAAAAAAAACcBBAAAAHQAeQBwAGUAARcAAABTAHkAcwB0AGUAbQAuAFMAdAByAGkAbgBnACwAIABtAHMAYwBvAHIAbABpAGIAJwEKAAAAUwB5AG0AYgBvAGwATgBhAG0AZQABBwAAAGIAdQByAG4AaQBuAGcAJwEEAAAAdAB5AHAAZQABLgAAAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAEcAYQBtAGUATwBiAGoAZQBjAHQALAAgAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAEMAbwByAGUATQBvAGQAdQBsAGUACwEFAAAAVgBhAGwAdQBlAAAAAAAHBQIvBAAAAAFjAAAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ALgBVAGQAbwBuAFYAYQByAGkAYQBiAGwAZQBgADEAWwBbAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAEEAdQBkAGkAbwBTAG8AdQByAGMAZQAsACAAVQBuAGkAdAB5AEUAbgBnAGkAbgBlAC4AQQB1AGQAaQBvAE0AbwBkAHUAbABlAF0AXQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ABAAAAAYCAAAAAAAAACcBBAAAAHQAeQBwAGUAARcAAABTAHkAcwB0AGUAbQAuAFMAdAByAGkAbgBnACwAIABtAHMAYwBvAHIAbABpAGIAJwEKAAAAUwB5AG0AYgBvAGwATgBhAG0AZQABBwAAAGMAcgBhAGMAawBsAGUAJwEEAAAAdAB5AHAAZQABMAAAAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAEEAdQBkAGkAbwBTAG8AdQByAGMAZQAsACAAVQBuAGkAdAB5AEUAbgBnAGkAbgBlAC4AQQB1AGQAaQBvAE0AbwBkAHUAbABlAAsBBQAAAFYAYQBsAHUAZQABAAAABwUHBQcF
+  publicVariablesUnityEngineObjects:
+  - {fileID: 610309848}
+  - {fileID: 1291646466}
+  publicVariablesSerializationDataFormat: 0
+--- !u!114 &260516005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260516002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9130352683484b2439d9c132eee6265f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  serializationData:
+    SerializedFormat: 2
+    SerializedBytes: 
+    ReferencedUnityObjects: []
+    SerializedBytesString: 
+    Prefab: {fileID: 0}
+    PrefabModificationsReferencedUnityObjects: []
+    PrefabModifications: []
+    SerializationNodes: []
+  _udonSharpBackingUdonBehaviour: {fileID: 260516004}
+  burning: {fileID: 610309848}
+  crackle: {fileID: 1291646466}
+--- !u!136 &260516006
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260516002}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.35
+  m_Height: 0.71
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.36, z: 0}
+--- !u!23 &260516007
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260516002}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: dcd25dec34eba6246b2d28d1cf0eedb3, type: 2}
+  - {fileID: 2100000, guid: 8ba255f24d7e50e44aa37e3b6999a76a, type: 2}
+  - {fileID: 2100000, guid: 38005955b4055cf48919c0eff3ea3f75, type: 2}
+  - {fileID: 2100000, guid: 3a4c7a678f1f8d6468e67d43ed92b2e8, type: 2}
+  - {fileID: 2100000, guid: 4870c21b40d39994f9d7a0ea71ccaf00, type: 2}
+  - {fileID: 2100000, guid: b720792effe1aa442b2820d000ec4402, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &260516008
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 260516002}
+  m_Mesh: {fileID: 4300000, guid: d79769a1df589dc48a2ee7042459cbe5, type: 2}
 --- !u!1 &261391867
 GameObject:
   m_ObjectHideFlags: 0
@@ -28274,7 +28637,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 267056650}
-  m_Mesh: {fileID: 4300000, guid: ba99ea781bc4df34f9ddc3b0a9d35b94, type: 2}
+  m_Mesh: {fileID: 4300000, guid: a55f15f50ff43a843a6cdb4a290df1c5, type: 2}
 --- !u!65 &267919450
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -28413,6 +28776,89 @@ Transform:
   - {fileID: 1227215023}
   m_Father: {fileID: 2009130593}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &275755360
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 275755361}
+  - component: {fileID: 275755363}
+  - component: {fileID: 275755362}
+  m_Layer: 0
+  m_Name: VRC_chair_udon
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &275755361
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 275755360}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.70710576, z: -0, w: 0.70710784}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.64, y: 0.64, z: 0.64}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2060580058}
+  m_LocalEulerAnglesHint: {x: 0, y: 90.00001, z: 0}
+--- !u!23 &275755362
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 275755360}
+  m_Enabled: 1
+  m_CastShadows: 2
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 1c987494452b85f4ab4cac3322415907, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 0
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &275755363
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 275755360}
+  m_Mesh: {fileID: 4300008, guid: 70108d78e82c2ec488d6b504865508e0, type: 3}
 --- !u!1 &278002053
 GameObject:
   m_ObjectHideFlags: 0
@@ -34174,6 +34620,11 @@ PrefabInstance:
       propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: c3598b91842d75442a8ff4b03f9b6e88, type: 2}
+    - target: {fileID: 3462826241896827611, guid: 36101fd193046f24d96cb8ca545964a4,
+        type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3462826241896827611, guid: 36101fd193046f24d96cb8ca545964a4,
         type: 3}
       propertyPath: m_StaticEditorFlags
@@ -52517,6 +52968,111 @@ Transform:
     type: 3}
   m_PrefabInstance: {fileID: 485038241}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &485778150
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 485778151}
+  - component: {fileID: 485778154}
+  - component: {fileID: 485778153}
+  - component: {fileID: 485778152}
+  m_Layer: 0
+  m_Name: Sit by the fire
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &485778151
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 485778150}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.333, z: -0.035}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 69360657}
+  - {fileID: 1840147400}
+  - {fileID: 1071678676}
+  m_Father: {fileID: 663337912}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &485778152
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 485778150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45115577ef41a5b4ca741ed302693907, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  interactTextPlacement: {fileID: 0}
+  interactText: "\uBD88\uBA4D \uC758\uC790\uC5D0 \uC549\uAE30"
+  interactTextGO: {fileID: 0}
+  proximity: 1.65
+  OutlineRenderers: []
+  SynchronizePosition: 0
+  AllowCollisionOwnershipTransfer: 1
+  Reliable: 0
+  _syncMethod: 0
+  serializedProgramAsset: {fileID: 11400000, guid: 9c458c1e882e006439d1d7e3dbff54b9,
+    type: 2}
+  programSource: {fileID: 11400000, guid: 4715e20276be3b141a6a216230cab4e9, type: 2}
+  serializedPublicVariablesBytesString: Ai8AAAAAATIAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAFQAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AAAAAAAYBAAAAAAAAACcBBAAAAHQAeQBwAGUAAWgAAABTAHkAcwB0AGUAbQAuAEMAbwBsAGwAZQBjAHQAaQBvAG4AcwAuAEcAZQBuAGUAcgBpAGMALgBMAGkAcwB0AGAAMQBbAFsAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ALgBJAG4AdABlAHIAZgBhAGMAZQBzAC4ASQBVAGQAbwBuAFYAYQByAGkAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AXQBdACwAIABtAHMAYwBvAHIAbABpAGIAAQEJAAAAVgBhAHIAaQBhAGIAbABlAHMALwEAAAABaAAAAFMAeQBzAHQAZQBtAC4AQwBvAGwAbABlAGMAdABpAG8AbgBzAC4ARwBlAG4AZQByAGkAYwAuAEwAaQBzAHQAYAAxAFsAWwBWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAEkAbgB0AGUAcgBmAGEAYwBlAHMALgBJAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlACwAIABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgBdAF0ALAAgAG0AcwBjAG8AcgBsAGkAYgABAAAABgAAAAAAAAAABwUHBQ==
+  publicVariablesUnityEngineObjects: []
+  publicVariablesSerializationDataFormat: 0
+--- !u!65 &485778153
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 485778150}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.55, y: 0.4, z: 0.53}
+  m_Center: {x: 0, y: 0.075, z: 0}
+--- !u!114 &485778154
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 485778150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 1073094524, guid: 661092b4961be7145bfbe56e1e62337b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  PlayerMobility: 1
+  canUseStationFromStation: 1
+  animatorController: {fileID: 0}
+  disableStationExit: 0
+  seated: 1
+  stationEnterPlayerLocation: {fileID: 1840147400}
+  stationExitPlayerLocation: {fileID: 1071678676}
+  controlsObject: {fileID: 0}
 --- !u!1 &486161900
 GameObject:
   m_ObjectHideFlags: 0
@@ -57931,7 +58487,7 @@ PrefabInstance:
         type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4300000, guid: c582fcdd9dff49943ab9392b80d1c375, type: 2}
+      objectReference: {fileID: 4300000, guid: 0049d976945423947b493d10bf2a6f34, type: 2}
     - target: {fileID: 5412375390839039671, guid: 82f73fd54c15ede4389ae346ee254ceb,
         type: 3}
       propertyPath: m_Name
@@ -71536,6 +72092,100 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 569665849}
   m_CullTransparentMesh: 1
+--- !u!1 &569748046
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 569748047}
+  - component: {fileID: 569748048}
+  m_Layer: 0
+  m_Name: Fire glow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &569748047
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 569748046}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.59, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 610309849}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!108 &569748048
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 569748046}
+  m_Enabled: 1
+  serializedVersion: 10
+  m_Type: 2
+  m_Shape: 0
+  m_Color: {r: 1, g: 0.53, b: 0.24, a: 1}
+  m_Intensity: 1.12
+  m_Range: 3.1
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize: 10
+  m_Shadows:
+    m_Type: 0
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294703615
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ShadowRadius: 0
+  m_ShadowAngle: 0
 --- !u!1 &570106157
 GameObject:
   m_ObjectHideFlags: 0
@@ -73663,6 +74313,91 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 606616695}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &610309848
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 610309849}
+  - component: {fileID: 610309851}
+  - component: {fileID: 610309850}
+  m_Layer: 0
+  m_Name: HearthFlameAndGlow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &610309849
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 610309848}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1417147798}
+  - {fileID: 569748047}
+  m_Father: {fileID: 260516003}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &610309850
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 610309848}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 3062e67828d54144d8b6d6566ff215fc, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &610309851
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 610309848}
+  m_Mesh: {fileID: 4300000, guid: c6f55613b01948f45a56551669fbed06, type: 2}
 --- !u!1 &612422418
 GameObject:
   m_ObjectHideFlags: 0
@@ -81354,6 +82089,94 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.045, y: 1.28, z: 0.055}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &663337911
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 663337912}
+  - component: {fileID: 663337914}
+  - component: {fileID: 663337913}
+  m_Layer: 0
+  m_Name: CampChairEast
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &663337912
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 663337911}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.8551508, z: -0, w: 0.51837933}
+  m_LocalPosition: {x: 8.01, y: -0.14, z: 6.21}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 485778151}
+  m_Father: {fileID: 2137932441}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &663337913
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 663337911}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 8ea482d0e5194aa4498ac9f7a36c84f7, type: 2}
+  - {fileID: 2100000, guid: a54f9a5d1699a9b42b2c5e7c13c299b5, type: 2}
+  - {fileID: 2100000, guid: b720792effe1aa442b2820d000ec4402, type: 2}
+  - {fileID: 2100000, guid: d22bbfd6ced5b3b49accf82b38b13504, type: 2}
+  - {fileID: 2100000, guid: 5611ee6f82f1a8840aa7e167d44637d2, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &663337914
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 663337911}
+  m_Mesh: {fileID: 4300000, guid: 8d258c3667b9a314ea624efd865d99a7, type: 2}
 --- !u!1 &671551666
 GameObject:
   m_ObjectHideFlags: 0
@@ -88257,6 +89080,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 788784332}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &791872818
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 791872819}
+  m_Layer: 0
+  m_Name: Seat
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &791872819
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 791872818}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2060580058}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &792138844
 GameObject:
   m_ObjectHideFlags: 0
@@ -107509,6 +108363,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 962631565}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &963054802
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 963054803}
+  m_Layer: 0
+  m_Name: Exit
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &963054803
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 963054802}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.55, y: -0.322, z: 0.04}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2060580058}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &964536466
 GameObject:
   m_ObjectHideFlags: 0
@@ -120324,6 +121209,37 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.64, y: 0.035, z: 1.32}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1071678675
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1071678676}
+  m_Layer: 0
+  m_Name: Exit
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1071678676
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1071678675}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.55, y: -0.322, z: 0.04}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 485778151}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1073038159
 GameObject:
   m_ObjectHideFlags: 0
@@ -127777,7 +128693,7 @@ PrefabInstance:
     - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
         type: 3}
       propertyPath: NetworkIDs.Array.size
-      value: 334
+      value: 337
       objectReference: {fileID: 0}
     - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
         type: 3}
@@ -129453,6 +130369,21 @@ PrefabInstance:
         type: 3}
       propertyPath: NetworkIDs.Array.data[333].ID
       value: 351
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[334].ID
+      value: 352
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[335].ID
+      value: 353
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[336].ID
+      value: 354
       objectReference: {fileID: 0}
     - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
         type: 3}
@@ -133221,6 +134152,21 @@ PrefabInstance:
       objectReference: {fileID: 185007894}
     - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
         type: 3}
+      propertyPath: NetworkIDs.Array.data[334].gameObject
+      value: 
+      objectReference: {fileID: 485778150}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[335].gameObject
+      value: 
+      objectReference: {fileID: 2060580057}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[336].gameObject
+      value: 
+      objectReference: {fileID: 260516002}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
       propertyPath: NetworkIDs.Array.data[0].SerializedTypeNames.Array.size
       value: 1
       objectReference: {fileID: 0}
@@ -134887,6 +135833,21 @@ PrefabInstance:
     - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
         type: 3}
       propertyPath: NetworkIDs.Array.data[333].SerializedTypeNames.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[334].SerializedTypeNames.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[335].SerializedTypeNames.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[336].SerializedTypeNames.Array.size
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
@@ -136922,6 +137883,21 @@ PrefabInstance:
     - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
         type: 3}
       propertyPath: NetworkIDs.Array.data[333].SerializedTypeNames.Array.data[0]
+      value: VRC.Udon.UdonBehaviour
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[334].SerializedTypeNames.Array.data[0]
+      value: VRC.Udon.UdonBehaviour
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[335].SerializedTypeNames.Array.data[0]
+      value: VRC.Udon.UdonBehaviour
+      objectReference: {fileID: 0}
+    - target: {fileID: 6759095419728963412, guid: 8894fa7e4588a5c4fab98453e558847d,
+        type: 3}
+      propertyPath: NetworkIDs.Array.data[336].SerializedTypeNames.Array.data[0]
       value: VRC.Udon.UdonBehaviour
       objectReference: {fileID: 0}
     - target: {fileID: 8464459589408506562, guid: 8894fa7e4588a5c4fab98453e558847d,
@@ -142375,7 +143351,7 @@ MonoBehaviour:
   serializedProgramAsset: {fileID: 11400000, guid: dc7d8969253c12249bc068940834ed91,
     type: 2}
   programSource: {fileID: 11400000, guid: 61fafcae37c09df42b010875e12a2ce4, type: 2}
-  serializedPublicVariablesBytesString: Ai8AAAAAATIAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAFQAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AAAAAAAYBAAAAAAAAACcBBAAAAHQAeQBwAGUAAWgAAABTAHkAcwB0AGUAbQAuAEMAbwBsAGwAZQBjAHQAaQBvAG4AcwAuAEcAZQBuAGUAcgBpAGMALgBMAGkAcwB0AGAAMQBbAFsAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ALgBJAG4AdABlAHIAZgBhAGMAZQBzAC4ASQBVAGQAbwBuAFYAYQByAGkAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AXQBdACwAIABtAHMAYwBvAHIAbABpAGIAAQEJAAAAVgBhAHIAaQBhAGIAbABlAHMALwEAAAABaAAAAFMAeQBzAHQAZQBtAC4AQwBvAGwAbABlAGMAdABpAG8AbgBzAC4ARwBlAG4AZQByAGkAYwAuAEwAaQBzAHQAYAAxAFsAWwBWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAEkAbgB0AGUAcgBmAGEAYwBlAHMALgBJAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlACwAIABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgBdAF0ALAAgAG0AcwBjAG8AcgBsAGkAYgABAAAABhcAAAAAAAAAAi8CAAAAAUkAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAGAAMQBbAFsAUwB5AHMAdABlAG0ALgBJAG4AdAAzADIALAAgAG0AcwBjAG8AcgBsAGkAYgBdAF0ALAAgAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAAIAAAAGAgAAAAAAAAAnAQQAAAB0AHkAcABlAAEXAAAAUwB5AHMAdABlAG0ALgBTAHQAcgBpAG4AZwAsACAAbQBzAGMAbwByAGwAaQBiACcBCgAAAFMAeQBtAGIAbwBsAE4AYQBtAGUAAR8AAABfAF8AXwBVAGQAbwBuAFMAaABhAHIAcABCAGUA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AAAABwUCLwgAAAABZAAAAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAC4AVQBkAG8AbgBWAGEAcgBpAGEAYgBsAGUAYAAxAFsAWwBVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBDAG8AbABsAGkAZABlAHIAWwBdACwAIABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBQAGgAeQBzAGkAYwBzAE0AbwBkAHUAbABlAF0AXQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ACgAAAAYCAAAAAAAAACcBBAAAAHQAeQBwAGUAARcAAABTAHkAcwB0AGUAbQAuAFMAdAByAGkAbgBnACwAIABtAHMAYwBvAHIAbABpAGIAJwEKAAAAUwB5AG0AYgBvAGwATgBhAG0AZQABDQAAAHMAZQBhAHQAQwBvAGwAbABpAGQAZQByAHMAJwEEAAAAdAB5AHAAZQABMQAAAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAEMAbwBsAGwAaQBkAGUAcgBbAF0ALAAgAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAFAAaAB5AHMAaQBjAHMATQBvAGQAdQBsAGUAAQEFAAAAVgBhAGwAdQBlAC8JAAAAATEAAABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBDAG8AbABsAGkAZABlAHIAWwBdACwAIABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBQAGgAeQBzAGkAYwBzAE0AbwBkAHUAbABlAAsAAAAGCAAAAAAAAAAuLi4uLi4uLgcFBwUCLwoAAAABVgAAAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAC4AVQBkAG8AbgBWAGEAcgBpAGEAYgBsAGUAYAAxAFsAWwBVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBVAEkALgBUAGUAeAB0ACwAIABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBVAEkAXQBdACwAIABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAMAAAABgIAAAAAAAAAJwEEAAAAdAB5AHAAZQABFwAAAFMAeQBzAHQAZQBtAC4AUwB0AHIAaQBuAGcALAAgAG0AcwBjAG8AcgBsAGkAYgAnAQoAAABTAHkAbQBiAG8AbABOAGEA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
+  serializedPublicVariablesBytesString: Ai8AAAAAATIAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAFQAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AAAAAAAYBAAAAAAAAACcBBAAAAHQAeQBwAGUAAWgAAABTAHkAcwB0AGUAbQAuAEMAbwBsAGwAZQBjAHQAaQBvAG4AcwAuAEcAZQBuAGUAcgBpAGMALgBMAGkAcwB0AGAAMQBbAFsAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ALgBJAG4AdABlAHIAZgBhAGMAZQBzAC4ASQBVAGQAbwBuAFYAYQByAGkAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AXQBdACwAIABtAHMAYwBvAHIAbABpAGIAAQEJAAAAVgBhAHIAaQBhAGIAbABlAHMALwEAAAABaAAAAFMAeQBzAHQAZQBtAC4AQwBvAGwAbABlAGMAdABpAG8AbgBzAC4ARwBlAG4AZQByAGkAYwAuAEwAaQBzAHQAYAAxAFsAWwBWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAEkAbgB0AGUAcgBmAGEAYwBlAHMALgBJAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlACwAIABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgBdAF0ALAAgAG0AcwBjAG8AcgBsAGkAYgABAAAABhcAAAAAAAAAAi8CAAAAAUkAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAGAAMQBbAFsAUwB5AHMAdABlAG0ALgBJAG4AdAAzADIALAAgAG0AcwBjAG8AcgBsAGkAYgBdAF0ALAAgAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAAIAAAAGAgAAAAAAAAAnAQQAAAB0AHkAcABlAAEXAAAAUwB5AHMAdABlAG0ALgBTAHQAcgBpAG4AZwAsACAAbQBzAGMAbwByAGwAaQBiACcBCgAAAFMAeQBtAGIAbwBsAE4AYQBtAGUAAR8AAABfAF8AXwBVAGQAbwBuAFMAaABhAHIAcABCAGUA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AAAABwUCLwgAAAABZAAAAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAC4AVQBkAG8AbgBWAGEAcgBpAGEAYgBsAGUAYAAxAFsAWwBVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBDAG8AbABsAGkAZABlAHIAWwBdACwAIABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBQAGgAeQBzAGkAYwBzAE0AbwBkAHUAbABlAF0AXQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ACgAAAAYCAAAAAAAAACcBBAAAAHQAeQBwAGUAARcAAABTAHkAcwB0AGUAbQAuAFMAdAByAGkAbgBnACwAIABtAHMAYwBvAHIAbABpAGIAJwEKAAAAUwB5AG0AYgBvAGwATgBhAG0AZQABDQAAAHMAZQBhAHQAQwBvAGwAbABpAGQAZQByAHMAJwEEAAAAdAB5AHAAZQABMQAAAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAEMAbwBsAGwAaQBkAGUAcgBbAF0ALAAgAFUAbgBpAHQAeQBFAG4AZwBpAG4AZQAuAFAAaAB5AHMAaQBjAHMATQBvAGQAdQBsAGUAAQEFAAAAVgBhAGwAdQBlAC8JAAAAATEAAABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBDAG8AbABsAGkAZABlAHIAWwBdACwAIABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBQAGgAeQBzAGkAYwBzAE0AbwBkAHUAbABlAAsAAAAGCAAAAAAAAAAuLi4uLi4uLgcFBwUCLwoAAAABVgAAAFYAUgBDAC4AVQBkAG8AbgAuAEMAbwBtAG0AbwBuAC4AVQBkAG8AbgBWAGEAcgBpAGEAYgBsAGUAYAAxAFsAWwBVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBVAEkALgBUAGUAeAB0ACwAIABVAG4AaQB0AHkARQBuAGcAaQBuAGUALgBVAEkAXQBdACwAIABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAMAAAABgIAAAAAAAAAJwEEAAAAdAB5AHAAZQABFwAAAFMAeQBzAHQAZQBtAC4AUwB0AHIAaQBuAGcALAAgAG0AcwBjAG8AcgBsAGkAYgAnAQoAAABTAHkAbQBiAG8AbABOAGEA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
   publicVariablesUnityEngineObjects:
   - {fileID: 1220199510}
   - {fileID: 154956223}
@@ -142424,6 +143400,12 @@ MonoBehaviour:
   - {fileID: 2100000, guid: e8bf1da70d64daa4d98ecea1da65657a, type: 2}
   - {fileID: 2100000, guid: 651b8cabb6865e743b10ed83de3beade, type: 2}
   - {fileID: 2100000, guid: b7248556de041e34ea44c4d659980ff2, type: 2}
+  - {fileID: 2100000, guid: 38005955b4055cf48919c0eff3ea3f75, type: 2}
+  - {fileID: 2100000, guid: d22bbfd6ced5b3b49accf82b38b13504, type: 2}
+  - {fileID: 2100000, guid: 4870c21b40d39994f9d7a0ea71ccaf00, type: 2}
+  - {fileID: 2100000, guid: 3062e67828d54144d8b6d6566ff215fc, type: 2}
+  - {fileID: 2100000, guid: 8ea482d0e5194aa4498ac9f7a36c84f7, type: 2}
+  - {fileID: 2100000, guid: e8a81758e80856b45a551c195e9384af, type: 2}
   - {fileID: 2100000, guid: 0eecfd1e9f4a0a342a291886b0e59e7c, type: 2}
   - {fileID: 2100000, guid: 9fc482a0454f74d47a176f73cc06cc09, type: 2}
   - {fileID: 2100000, guid: 1e94e61794fd1724db59c158bd0423f5, type: 2}
@@ -143143,6 +144125,12 @@ MonoBehaviour:
   - {fileID: 2100000, guid: e8bf1da70d64daa4d98ecea1da65657a, type: 2}
   - {fileID: 2100000, guid: 651b8cabb6865e743b10ed83de3beade, type: 2}
   - {fileID: 2100000, guid: b7248556de041e34ea44c4d659980ff2, type: 2}
+  - {fileID: 2100000, guid: 38005955b4055cf48919c0eff3ea3f75, type: 2}
+  - {fileID: 2100000, guid: d22bbfd6ced5b3b49accf82b38b13504, type: 2}
+  - {fileID: 2100000, guid: 4870c21b40d39994f9d7a0ea71ccaf00, type: 2}
+  - {fileID: 2100000, guid: 3062e67828d54144d8b6d6566ff215fc, type: 2}
+  - {fileID: 2100000, guid: 8ea482d0e5194aa4498ac9f7a36c84f7, type: 2}
+  - {fileID: 2100000, guid: e8a81758e80856b45a551c195e9384af, type: 2}
   - {fileID: 2100000, guid: 0eecfd1e9f4a0a342a291886b0e59e7c, type: 2}
   - {fileID: 2100000, guid: 9fc482a0454f74d47a176f73cc06cc09, type: 2}
   - {fileID: 2100000, guid: 1e94e61794fd1724db59c158bd0423f5, type: 2}
@@ -143496,6 +144484,12 @@ MonoBehaviour:
   - {r: 0.13999996, g: 0.25999996, b: 0.24999997, a: 1}
   - {r: 1, g: 1, b: 1, a: 1}
   - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 0.13999996, g: 0.14499995, b: 0.14699996, a: 1}
+  - {r: 0.19599995, g: 0.21899995, b: 0.16999996, a: 1}
+  - {r: 0.13999996, g: 0.111999966, b: 0.09099997, a: 1}
+  - {r: 0.47999996, g: 0.11799998, b: 0.015, a: 1}
+  - {r: 0.32999998, g: 0.39999998, b: 0.28999996, a: 1}
+  - {r: 0.71, g: 0.63, b: 0.47999996, a: 1}
   - {r: 0.47999996, g: 0.35999998, b: 0.22999996, a: 1}
   - {r: 0.43999997, g: 0.52, b: 0.41999996, a: 1}
   - {r: 0.27999997, g: 0.29999998, b: 0.29999998, a: 1}
@@ -151615,6 +152609,134 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 6.48, y: 0.1, z: 5.6}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1291646464
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1291646465}
+  - component: {fileID: 1291646466}
+  m_Layer: 0
+  m_Name: Local crackle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1291646465
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1291646464}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.38, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 260516003}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &1291646466
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1291646464}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 8300000, guid: b5571657e122c1640a23fc0587197712, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0.42
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 0.7
+  MaxDistance: 4.1
+  Pan2D: 0
+  rolloffMode: 1
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &1292876364
 GameObject:
   m_ObjectHideFlags: 0
@@ -157725,6 +158847,89 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 225, y: 45}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &1417147797
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1417147798}
+  - component: {fileID: 1417147800}
+  - component: {fileID: 1417147799}
+  m_Layer: 0
+  m_Name: Moving flames
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1417147798
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1417147797}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 610309849}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &1417147799
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1417147797}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a058d518c757c874ba3ab3ed22255b02, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &1417147800
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1417147797}
+  m_Mesh: {fileID: 4300000, guid: 6e26dcaeff36abf43b0d53fe6be37279, type: 2}
 --- !u!1 &1421345257
 GameObject:
   m_ObjectHideFlags: 0
@@ -177990,7 +179195,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1591894056}
-  m_Mesh: {fileID: 4300000, guid: ebc192ace09d9b44bbd35a08cef2deaf, type: 2}
+  m_Mesh: {fileID: 4300000, guid: b48f7c8f69ee8a14ab19c074351a472f, type: 2}
 --- !u!65 &1593875138
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -207263,6 +208468,111 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1745299544}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1746719339
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1746719340}
+  - component: {fileID: 1746719343}
+  - component: {fileID: 1746719342}
+  - component: {fileID: 1746719341}
+  m_Layer: 0
+  m_Name: CampGravel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1746719340
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1746719339}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 6.6475, y: -0.255, z: 4.2385}
+  m_LocalScale: {x: 3.775, y: 0.23, z: 5.403}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2137932441}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &1746719341
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1746719339}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 9d74ad7234e2f1a4cbeb109748aa8260, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1746719342
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1746719339}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!33 &1746719343
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1746719339}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &1746945011
 GameObject:
   m_ObjectHideFlags: 0
@@ -211883,6 +213193,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1839747817}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1840147399
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1840147400}
+  m_Layer: 0
+  m_Name: Seat
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1840147400
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1840147399}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 485778151}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1842383729
 GameObject:
   m_ObjectHideFlags: 0
@@ -250153,6 +251494,111 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.86, y: 1.14, z: 0.76}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &2060580057
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2060580058}
+  - component: {fileID: 2060580061}
+  - component: {fileID: 2060580060}
+  - component: {fileID: 2060580059}
+  m_Layer: 0
+  m_Name: Sit by the fire
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2060580058
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2060580057}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.333, z: -0.035}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 275755361}
+  - {fileID: 791872819}
+  - {fileID: 963054803}
+  m_Father: {fileID: 2068932302}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2060580059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2060580057}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45115577ef41a5b4ca741ed302693907, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  interactTextPlacement: {fileID: 0}
+  interactText: "\uBD88\uBA4D \uC758\uC790\uC5D0 \uC549\uAE30"
+  interactTextGO: {fileID: 0}
+  proximity: 1.65
+  OutlineRenderers: []
+  SynchronizePosition: 0
+  AllowCollisionOwnershipTransfer: 1
+  Reliable: 0
+  _syncMethod: 0
+  serializedProgramAsset: {fileID: 11400000, guid: 9c458c1e882e006439d1d7e3dbff54b9,
+    type: 2}
+  programSource: {fileID: 11400000, guid: 4715e20276be3b141a6a216230cab4e9, type: 2}
+  serializedPublicVariablesBytesString: Ai8AAAAAATIAAABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlAFQAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AAAAAAAYBAAAAAAAAACcBBAAAAHQAeQBwAGUAAWgAAABTAHkAcwB0AGUAbQAuAEMAbwBsAGwAZQBjAHQAaQBvAG4AcwAuAEcAZQBuAGUAcgBpAGMALgBMAGkAcwB0AGAAMQBbAFsAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4ALgBJAG4AdABlAHIAZgBhAGMAZQBzAC4ASQBVAGQAbwBuAFYAYQByAGkAYQBiAGwAZQAsACAAVgBSAEMALgBVAGQAbwBuAC4AQwBvAG0AbQBvAG4AXQBdACwAIABtAHMAYwBvAHIAbABpAGIAAQEJAAAAVgBhAHIAaQBhAGIAbABlAHMALwEAAAABaAAAAFMAeQBzAHQAZQBtAC4AQwBvAGwAbABlAGMAdABpAG8AbgBzAC4ARwBlAG4AZQByAGkAYwAuAEwAaQBzAHQAYAAxAFsAWwBWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgAuAEkAbgB0AGUAcgBmAGEAYwBlAHMALgBJAFUAZABvAG4AVgBhAHIAaQBhAGIAbABlACwAIABWAFIAQwAuAFUAZABvAG4ALgBDAG8AbQBtAG8AbgBdAF0ALAAgAG0AcwBjAG8AcgBsAGkAYgABAAAABgAAAAAAAAAABwUHBQ==
+  publicVariablesUnityEngineObjects: []
+  publicVariablesSerializationDataFormat: 0
+--- !u!65 &2060580060
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2060580057}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.55, y: 0.4, z: 0.53}
+  m_Center: {x: 0, y: 0.075, z: 0}
+--- !u!114 &2060580061
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2060580057}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 1073094524, guid: 661092b4961be7145bfbe56e1e62337b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  PlayerMobility: 1
+  canUseStationFromStation: 1
+  animatorController: {fileID: 0}
+  disableStationExit: 0
+  seated: 1
+  stationEnterPlayerLocation: {fileID: 791872819}
+  stationExitPlayerLocation: {fileID: 963054803}
+  controlsObject: {fileID: 0}
 --- !u!1 &2061704605
 GameObject:
   m_ObjectHideFlags: 0
@@ -250708,6 +252154,94 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2067369176}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &2068932301
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2068932302}
+  - component: {fileID: 2068932304}
+  - component: {fileID: 2068932303}
+  m_Layer: 0
+  m_Name: CampChairWest
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2068932302
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2068932301}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.5147848, z: -0, w: 0.8573194}
+  m_LocalPosition: {x: 5.32, y: -0.14, z: 4.79}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2060580058}
+  m_Father: {fileID: 2137932441}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &2068932303
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2068932301}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: e8a81758e80856b45a551c195e9384af, type: 2}
+  - {fileID: 2100000, guid: a54f9a5d1699a9b42b2c5e7c13c299b5, type: 2}
+  - {fileID: 2100000, guid: b720792effe1aa442b2820d000ec4402, type: 2}
+  - {fileID: 2100000, guid: d22bbfd6ced5b3b49accf82b38b13504, type: 2}
+  - {fileID: 2100000, guid: 5611ee6f82f1a8840aa7e167d44637d2, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &2068932304
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2068932301}
+  m_Mesh: {fileID: 4300000, guid: d7ee893cf4c478b468edd82c0b391c5d, type: 2}
 --- !u!1 &2069077205
 GameObject:
   m_ObjectHideFlags: 0
@@ -259774,6 +261308,11 @@ Transform:
   - {fileID: 214281849}
   - {fileID: 1090150988}
   - {fileID: 1412044012}
+  - {fileID: 1746719340}
+  - {fileID: 53232839}
+  - {fileID: 260516003}
+  - {fileID: 2068932302}
+  - {fileID: 663337912}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2139404424
