@@ -20,13 +20,13 @@ namespace JejuCozyLoft.Editor
                         ring[i]=V(r*Mathf.Cos(a),heights[j]+(irregular?.0013f*Mathf.Sin(3*a)*r/.095f:0),r*Mathf.Sin(a));
                     }rings.Add(ring);
                 }
-                var mesh=RingSurface(rings);
+                var mesh=RingSurface(rings,name!="GoldenTop",name!="AiryEdge");
                 if(planar){var v=mesh.vertices;var uv=mesh.uv;for(int i=0;i<v.Length;i++)uv[i]=new Vector2(.5f+v[i].x/.202f,.5f+v[i].z/.202f);mesh.uv=uv;}
                 var part=New(name,plate.position,plate);part.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;part.gameObject.AddComponent<MeshRenderer>().sharedMaterial=m;
             }
             Dish("GlazedPlate",new[]{.070f,.076f,.124f,.129f,.127f,.112f,.092f,.001f},new[]{0,.002f,.010f,.016f,.019f,.017f,.010f,.010f},glaze,false,false);
             Dish("AiryEdge",new[]{.078f,.093f,.099f,.100f,.097f},new[]{.0105f,.014f,.019f,.029f,.034f},crumb,true,false);
-            Dish("GoldenTop",new[]{.0974f,.091f,.061f,.029f,.001f},new[]{.033f,.036f,.0385f,.0395f,.0396f},toast,true,true);
+            Dish("GoldenTop",new[]{.097f,.091f,.061f,.029f,.001f},new[]{.034f,.036f,.0385f,.0395f,.0396f},toast,true,true);
             BakeDetailGroup(plate);
             var steam=Object.Instantiate(T("CoilSmokeAtEmber").gameObject,plate).GetComponent<ParticleSystem>();
             steam.name="GriddleSteam";steam.transform.localPosition=V(0,.040f,0);
@@ -35,8 +35,8 @@ namespace JejuCozyLoft.Editor
             main.startSize=new ParticleSystem.MinMaxCurve(.014f,.029f);main.startColor=new Color(.95f,.94f,.90f,.23f);main.simulationSpace=ParticleSystemSimulationSpace.Local;main.maxParticles=12;
             var shape=steam.shape;shape.enabled=true;shape.shapeType=ParticleSystemShapeType.Sphere;shape.radius=.034f;
             var emission=steam.emission;emission.enabled=true;emission.rateOverTime=4.2f;
-            var vel=steam.velocityOverLifetime;vel.space=ParticleSystemSimulationSpace.Local;vel.y=.095f;vel.x=.011f;vel.z=.002f;
-            var n=steam.noise;n.strength=.016f;n.frequency=1.15f;steam.gameObject.SetActive(true);Record(steam);
+            var vel=steam.velocityOverLifetime;vel.enabled=true;vel.space=ParticleSystemSimulationSpace.Local;vel.y=.095f;vel.x=.011f;vel.z=.002f;
+            var n=steam.noise;n.enabled=true;n.strength=.016f;n.frequency=1.15f;steam.gameObject.SetActive(true);Record(steam);
         }
     }
 }

@@ -7,7 +7,7 @@ namespace JejuCozyLoft.Editor
     public static partial class JejuGuestLayout
     {
         // Ring profiles run bottom to top. A stitched seam keeps the normal continuous across the UV wrap.
-        static Mesh RingSurface(List<Vector3[]> rings)
+        static Mesh RingSurface(List<Vector3[]> rings, bool bottomCap=true, bool topCap=true)
         {
             int sides=rings[0].Length;
             var vertices=new List<Vector3>();var uv=new List<Vector2>();var faces=new List<int>();
@@ -19,7 +19,8 @@ namespace JejuCozyLoft.Editor
             }
             for(int i=1;i<sides-1;i++){
                 int top=(rings.Count-1)*(sides+1);
-                faces.AddRange(new[]{0,i,i+1,top,top+i+1,top+i});
+                if(bottomCap)faces.AddRange(new[]{0,i,i+1});
+                if(topCap)faces.AddRange(new[]{top,top+i+1,top+i});
             }
             var mesh=new Mesh();mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(faces,0);mesh.RecalculateNormals();
             var normals=mesh.normals;

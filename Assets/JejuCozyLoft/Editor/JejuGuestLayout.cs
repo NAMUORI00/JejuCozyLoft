@@ -33,6 +33,8 @@ public static partial class JejuGuestLayout
         changed |= FinishEntryAndFruit();
         changed |= FinishCoastParking();
         changed |= FitStudioWallAndMicrophone();
+        changed |= FitRangeFlashing();
+        changed |= AlignSportageAxles();
         changed |= FitEntryApproach();
         changed |= PlaceStylerKeepsake();
         changed |= BindWorldPalette();
@@ -470,4 +472,3 @@ public static partial class JejuGuestLayout
     }
 }
 }
-

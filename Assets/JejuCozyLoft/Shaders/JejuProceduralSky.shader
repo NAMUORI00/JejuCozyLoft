@@ -199,9 +199,9 @@ Shader "Custom/JejuProceduralSky"
                     float channel = -.36 + .12*(p.y-.30) + .027*sin(39*p.y) + .009*sin(93*p.y);
                     float width = max(fwidth(p.x),.0014);
                     float fork = channel + .27*(.33-p.y);
-                    float line = (1-smoothstep(width,width*2.6,abs(p.x-channel)))*smoothstep(.045,.15,p.y)*(1-smoothstep(.47,.54,p.y));
-                    line += .46*(1-smoothstep(width,width*2.2,abs(p.x-fork)))*smoothstep(.16,.23,p.y)*(1-smoothstep(.32,.34,p.y));
-                    finalSky += fixed3(.73,.82,1)*_DistantLightning*(coastalSheet + line);
+                    float boltIntensity = (1-smoothstep(width,width*2.6,abs(p.x-channel)))*smoothstep(.045,.15,p.y)*(1-smoothstep(.47,.54,p.y));
+                    boltIntensity += .46*(1-smoothstep(width,width*2.2,abs(p.x-fork)))*smoothstep(.16,.23,p.y)*(1-smoothstep(.32,.34,p.y));
+                    finalSky += fixed3(.73,.82,1)*_DistantLightning*(coastalSheet + boltIntensity);
                 }
                 return fixed4(saturate(finalSky), 1.0);
             }
