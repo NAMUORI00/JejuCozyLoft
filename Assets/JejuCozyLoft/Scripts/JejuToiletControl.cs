@@ -14,6 +14,8 @@ namespace JejuCozyLoft
         [UdonSynced] private int started;
         private int heard;
         private float angle;
+        private float restingWaterY;
+        private void Start() { if (bowlWater != null) restingWaterY = bowlWater.localPosition.y; }
         public override void Interact()
         {
             if (!Utilities.IsValid(Networking.LocalPlayer)) return;
@@ -41,7 +43,7 @@ namespace JejuCozyLoft
                     if (flushAudio != null && t >= 0f && t < .9f) { flushAudio.time=t; flushAudio.Play(); }
                 }
                 float drop = t >= 0f && t < 4.3f ? Mathf.Min(Mathf.Clamp01(t/.8f),Mathf.Clamp01((4.3f-t)/2.6f)) : 0f;
-                var pos = bowlWater.localPosition; pos.y=.286f-.062f*drop;bowlWater.localPosition=pos;
+                var pos = bowlWater.localPosition; pos.y=restingWaterY-.062f*drop;bowlWater.localPosition=pos;
             }
         }
     }

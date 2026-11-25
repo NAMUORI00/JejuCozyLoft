@@ -9,6 +9,34 @@ namespace JejuCozyLoft
         public AudioLowPassFilter[] lowpass;
         public AudioReverbFilter[] gain;
         public JejuDoorController bathDoor, entryDoor, slidingDoor, terraceDoor;
+        public Transform microphoneCapsule;
+        public Vector3 chairCenter, microphoneAxis;
+        private VRCPlayerApi[] speakers = new VRCPlayerApi[100];
+        private VRCPlayerApi amplified;
+        private float previousGain, voiceCheck;
+        private void UpdateDeskVoice(){
+            if(microphoneCapsule==null || Time.time<voiceCheck)return;
+            voiceCheck=Time.time+.35f;
+            int count=VRCPlayerApi.GetPlayerCount();
+            if(count>speakers.Length)speakers=new VRCPlayerApi[count];
+            VRCPlayerApi.GetPlayers(speakers);
+            VRCPlayerApi nearest=null;float best=2f;
+            for(int i=0;i<count;i++){
+                var p=speakers[i];if(!Utilities.IsValid(p)||p.isLocal)continue;
+                var head=p.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+                Vector3 offset=head-microphoneCapsule.position;
+                Vector3 seat=head-chairCenter;
+                if(seat.x*seat.x+seat.z*seat.z>.50f*.50f || seat.y<.12f || seat.y>1.38f ||
+                    offset.sqrMagnitude>.92f*.92f || Vector3.Dot(offset.normalized,microphoneAxis)<.10f)continue;
+                if(offset.sqrMagnitude<best){best=offset.sqrMagnitude;nearest=p;}
+            }
+            if(amplified==nearest)return;
+            if(Utilities.IsValid(amplified))amplified.SetVoiceGain(previousGain);
+            amplified=nearest;
+            if(Utilities.IsValid(nearest)){
+                previousGain=nearest.GetVoiceGain();nearest.SetVoiceGain(Mathf.Min(24f,previousGain+3f));
+            }
+        }
         private float[] blend;
         private float nextCheck,lastCheck;
         private void Start(){blend=new float[lowpass.Length];}
@@ -29,6 +57,7 @@ namespace JejuCozyLoft
             if(Time.time<nextCheck || blend==null || !Utilities.IsValid(Networking.LocalPlayer))return;
             float dt=Time.time-lastCheck;lastCheck=Time.time;nextCheck=Time.time+.10f;
             Vector3 listener=Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+            UpdateDeskVoice();
             var a=Rooms(listener);float house=Inside(listener);
             for(int i=0;i<lowpass.Length;i++){
                 var filter=lowpass[i];if(filter==null||gain[i]==null)continue;

@@ -46,7 +46,7 @@ Shader "Jeju/InlandLandscape"
                 v2f o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 // Separate thin glazing from its coplanar facade only, before depth testing.
                 float4 pos=v.vertex;
-                if (_Glazing>.5) pos.xyz += v.normal*.012 / max(length(mul((float3x3)unity_ObjectToWorld,v.normal)),.0001);
+                // Window and lining positions are separated in the actual facade mesh.
                 o.pos=UnityObjectToClipPos(pos); o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
                 o.normal=UnityObjectToWorldNormal(v.normal);o.uv=TRANSFORM_TEX(v.uv,_MainTex);
                 TRANSFER_SHADOW(o);UNITY_TRANSFER_FOG(o,o.pos);return o;
@@ -143,6 +143,7 @@ Shader "Jeju/InlandLandscape"
                     float right=step(_Pane.x,i.world.x);
                     float center=_Pane.x+lerp(-.22,.19,right)*_Pane.y;
                     float2 uv=saturate(float2((i.world.x-center)/(lerp(.28,.22,right)*_Pane.y)+.5,(i.world.y-1.46)/1.13+.5));
+                    if(abs(n.x)>.65) uv=saturate(i.uv);
                     float pane=fmod(_Pane.z+right,4);
                     float2 tile=float2(fmod(pane,2),1-floor(pane*.5));
                     float3 glass=tex2Dbias(_MainTex,float4((tile+lerp(.022,.978,uv))*.5,0,.8)).rgb;

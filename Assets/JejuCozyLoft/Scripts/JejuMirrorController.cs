@@ -72,16 +72,39 @@ namespace JejuCozyLoft
         public Slider opacitySlider;
         public Text opacityReadout;
         public Renderer[] adjustableViews;
+        public bool proximityMenu;
+        public bool separateWallMenus;
+        private int preferredMode = 2;
+        private bool inRange;
+        private void SelectPhysicalMode(int mode)
+        {
+            preferredMode = mode;
+            UpdateLabels(mode==0?"꺼짐":mode==1?"LQ":mode==2?"HQ":"컷아웃");
+            UpdatePhysicalMirror();
+        }
+        private void UpdatePhysicalMirror()
+        {
+            var player = VRC.SDKBase.Networking.LocalPlayer;
+            if (!VRC.SDKBase.Utilities.IsValid(player) || mirrorHQ == null) return;
+            var head = player.GetTrackingData(VRC.SDKBase.VRCPlayerApi.TrackingDataType.Head).position;
+            var delta = head - mirrorHQ.transform.position;
+            float distance = inRange ? 2.30f : 2f;
+            inRange = delta.sqrMagnitude < distance*distance && Vector3.Dot(delta, -mirrorHQ.transform.forward) > -.05f;
+            if (mirrorLQ.activeSelf != (inRange && preferredMode==1)) mirrorLQ.SetActive(inRange && preferredMode==1);
+            if (mirrorHQ.activeSelf != (inRange && preferredMode==2)) mirrorHQ.SetActive(inRange && preferredMode==2);
+            if (mirrorCutout.activeSelf != (inRange && preferredMode==3)) mirrorCutout.SetActive(inRange && preferredMode==3);
+        }
         private float nextRangeCheck;
         private void Update()
         {
-            if (!defaultFullLength || Time.unscaledTime < nextRangeCheck) return;
+            if ((!proximityMenu && (!defaultFullLength || separateWallMenus)) || Time.unscaledTime < nextRangeCheck) return;
             nextRangeCheck = Time.unscaledTime + .22f;
+            if (proximityMenu) { UpdatePhysicalMirror(); return; }
             RestoreDefaultIfIdle();
         }
         public void RestoreDefaultIfIdle()
         {
-            if (!defaultFullLength || mirrorHQ == null) return;
+            if (separateWallMenus || !defaultFullLength || mirrorHQ == null) return;
             if (mirrorLQ != null && mirrorLQ.activeSelf) mirrorLQ.SetActive(false);
             var player = VRC.SDKBase.Networking.LocalPlayer;
             if (!VRC.SDKBase.Utilities.IsValid(player)) return;
@@ -109,6 +132,7 @@ namespace JejuCozyLoft
 
         public void SetMirrorOff()
         {
+            if (proximityMenu) { SelectPhysicalMode(0); return; }
             SuspendViews();
             RestoreDefaultIfIdle();
             if(otherMirror!=null)otherMirror.RestoreDefaultIfIdle();
@@ -122,14 +146,14 @@ namespace JejuCozyLoft
             if (sharedTVMirror != null && linkedViewActive) sharedTVMirror.ClearLinkedMirror();
             if(bedMirror!=null)bedMirror.SetActive(false);
             if(bedMirrorLabel!=null)bedMirrorLabel.text="천장 거울 · 꺼짐";
-            if(vanityMirror!=null)vanityMirror.SetActive(false);
+            if(!separateWallMenus && vanityMirror!=null)vanityMirror.SetActive(false);
             if(tvWideLQ!=null)tvWideLQ.SetActive(false);
             if(tvWideHQ!=null)tvWideHQ.SetActive(false);
             if(tvWideTransparent!=null)tvWideTransparent.SetActive(false);
             if(tvWideStatus!=null)tvWideStatus.text="TV 앞 거울 · 꺼짐";
-            if (mirrorLQ != null) mirrorLQ.SetActive(false);
+            if (!separateWallMenus && mirrorLQ != null) mirrorLQ.SetActive(false);
             if (!defaultFullLength && mirrorHQ != null) mirrorHQ.SetActive(false);
-            if (mirrorCutout != null) mirrorCutout.SetActive(false);
+            if (!separateWallMenus && mirrorCutout != null) mirrorCutout.SetActive(false);
             if (carpetMirror != null) carpetMirror.SetActive(false);
             if (wovenRug != null) wovenRug.enabled = true;
             if (televisionFeed != null) televisionFeed.SetActive(false);
@@ -162,9 +186,9 @@ namespace JejuCozyLoft
                 UpdateLabels("거울 · 꺼짐");
             }
         }
-        public void SetMirrorLQ() { if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideLQ(); else SelectView(mirrorLQ,"거울 · 기본"); }
-        public void SetMirrorHQ() { if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideHQ(); else SelectView(mirrorHQ,"거울 · 고화질"); }
-        public void SetMirrorCutout() { if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideTransparent(); else SelectView(mirrorCutout,"거울 · 아바타"); }
+        public void SetMirrorLQ() { if(proximityMenu){SelectPhysicalMode(1);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideLQ(); else SelectView(mirrorLQ,"거울 · 기본"); }
+        public void SetMirrorHQ() { if(proximityMenu){SelectPhysicalMode(2);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideHQ(); else SelectView(mirrorHQ,"거울 · 고화질"); }
+        public void SetMirrorCutout() { if(proximityMenu){SelectPhysicalMode(3);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideTransparent(); else SelectView(mirrorCutout,"거울 · 아바타"); }
         private void SelectTVMirror(GameObject view,string label)
         {
             SelectView(view,label);

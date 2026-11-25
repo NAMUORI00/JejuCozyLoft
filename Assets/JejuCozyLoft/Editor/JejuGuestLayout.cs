@@ -17,6 +17,28 @@ public static partial class JejuGuestLayout
     const string F=A+"GuestFixtures/";
     static Transform root;
     static Transform[] original;
+    static bool FinishHouseRevision()
+    {
+        bool changed = FitUpperRoomInteraction();
+        changed |= FitRidgeWindows();
+        changed |= FitDeskPower();
+        changed |= SeatBathroomFixture();
+        changed |= FitPenStations();
+        changed |= FitWallMirrors();
+        changed |= FitHouseClocks();
+        changed |= FitDoorStay();
+        changed |= FitConsolePortraits();
+        changed |= CloseSpeakerCabinets();
+        changed |= FinishVillageRevision();
+        changed |= FinishEntryAndFruit();
+        changed |= FinishCoastParking();
+        changed |= FitStudioWallAndMicrophone();
+        changed |= FitEntryApproach();
+        changed |= PlaceStylerKeepsake();
+        changed |= BindWorldPalette();
+        changed |= FitFixtureNetworkIds();
+        return changed;
+    }
     static Transform T(string name) => original.FirstOrDefault(t=>t && t.name==name) ?? root.GetComponentsInChildren<Transform>(true).First(t=>t.name==name);
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     static void Record(Object o){EditorUtility.SetDirty(o);if(PrefabUtility.IsPartOfPrefabInstance(o))PrefabUtility.RecordPrefabInstancePropertyModifications(o);}
@@ -434,10 +456,10 @@ public static partial class JejuGuestLayout
     {
         original=scene.GetRootGameObjects().SelectMany(o=>o.GetComponentsInChildren<Transform>(true)).ToArray();
         var existing=original.FirstOrDefault(t=>t.name=="GuestHouseFixtures");
-        if(existing){root=existing;bool changed=ApplyAnnexAndShipping();changed=FillInlandBlock()||changed;changed=FitWallConsole(scene)||changed;changed=SeparateWindowLining()||changed;changed=PlantCoastalGrove()||changed;changed=LightVillageWindows(scene)||changed;changed=BuildLaneCafe(scene)||changed;changed=PlantLaneVerges(scene)||changed;changed=FinishExteriorGround(scene)||changed;changed=FinishStreetDetails(scene)||changed;changed=FitLoftTextiles()||changed;changed=FitAvatarViews(scene)||changed;changed=FitSpringVillage(scene)||changed;changed=FinishSmallSurfaces()||changed;changed=FitKitchenDining(scene)||changed;changed=FitExteriorServices(scene)||changed;changed=FitMirrorControls(scene)||changed;changed=FitStreetAndBench(scene)||changed;changed=FitHideoutAndControls()||changed;changed=FinishShowerAndWindow()||changed;changed=FinishStreetAndLivingDetails(scene)||changed;if(changed)EditorSceneManager.MarkSceneDirty(scene);return;}
+        if(existing){root=existing;bool changed=ApplyAnnexAndShipping();changed=FillInlandBlock()||changed;changed=FitWallConsole(scene)||changed;changed=SeparateWindowLining()||changed;changed=PlantCoastalGrove()||changed;changed=LightVillageWindows(scene)||changed;changed=BuildLaneCafe(scene)||changed;changed=PlantLaneVerges(scene)||changed;changed=FinishExteriorGround(scene)||changed;changed=FinishStreetDetails(scene)||changed;changed=FitLoftTextiles()||changed;changed=FitAvatarViews(scene)||changed;changed=FitSpringVillage(scene)||changed;changed=FinishSmallSurfaces()||changed;changed=FitKitchenDining(scene)||changed;changed=FitExteriorServices(scene)||changed;changed=FitMirrorControls(scene)||changed;changed=FitStreetAndBench(scene)||changed;changed=FitHideoutAndControls()||changed;changed=FinishShowerAndWindow()||changed;changed=FinishStreetAndLivingDetails(scene)||changed;changed=FinishHouseRevision()||changed;if(changed)EditorSceneManager.MarkSceneDirty(scene);return;}
         root=new GameObject("GuestHouseFixtures").transform;
         foreach(var t in original.Where(t=>t && (t.name.StartsWith("Seat_")||t.name=="Btn_ToggleSeats")).ToArray())Object.DestroyImmediate(t.gameObject);
-        Fixtures();Views();WideViews();Rails();Entrance();Outside();Street();KitchenSoundsAndWeather();FinishMovingMeshes(scene);SealJunctions();ExtendVillage();ApplyAnnexAndShipping();FillInlandBlock();FitWallConsole(scene);SeparateWindowLining();PlantCoastalGrove();LightVillageWindows(scene);BuildLaneCafe(scene);PlantLaneVerges(scene);FinishExteriorGround(scene);FinishStreetDetails(scene);FitLoftTextiles();FitAvatarViews(scene);FitSpringVillage(scene);FinishSmallSurfaces();FitKitchenDining(scene);FitExteriorServices(scene);FitMirrorControls(scene);FitStreetAndBench(scene);FitHideoutAndControls();FinishShowerAndWindow();FinishStreetAndLivingDetails(scene);
+        Fixtures();Views();WideViews();Rails();Entrance();Outside();Street();KitchenSoundsAndWeather();FinishMovingMeshes(scene);SealJunctions();ExtendVillage();ApplyAnnexAndShipping();FillInlandBlock();FitWallConsole(scene);SeparateWindowLining();PlantCoastalGrove();LightVillageWindows(scene);BuildLaneCafe(scene);PlantLaneVerges(scene);FinishExteriorGround(scene);FinishStreetDetails(scene);FitLoftTextiles();FitAvatarViews(scene);FitSpringVillage(scene);FinishSmallSurfaces();FitKitchenDining(scene);FitExteriorServices(scene);FitMirrorControls(scene);FitStreetAndBench(scene);FitHideoutAndControls();FinishShowerAndWindow();FinishStreetAndLivingDetails(scene);FinishHouseRevision();
         AssetDatabase.SaveAssets();EditorSceneManager.MarkSceneDirty(scene);
     }
     public static void UpgradeSaved()

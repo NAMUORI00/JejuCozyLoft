@@ -29,6 +29,9 @@ namespace JejuCozyLoft
         public Yamadev.YamaStream.Controller videoPlayer;
         public JejuMirrorController livingMirror;
         public GameObject defaultGrade;
+        public Material[] gradedWorldMaterials;
+        public Color[] worldBaseColors;
+        private int appliedGrade = -1;
         private bool effectsOn = true, musicOn = true;
         private bool movieLoaded;
         private bool loadingVideo;
@@ -157,45 +160,8 @@ namespace JejuCozyLoft
                 timeWeatherController.SetInteriorLampsEnabled(_lampsEnabled);
             }
 
-            bool hasFilter = _filterMode > 0;
-            if (defaultGrade != null) defaultGrade.SetActive(true);
-            if (timeWeatherController != null) timeWeatherController.SetViewingTint(0);
+            ApplyWorldPalette();
             ApplySoundSwitches();
-            if (filterVolumes != null && filterVolumes.Length > 0)
-            {
-                for (int i = 0; i < filterVolumes.Length; i++)
-                {
-                    if (filterVolumes[i] != null)
-                    {
-                        filterVolumes[i].SetActive(_filterMode == (i + 1));
-                    }
-                }
-            }
-            else if (pcPostProcessObject != null)
-            {
-                pcPostProcessObject.SetActive(hasFilter);
-            }
-
-            if (sunLightComfortObject != null)
-            {
-                sunLightComfortObject.SetActive(!hasFilter);
-            }
-
-            if (sunLightHighSpecObject != null)
-            {
-                sunLightHighSpecObject.SetActive(hasFilter);
-            }
-
-            if (pcPhotoAccentObjects != null)
-            {
-                for (int i = 0; i < pcPhotoAccentObjects.Length; i++)
-                {
-                    if (pcPhotoAccentObjects[i] != null)
-                    {
-                        pcPhotoAccentObjects[i].SetActive(hasFilter);
-                    }
-                }
-            }
 
             float bgmVol = 0.16f;
             float rainScale = 0.65f;
@@ -237,6 +203,26 @@ namespace JejuCozyLoft
 
             UpdateComfortText();
         }
+        private void ApplyWorldPalette()
+        {
+            if (appliedGrade == _filterMode || gradedWorldMaterials == null || worldBaseColors == null) return;
+            appliedGrade = _filterMode;
+            for (int i = 0; i < gradedWorldMaterials.Length; i++)
+            {
+                Material mat = gradedWorldMaterials[i];
+                if (mat == null) continue;
+                Color c = worldBaseColors[i];
+                float l = c.grayscale;
+                if (_filterMode == 1)
+                    c = new Color(Mathf.Lerp(l,c.r,1.09f)*1.045f, Mathf.Lerp(l,c.g,1.09f)*.99f, Mathf.Lerp(l,c.b,1.09f)*.935f, c.a);
+                else if (_filterMode == 2)
+                    c = new Color(Mathf.Lerp(l,c.r,.80f)*1.07f, Mathf.Lerp(l,c.g,.80f)*1.025f, Mathf.Lerp(l,c.b,.80f)*1.09f, c.a);
+                else if (_filterMode == 3)
+                    c = new Color(c.r*.81f,c.g*.94f,c.b*1.12f,c.a);
+                mat.SetColor("_Color", c);
+            }
+        }
+
         private void UpdateComfortText()
         {
             if (comfortStatusLabel == null) return;

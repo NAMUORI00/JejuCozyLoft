@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: SpringVanityGlass
-  m_Shader: {fileID: 4800000, guid: d4ca87df3f32e8047beb993564c25056, type: 3}
+  m_Shader: {fileID: 4800000, guid: 57cf36ab07a430f429a4f8f50afc59bd, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -36,6 +36,8 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _AvatarCutout: 0
+    - _MirrorOpacity: 1
     m_Colors: []
   m_BuildTextureStacks: []

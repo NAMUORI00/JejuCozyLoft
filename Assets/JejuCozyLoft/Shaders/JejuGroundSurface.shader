@@ -58,16 +58,16 @@ Shader "Jeju/Scanned Ground"
             half occlusion=lerp(surface.a,other.a,patch*.82);
             half up=saturate(IN.surfaceUp);
             half wet=saturate(_Wetness*(.64+.32*occlusion)+.08*_RainIntensity)*up;
-            half snow=smoothstep(.12,.88,_SnowAmount*up+.13*patch+.10*(1-occlusion));
+            half snow=smoothstep(.09,.87,_SnowAmount*smoothstep(.25,.82,up)*(.90+.12*patch));
             fixed3 albedo=colour*_Color.rgb*(1-.34*wet);
             float2 visibilityUV=(position+float2(38,28))/72;
             half border=saturate(min(min(visibilityUV.x,visibilityUV.y),min(1-visibilityUV.x,1-visibilityUV.y))*24);
             half skyAccess=lerp(1,tex2D(_StreetVisibility,visibilityUV).r,border);
-            o.Albedo=lerp(albedo*(.62+.38*skyAccess),fixed3(.75,.80,.82),snow*.94);
+            o.Albedo=lerp(albedo,fixed3(.75,.80,.82),snow)*lerp(.88,1,skyAccess);
             o.Normal=normalize(half3(slope*(1-.38*wet),1));
             o.Metallic=0;
             o.Smoothness=lerp(lerp(clamp(1-roughness,.035,.36),.58,wet),.12,snow);
-            o.Occlusion=lerp(.78,1,occlusion)*skyAccess;
+            o.Occlusion=lerp(lerp(.84,1,occlusion),1,snow)*lerp(.75,1,skyAccess);
             o.Emission=o.Albedo*_SkyTint.rgb*.095;
             o.Alpha=1;
         }

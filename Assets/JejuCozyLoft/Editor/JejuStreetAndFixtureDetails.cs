@@ -121,22 +121,46 @@ namespace JejuCozyLoft.Editor
                 float y=ground(x,z);
                 var origin=V(x,y,z);var yaw=Quaternion.Euler(0,heading,0);
                 Vector3 W(float a,float b,float c)=>origin+yaw*V(a,b,c);
-                SpringRod(id+"Mast",W(0,-.12f,0),W(0,4.14f,0),.107f,galv);
-                SpringRod(id+"Arm",W(0,4.06f,0),W(.90f,4.06f,0),.073f,galv);
-                var housing=Shape(id+"Head",W(.78f,3.89f,0),V(.80f,.29f,.205f),shell);
+                float mount=side?2.19f:4f;
+                SpringRod(id+"Mast",W(0,-.04f,0),W(0,mount+.15f,0),side?.074f:.107f,galv);
+                if(!side)SpringRod(id+"Arm",W(0,mount+.12f,0),W(-1.22f,mount+.12f,0),.068f,galv);
+                float hx=side?0:-1.13f;
+                var housing=Shape(id+"Head",W(hx,mount,side?-.08f:0),side?V(.31f,.62f,.16f):V(.82f,.29f,.20f),shell);
                 housing.transform.rotation=yaw;
                 for(int j=0;j<3;j++){
-                    float cx=.52f+j*.26f;int k=pos.Count;var code=new Vector2((j+.5f)/3,side?.75f:.25f);
-                    pos.Add(W(cx,3.89f,-.105f));uv.Add(code);
-                    for(int a=0;a<25;a++){float ang=Mathf.PI*2*a/24;
-                        pos.Add(W(cx+Mathf.Cos(ang)*.096f,3.89f+Mathf.Sin(ang)*.096f,-.106f));uv.Add(code);
-                        if(a>0)tri.AddRange(new[]{k,k+a+1,k+a});
+                    if(side && j==1)continue;
+                    float cx=side?0:hx+(1-j)*.26f;
+                    float cy=side?mount+(1-j)*.15f:mount;
+                    float cz=side?-.163f:-.103f;
+                    var code=new Vector2((j+.5f)/3,side?.75f:.25f);
+                    void Disk(float px,float py,float r){
+                        int k=pos.Count;pos.Add(W(px,py,cz));uv.Add(code);
+                        for(int i=0;i<=20;i++){
+                            float a=i*Mathf.PI/10;pos.Add(W(px+r*Mathf.Cos(a),py+r*Mathf.Sin(a),cz));uv.Add(code);
+                            if(i>0)tri.AddRange(new[]{k,k+i+1,k+i});
+                        }
                     }
-                    var brow=Shape(id+"Visor"+j,W(cx,4.002f,-.140f),V(.210f,.018f,.10f),shell);brow.transform.rotation=yaw;
+                    void Stroke(float x1,float y1,float x2,float y2,float width){
+                        var v=new Vector2(y2-y1,x1-x2).normalized*width;int k=pos.Count;
+                        pos.Add(W(cx+x1+v.x,cy+y1+v.y,cz));pos.Add(W(cx+x1-v.x,cy+y1-v.y,cz));
+                        pos.Add(W(cx+x2+v.x,cy+y2+v.y,cz));pos.Add(W(cx+x2-v.x,cy+y2-v.y,cz));
+                        for(int n=0;n<4;n++)uv.Add(code);
+                        tri.AddRange(new[]{k,k+1,k+2,k+2,k+1,k+3});
+                    }
+                    if(side){
+                        float stride=j==0?.016f:.058f;Disk(cx,cy+.078f,.024f);
+                        Stroke(0,.045f,0,-.016f,.024f);
+                        foreach(int s in new[]{-1,1}){
+                            Stroke(s*.009f,-.014f,s*stride,-.095f,.012f);
+                            Stroke(s*.017f,.038f,s*(stride+.012f),-.003f,.009f);
+                        }
+                    }else Disk(cx,cy,.096f);
+                    var brow=Shape(id+"Visor"+j,W(cx,cy+.115f,cz-.033f),V(.210f,.016f,.09f),shell);brow.transform.rotation=yaw;
                 }
             }
-            Head("JunctionWest",2.35f,32.22f,-86,false);Head("JunctionEast",9.45f,25.82f,94,false);Head("JunctionLane",3.31f,25.24f,3,true);
-            var o=New("JunctionSignalLights",Vector3.zero);var g=new Mesh();g.SetVertices(pos);g.SetUVs(0,uv);g.SetTriangles(tri,0);g.RecalculateBounds();
+            Head("CrossWestbound",-.87f,BusRoadZ(-.87f)+3.10f,-95,false);Head("CrossEastbound",.87f,BusRoadZ(.87f)-3.10f,85,false);
+            Head("WalkNorth",-.64f,BusRoadZ(-.64f)+3.42f,0,true);Head("WalkSouth",.64f,BusRoadZ(.64f)-3.42f,180,true);
+            var o=New("ControlledCrossingLenses",Vector3.zero);var g=new Mesh();g.SetVertices(pos);g.SetUVs(0,uv);g.SetTriangles(tri,0);g.RecalculateBounds();
             o.gameObject.AddComponent<MeshFilter>().sharedMesh=SaveBlockMesh(g,"JunctionLensFaces");o.gameObject.AddComponent<MeshRenderer>().sharedMaterial=signal;
             weather.junctionSignals=signal;
         }
@@ -177,7 +201,7 @@ namespace JejuCozyLoft.Editor
                 var l=Lamp("BusRouteLamp"+i,V(x,Ground(x,z)+4.628f,z-.89f),0,10.8f);
                 l.type=LightType.Spot;l.spotAngle=106;l.transform.rotation=Quaternion.Euler(74,180,0);l.color=new Color(1,.865f,.693f);l.enabled=false;lamps.Add(l);
             }
-            weather.duskFixtures=lamps.ToArray();PlaceStreetSignals(weather,Ground);Sync(weather);
+            weather.duskFixtures=lamps.ToArray();Sync(weather);
 
             var concrete=M("ResidentialConcrete");
             foreach(var r in scene.GetRootGameObjects().SelectMany(o=>o.GetComponentsInChildren<MeshRenderer>(true)).Where(r=>r.enabled)){

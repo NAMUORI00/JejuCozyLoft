@@ -11,7 +11,7 @@ namespace JejuCozyLoft
     /// non-uniform seeded global weather (Clear / Rain / Snow with organic surface wetness & snow inertia),
     /// outdoor weather shader parameters, 6 atmospheric particle layers, interior lamps, and spatial audio.
     /// </summary>
-    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class JejuTimeWeatherController : UdonSharpBehaviour
     {
         [Header("Core References")]
@@ -64,6 +64,10 @@ namespace JejuCozyLoft
         public Material districtWarmGlass, districtQuietGlass, districtRoadLamp, festoonGlass, grillSign;
         public Light[] duskFixtures;
         public Material junctionSignals;
+        public Transform routeBus, passingCar, marineBeam;
+        public Material trailGlow, marineHaze, marineLens;
+        public float[] busHeights, carHeights;
+        private float beaconNight;
         public Material coilSnow, citrusLeaves;
         public ParticleSystem incenseSmoke;
         public AudioSource thunderSource;
@@ -75,17 +79,27 @@ namespace JejuCozyLoft
             return Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.12f,.76f,.66f*a+.34f*b));
         }
 
+        // The same weather front crosses every client, including late arrivals.
+        private float WindFront(double seconds) {
+            if (weatherOverride == 4 || weatherOverride == 5) return 1f;
+            if (weatherOverride != 0) return 0f;
+            float pressure = .64f * Mathf.Sin(PhaseRadians(seconds + 408, 1177))
+                + .36f * Mathf.Cos(PhaseRadians(seconds - 171, 1889));
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.41f, .70f, pressure));
+        }
+        private float windFront;
         private float CoastalStorm(double seconds, float rain, float snow){
-            double slot=Math.Floor(seconds/149.0);
-            float phase=(float)(seconds-slot*149.0);
+            double interval = weatherOverride == 5 ? 52.0 : 105.0;
+            double slot=Math.Floor(seconds/interval);
+            float phase=(float)(seconds-slot*interval);
             float seed=(float)(slot-Math.Floor(slot/1031.0)*1031.0);
             float choice=Mathf.Repeat(Mathf.Sin(seed*19.113f+.76f)*731.63f,1);
-            if(choice>.51f || rain<.62f || snow>.09f || weatherOverride==1 || weatherOverride==3){
+            if((weatherOverride!=5 && choice>.67f) || rain<.55f || snow>.09f || weatherOverride==1 || weatherOverride==3 || weatherOverride==4){
                 armedThunderSlot=-100000000.0;
                 return 0;
             }
             float distance=Mathf.Repeat(Mathf.Cos(seed*3.791f)*859.23f,1);
-            float onset=23f+choice*144f;
+            float onset=8f+choice*(float)(interval-19.0);
             float age=phase-onset;
             if(age>=0 && age<1.15f)armedThunderSlot=slot;
             float echo=age-(2.9f+distance*3.8f);
@@ -97,7 +111,9 @@ namespace JejuCozyLoft
                     thunderSource.Play();
                 }
             }
-            return Mathf.Sin(Mathf.PI*Mathf.Clamp01(age/1.1f))*Mathf.Lerp(.11f,.19f,1f-distance);
+            if (age < 0 || age > 1.15f) return 0f;
+            float envelope = Mathf.Clamp01(age / .14f) * Mathf.Exp(-3.4f * Mathf.Max(0,age-.14f));
+            return envelope * Mathf.Lerp(.30f,.49f,1f-distance);
         }
         public Material duskDiffuser;
         public Material[] hanjiGlowMaterials;
@@ -116,10 +132,10 @@ namespace JejuCozyLoft
 
         [Header("Rust-Style Global Time & Weather Config")]
         public float dayLengthSeconds = 1800f; // 30 real minutes = 24h game day
-        public bool globalTimeMode = true;
-        public float manualGameHour = 17.75f;
+        [UdonSynced] public bool globalTimeMode = true;
+        [UdonSynced] public float manualGameHour = 17.75f;
         // 0 = 자동 글로벌, 1 = 맑음, 2 = 비, 3 = 눈
-        public int weatherOverride = 0;
+        [UdonSynced] public int weatherOverride = 0;
 
         private float _brightnessMultiplier = 0.85f;
         private bool _interiorLampsOn = true;
@@ -161,7 +177,7 @@ namespace JejuCozyLoft
 
         private void Start()
         {
-            globalTimeMode = true;
+            UpdateRealClocks();
             CacheParticleBaseRates();
             double nowSec = GetSyncedSeconds();
             InitWindTurbines(nowSec);
@@ -173,9 +189,13 @@ namespace JejuCozyLoft
         {
             double nowSec = GetSyncedSeconds();
             UpdateWindTurbines(nowSec, Time.deltaTime);
+            MoveVillageTraffic(nowSec, true);
+            MoveVillageTraffic(nowSec, false);
+            RotateMarineBeacon(nowSec);
             _tickTimer += Time.deltaTime;
             if (_tickTimer >= 0.15f)
             {
+                UpdateRealClocks();
                 float dt = _tickTimer;
                 _tickTimer = 0f;
                 EvaluateCycleAndApply(nowSec, dt, false);
@@ -184,28 +204,36 @@ namespace JejuCozyLoft
 
         public void SetGlobalTime()
         {
+            if (!OwnEnvironment(nameof(SetGlobalTime))) return;
             globalTimeMode = true;
+            RequestSerialization();
             EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
         public void SetPresetDay()
         {
+            if (!OwnEnvironment(nameof(SetPresetDay))) return;
             globalTimeMode = false;
             manualGameHour = 13.25f;
+            RequestSerialization();
             EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
         public void SetPresetSunset()
         {
+            if (!OwnEnvironment(nameof(SetPresetSunset))) return;
             globalTimeMode = false;
             manualGameHour = 17.80f;
+            RequestSerialization();
             EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
         public void SetPresetNight()
         {
+            if (!OwnEnvironment(nameof(SetPresetNight))) return;
             globalTimeMode = false;
             manualGameHour = 22.60f;
+            RequestSerialization();
             EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
@@ -215,18 +243,55 @@ namespace JejuCozyLoft
         public void SetPresetClearNight() { SetPresetNight(); }
         public void SetPresetRainyNight()
         {
+            if (!OwnEnvironment(nameof(SetPresetRainyNight))) return;
             globalTimeMode = false;
             manualGameHour = 20.40f;
             weatherOverride = 2;
+            RequestSerialization();
             EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
         public void CycleWeatherMode()
         {
-            weatherOverride = (weatherOverride + 1) % 4;
+            if (!OwnEnvironment(nameof(CycleWeatherMode))) return;
+            weatherOverride = (weatherOverride + 1) % 6;
+            RequestSerialization();
             EvaluateCycleAndApply(GetSyncedSeconds(), 0.05f, true);
         }
 
+        public Transform wallHourHand, wallMinuteHand, wallSecondHand;
+        public Text computerClock;
+        private int lastRealSecond = -1;
+        private int lastRealMinute = -1;
+
+        private void UpdateRealClocks()
+        {
+            DateTime utc = Networking.GetNetworkDateTime();
+            if (utc.Year < 2000) utc = DateTime.UtcNow;
+            DateTime local = utc.AddHours(9);
+            if (local.Second == lastRealSecond && local.Minute == lastRealMinute) return;
+            lastRealSecond = local.Second;
+            float minutes = local.Minute + local.Second / 60f;
+            if (wallHourHand != null) wallHourHand.localRotation = Quaternion.Euler(0,0,-30f*(local.Hour%12 + minutes/60f));
+            if (wallMinuteHand != null) wallMinuteHand.localRotation = Quaternion.Euler(0,0,-6f*minutes);
+            if (wallSecondHand != null) wallSecondHand.localRotation = Quaternion.Euler(0,0,-6f*local.Second);
+            if (computerClock != null && lastRealMinute != local.Minute) computerClock.text = local.ToString("HH:mm");
+            lastRealMinute = local.Minute;
+        }
+
+        private bool OwnEnvironment(string action)
+        {
+            if (!Utilities.IsValid(Networking.LocalPlayer) || Networking.IsOwner(gameObject)) return true;
+            SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.Owner, action);
+            return false;
+        }
+
+        public override void OnDeserialization()
+        {
+            double now = GetSyncedSeconds();
+            SimulateInitialInertia(now);
+            EvaluateCycleAndApply(now, .15f, true);
+        }
         private Color viewingTint = Color.white;
         public void SetViewingTint(int mode)
         {
@@ -266,8 +331,47 @@ namespace JejuCozyLoft
         private double GetSyncedSeconds()
         {
             double s = Networking.GetServerTimeInSeconds();
-            if (s <= 1.0) s = (double)Time.time;
+            // Signed server timestamps are valid on either side of zero.
             return s;
+        }
+
+        private float CycleSeconds(double seconds, double period)
+        {
+            return (float)(seconds-Math.Floor(seconds/period)*period);
+        }
+
+        private void MoveVillageTraffic(double seconds,bool bus)
+        {
+            Transform vehicle=bus?routeBus:passingCar;
+            if(vehicle==null)return;
+            float t=CycleSeconds(seconds-(bus?0:56),bus?224:112);
+            float start=bus?3:12, arrive=bus?29:32, leave=56.4f, end=bus?82:76;
+            bool visible=t>=start && t<=end;
+            if(vehicle.gameObject.activeSelf!=visible)vehicle.gameObject.SetActive(visible);
+            if(!visible)return;
+            float stop=bus?7.32f:-5.15f;
+            float x=t<leave?Mathf.SmoothStep(bus?85:-85,stop,Mathf.InverseLerp(start,arrive,t)):
+                Mathf.SmoothStep(stop,bus?-85:85,Mathf.InverseLerp(leave,end,t));
+            float index=(x+88f)*.5f;
+            int i=Mathf.FloorToInt(index);
+            float[] heights=bus?busHeights:carHeights;
+            if(heights==null || i+1>=heights.Length)return;
+            float y=Mathf.Lerp(heights[i],heights[i+1],index-i);
+            float z=28.6f+2.15f*Mathf.Sin(x*.044f)+(bus?1.65f:-1.6f);
+            Vector3 direction=new Vector3(1,(heights[i+1]-heights[i])*.5f,.0946f*Mathf.Cos(x*.044f));
+            vehicle.SetPositionAndRotation(new Vector3(x,y+.014f,z),Quaternion.LookRotation(bus?-direction:direction));
+        }
+
+        private void RotateMarineBeacon(double seconds)
+        {
+            if(marineBeam==null)return;
+            bool active=beaconNight>.025f;
+            if(marineBeam.gameObject.activeSelf!=active)marineBeam.gameObject.SetActive(active);
+            if(!active)return;
+            marineBeam.rotation=Quaternion.Euler(0,CycleSeconds(seconds,16)*22.5f,0);
+            Vector3 inland=-marineBeam.position;inland.y=0;
+            float seaward=Mathf.InverseLerp(.35f,-.25f,Vector3.Dot(marineBeam.forward,inland.normalized));
+            marineHaze.SetFloat("_Strength",beaconNight*seaward);
         }
 
         private float PhaseRadians(double t, double periodSec)
@@ -324,7 +428,13 @@ namespace JejuCozyLoft
             rainTarget = 0f;
             snowTarget = 0f;
 
-            if (weatherOverride == 1)
+            float front=WindFront(serverSec);
+            gust=Mathf.Lerp(gust,.78f+.22f*gust,front);
+            if(weatherOverride==5){
+                rainTarget=.86f+.14f*gust;
+                return;
+            }
+            if (weatherOverride == 1 || weatherOverride == 4)
             {
                 return;
             }
@@ -345,6 +455,8 @@ namespace JejuCozyLoft
                 float snowRatio = Mathf.InverseLerp(0.06f, -0.34f, coldFront);
                 rainTarget = stormStrength * shower * (1f - snowRatio);
                 snowTarget = stormStrength * snowRatio;
+                rainTarget *= 1f-front;
+                snowTarget *= 1f-front;
             }
         }
 
@@ -519,6 +631,7 @@ namespace JejuCozyLoft
 
             float rainTarget, snowTarget, gust, cloudWobble;
             EvaluateWeatherField(serverSec, out rainTarget, out snowTarget, out gust, out cloudWobble);
+            windFront=WindFront(serverSec);
 
             // Gradual inertial precipitation blending (zero abrupt on/off weather pops)
             float precipBlend = Mathf.Clamp01(dt * 0.22f);
@@ -555,7 +668,10 @@ namespace JejuCozyLoft
             if (duskDiffuser != null)
                 duskDiffuser.SetColor("_EmissionColor", new Color(1f,.63f,.32f) * darkness * .72f);
 
-            if (junctionSignals != null) junctionSignals.SetFloat("_SignalTime", (float)(serverSec % 56.0));
+            if (junctionSignals != null) junctionSignals.SetFloat("_SignalTime", CycleSeconds(serverSec,56));
+            beaconNight=Mathf.SmoothStep(0,1,Mathf.Clamp01(nightW+sunsetW*.42f));
+            if(trailGlow!=null)trailGlow.SetColor("_EmissionColor",new Color(1f,.62f,.29f)*beaconNight*2.1f);
+            if(marineLens!=null)marineLens.SetColor("_EmissionColor",new Color(1f,.91f,.73f)*beaconNight*1.9f);
             UpdateDistantTraffic(serverSec,gameHour,overcast);
             if(villageSurfaces!=null)for(int i=0;i<villageSurfaces.Length;i++)if(villageSurfaces[i]!=null)villageSurfaces[i].SetFloat("_Night",darkness);
             if(cafeWindows!=null)cafeWindows.SetColor("_EmissionColor",new Color(.96f,.83f,.65f)*(.13f+.29f*darkness));
@@ -723,7 +839,16 @@ namespace JejuCozyLoft
             // Nighttime Jeju Squid/Hairtail Fishing Fleet (갈치잡이 집어등):
             // Dusk (15:30-18:45): depart from coast toward far horizon; Night (18:45-04:45): far horizon starlight;
             // Morning (04:45-09:15): lamps off, sail away along sea & gradually fade/disappear during daytime!
-            float fleetGlow = Mathf.Clamp01(sunsetW * 0.45f + nightW * 1.15f);
+            // A departure is cancelled for the whole voyage if the weather front met the fleet at sailing time.
+            bool canFish=weatherOverride!=2 && weatherOverride!=3 && weatherOverride!=4 && weatherOverride!=5
+                && Mathf.Max(rainTarget,_smoothRain)<.07f && Mathf.Max(snowTarget,_smoothSnow)<.09f && windFront<.68f;
+            if(canFish && globalTimeMode && weatherOverride==0){
+                double lastDeparture=serverSec-Mathf.Repeat(gameHour-15.30f,24f)/24.0*dayLengthSeconds;
+                float departingRain,departingSnow,departingGust,departingCloud;
+                EvaluateWeatherField(lastDeparture,out departingRain,out departingSnow,out departingGust,out departingCloud);
+                canFish=departingRain<.07f && departingSnow<.09f && WindFront(lastDeparture)<.68f;
+            }
+            float fleetGlow = canFish ? Mathf.Clamp01(sunsetW * 0.45f + nightW * 1.15f) : 0f;
             if (fishingLampWarmMaterial != null)
             {
                 fishingLampWarmMaterial.SetColor("_EmissionColor", new Color(1.0f, 0.90f, 0.64f) * Mathf.Lerp(0.02f, 3.6f, fleetGlow));
@@ -736,7 +861,7 @@ namespace JejuCozyLoft
             {
                 boatReflectMaterial.SetFloat("_Intensity", Mathf.Lerp(0.0f, 2.35f, fleetGlow));
             }
-            UpdateNightFishingFleet(gameHour, (float)(serverSec % 86400.0));
+            UpdateNightFishingFleet(gameHour, (float)(serverSec % 86400.0),canFish);
 
             // Continuous Weather-Reactive Outdoor Atmospheric Particle Layers (ZERO binary pops!)
             float gustMod = 0.78f + 0.22f * gust;
@@ -772,7 +897,7 @@ namespace JejuCozyLoft
             SetParticleIntensity(courtSnowParticles, 29f, snowFactor);
             if (reedMaterial != null)
             {
-                reedMaterial.SetFloat("_WindStrength", Mathf.Lerp(.085f, .24f, Mathf.Clamp01(gust * .70f + precip * .30f)));
+                reedMaterial.SetFloat("_WindStrength", Mathf.Lerp(.085f, .32f, Mathf.Clamp01(gust * .62f + precip * .20f + windFront * .35f)));
                 reedMaterial.SetFloat("_WindSpeed", Mathf.Lerp(.82f, 1.65f, gust));
             }
             if(coilSnow!=null)coilSnow.SetFloat("_SnowAmount",_snowAccumulation);
@@ -905,7 +1030,7 @@ namespace JejuCozyLoft
             float gustWave = 0.72f + 0.28f * Mathf.Sin(t * (0.045f + idx * 0.008f) + idx * 2.1f)
                            + 0.14f * Mathf.Sin(t * 0.13f + idx * 4.7f);
             float baseDegPerSec = 42f + (idx % 3) * 11f;
-            return Mathf.Clamp(baseDegPerSec * gustWave, 24f, 88f);
+            return Mathf.Clamp(baseDegPerSec * gustWave * (1f+.31f*windFront), 24f, 95f);
         }
 
         private void UpdateWindTurbines(double nowSec, float dt)
@@ -930,7 +1055,7 @@ namespace JejuCozyLoft
             }
         }
 
-        private void UpdateNightFishingFleet(float gameHour, float nowSec)
+        private void UpdateNightFishingFleet(float gameHour, float nowSec,bool canFish)
         {
             if (nightFleetBoats == null || nightFleetBasePositions == null) return;
             int n = Mathf.Min(nightFleetBoats.Length, nightFleetBasePositions.Length);
@@ -938,6 +1063,7 @@ namespace JejuCozyLoft
             {
                 Transform boat = nightFleetBoats[i];
                 if (boat == null) continue;
+                if (!canFish) { if(boat.gameObject.activeSelf)boat.gameObject.SetActive(false); continue; }
                 Vector3 basePos = nightFleetBasePositions[i];
                 float stagger = (i * 0.16f);
 
@@ -1044,7 +1170,7 @@ namespace JejuCozyLoft
             }
             if (breezeAudio != null)
             {
-                breezeAudio.volume = (0.16f + 0.14f * gust + 0.12f * snowAmt + 0.08f * _smoothOvercast) * _natureVolumeScale;
+                breezeAudio.volume = (0.16f + 0.14f * gust + .21f * windFront + 0.12f * snowAmt + 0.08f * _smoothOvercast) * _natureVolumeScale;
             }
             if (oceanWavesAudio != null)
             {
@@ -1069,7 +1195,8 @@ namespace JejuCozyLoft
             }
 
             string todTitle = nightW > 0.55f ? "밤" : (sunsetW > 0.42f ? (gameHour < 12f ? "새벽" : "노을") : "낮");
-            string wxTitle = snowAmt > 0.14f ? "눈" : (rainAmt > 0.14f ? "비" : "맑음");
+            string wxTitle = weatherOverride==5 || rainAmt>.70f && nightW>.5f ? "폭풍우" :
+                windFront>.8f && rainAmt+snowAmt<.09f ? "강풍" : snowAmt > 0.14f ? "눈" : (rainAmt > 0.14f ? "비" : "맑음");
             if (statusLabel != null)
             {
                 string prefix = globalTimeMode ? "GLOBAL · " : "FIXED · ";
@@ -1081,6 +1208,8 @@ namespace JejuCozyLoft
                 if (weatherOverride == 1) ovStr = "맑음";
                 else if (weatherOverride == 2) ovStr = "비";
                 else if (weatherOverride == 3) ovStr = "눈";
+                else if (weatherOverride == 4) ovStr = "강풍";
+                else if (weatherOverride == 5) ovStr = "폭풍우";
                 weatherButtonLabel.text = "날씨: " + ovStr;
             }
         }

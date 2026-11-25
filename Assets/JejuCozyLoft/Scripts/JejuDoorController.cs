@@ -74,6 +74,8 @@ namespace JejuCozyLoft
 
         public override void Interact()
         {
+            if (stayOwner != null) { stayOwner.ToggleStay(); return; }
+            if (stayPivot != null && stayAngle!=0) return;
             if (Networking.LocalPlayer != null && !Networking.IsOwner(gameObject))
             {
                 Networking.SetOwner(Networking.LocalPlayer, gameObject);
@@ -105,6 +107,7 @@ namespace JejuCozyLoft
         private void Update()
         {
             if (!_hasInitialized) return;
+            if (stayPivot != null) stayPivot.localRotation=Quaternion.RotateTowards(stayPivot.localRotation,Quaternion.Euler(stayAngle,0,0),Time.deltaTime*440f);
             if (Mathf.Abs(_blend - _targetBlend) < 0.001f)
             {
                 if (_blend != _targetBlend)
@@ -119,6 +122,34 @@ namespace JejuCozyLoft
                 ? Mathf.Min(_targetBlend, _blend + step)
                 : Mathf.Max(_targetBlend, _blend - step);
             ApplyDoorTransform(_blend);
+        }
+
+        public Transform stayPivot;
+        public float stayLength;
+        public JejuDoorController stayOwner;
+        [UdonSynced] private float stayAngle;
+
+        public void ToggleStay()
+        {
+            if (stayPivot == null || Mathf.Abs(_targetBlend-_blend)>.002f) return;
+            float next=0;
+            if (stayAngle == 0)
+            {
+                Vector3 origin=stayPivot.position;
+                Vector3 outward=-stayPivot.parent.forward;
+                float reach=stayLength*.5f;
+                for(int i=0;i<3;i++)
+                {
+                    RaycastHit floor;
+                    if(!Physics.Raycast(origin+outward*reach+Vector3.up*.05f,Vector3.down,out floor,stayLength+.08f,~0,QueryTriggerInteraction.Ignore))return;
+                    float dy=(floor.point.y+.0135f-origin.y)/stayLength;
+                    if(dy < -1 || dy > 0)return;
+                    next=-Mathf.Acos(dy)*Mathf.Rad2Deg;
+                    reach=stayLength*Mathf.Sqrt(1-dy*dy);
+                }
+            }
+            if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer,gameObject);
+            stayAngle=next; RequestSerialization();
         }
 
         public Transform closerSpindle, closerFrameShoe, closerDrive, closerForearm, closerHinge;

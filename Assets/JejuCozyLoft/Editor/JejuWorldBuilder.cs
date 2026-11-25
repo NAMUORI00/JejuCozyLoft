@@ -373,7 +373,7 @@ namespace JejuCozyLoft.Editor
                 "JejuTimeWeatherController",
                 "JejuComfortPanelController",
                 "JejuMirrorController", "JejuAtticAccess",
-                "JejuPickupRespawn",
+                "JejuPickupRespawn", "JejuPenReset",
                 "JejuDoorController",
                 "JejuBathFixtureController",
                 "JejuWashTowerController",

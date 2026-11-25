@@ -230,7 +230,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
         float3 Lt = LtRaw * rsqrt(max(dot(LtRaw, LtRaw), 1e-6));
         float vt = pow(saturate(dot(V, -Lt)), _SubsurfacePower) * _SubsurfaceStrength;
         float thin = lerp(0.55, 1.0, s.h) * (1.0 - s.snow * 0.6) * (1.0 - s.wet * 0.35);
-        float3 sss = _SubsurfaceColor.rgb * lerp(float3(1.0, 1.0, 1.0), s.albedo * 2.0, 0.5) * (vt * thin * lerp(0.4, 1.0, atten));
+        float3 sss = _SubsurfaceColor.rgb * sqrt(saturate(s.albedo)) * (vt * thin * atten);
 
         return lightCol * ((diffuse + spec) * atten + sss);
     }
@@ -322,7 +322,8 @@ Shader "JejuCozyLoft/JejuFoliageWind"
                 float3 col = JejuFoliageDirect(s, L, V, _LightColor0.rgb, atten);
 
                 float3 ambient = JejuFoliageIndirect(i.uvs.zw, s.N);
-                ambient = max(ambient, _SkyTint.rgb * 0.22);
+                float skyLevel=saturate(dot(_SkyTint.rgb,float3(.2126,.7152,.0722))*1.55);
+                ambient = max(min(ambient, .05 + skyLevel*1.15), _SkyTint.rgb * .18);
                 float ao = lerp(1.0 - _RootOcclusion, 1.0, saturate(s.h * 1.5));
                 col += s.albedo * ambient * ao;
                 col += _SubsurfaceColor.rgb * s.albedo * ambient * (_SubsurfaceAmbient * s.h);
@@ -335,7 +336,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
                 float3 env = DecodeHDR(envRaw, unity_SpecCube0_HDR);
                 float nv = saturate(dot(s.N, V));
                 float fres = (_Specular + (1.0 - _Specular) * JejuPow5(1.0 - nv)) * s.smooth * s.smooth;
-                col += env * fres * ao;
+                col += env * fres * ao * lerp(.13,1,skyLevel);
 
                 col = min(col, float3(1.25, 1.25, 1.25)); // VR comfort: no harsh blown highlights on thin cards
                 fixed4 c = fixed4(col, 1.0);

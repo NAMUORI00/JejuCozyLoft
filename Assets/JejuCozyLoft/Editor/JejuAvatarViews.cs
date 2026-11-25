@@ -48,7 +48,7 @@ public static partial class JejuGuestLayout {
         var controls=scene.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<JejuMirrorController>(true));
         foreach(var ctrl in controls){
             foreach(var item in new[]{ctrl.vanityMirror}){
-                if(!item)continue;
+                if(!item || ctrl.separateWallMenus)continue;
                 var mirror=item.GetComponents<Component>().First(x=>x.GetType().Name.Contains("MirrorReflection"));
                 var state=new SerializedObject(mirror);var shaderSlot=state.FindProperty("customShader");
                 var shader=Shader.Find(item==ctrl.vanityMirror?"Jeju/SilveredVanity":"Jeju/AvatarOnlyMirror");

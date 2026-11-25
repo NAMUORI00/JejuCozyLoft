@@ -14,7 +14,7 @@ namespace JejuCozyLoft
         public BoxCollider roomBounds;
         public float ridgeHeight, roofSlope;
         private bool roomWatchScheduled;
-        public JejuMirrorController roomMirror;
+        public JejuMirrorController roomMirror, windowWallMirror;
         // A separate instance on the room trigger forwards local boundary events to the skylight.
         public JejuAtticAccess gateway;
         [System.NonSerialized] public bool admitted;
@@ -95,7 +95,7 @@ namespace JejuCozyLoft
                 MoveLocalPlayer(landing);
         }
 
-        public void LeaveRoom(){admitted=false;if(roomMirror!=null && roomMirror.sharedTVMirror==null)roomMirror.SuspendViews();}
+        public void LeaveRoom(){admitted=false;if(windowWallMirror!=null)windowWallMirror.SuspendViews();if(roomMirror!=null && roomMirror.sharedTVMirror==null)roomMirror.SuspendViews();}
         public void ReturnToKitchen(){LeaveRoom();ClosePad();MoveLocalPlayer(kitchen);}
         public override void OnPlayerTriggerEnter(VRCPlayerApi p){if(gateway!=null&&p!=null&&p.isLocal&&!gateway.admitted)gateway.ReturnToKitchen();}
         public override void OnPlayerTriggerExit(VRCPlayerApi p)
