@@ -111,6 +111,10 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 float shallowMask = 1.0 - saturate(shoreDist / 28.0);
 
                 // Grazing Fresnel + Dynamic 24h Time-Matched Sky Horizon Reflection (no stale sunset probe bleed at night!)
+                // A distant screen pixel spans many ripples. Average unresolved normals before Fresnel and specular lighting.
+                float rippleFootprint=max(length(ddx(wp.xz)),length(ddy(wp.xz)));
+                float unresolved=smoothstep(.22,1.9,rippleFootprint)*dayFactor;
+                N=normalize(lerp(N,float3(0,1,0),unresolved*.83));
                 float ndotv = saturate(dot(N, V));
                 float fresnel = pow(1.0 - ndotv, 3.4);
                 float3 skyReflect = lerp(amb * 1.15, _SkyTint.rgb * (0.65 + 0.45 * dayFactor), 0.78);
@@ -122,7 +126,7 @@ Shader "JejuCozyLoft/JejuCinemaSea"
 
                 // Subtle organic elongated wave ribbon shading (no circular blobs)
                 float swellRibbon = smoothstep(0.56, 0.82, hC) * (0.045 + _Wetness * 0.055);
-                waterCol += (amb * 0.85 + sunCol * 0.35) * swellRibbon;
+                waterCol += (amb * 0.85 + sunCol * 0.35) * swellRibbon * (1.0-unresolved*.86);
 
                 // Rhythmic advancing coastal wave lines rolling toward the basalt shore & breakwater!
                 float waveWarp = (hC - 0.5) * 3.6 + sin(wp.x * 0.08 + t * 0.35) * 1.1;
@@ -131,12 +135,14 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 float surfZone = 1.0 - saturate(shoreDist / 13.5);
                 float shoreKiss = (1.0 - saturate(shoreDist / 2.8)) * smoothstep(0.32, 0.78, hC + 0.28 * sin(t * 1.6 + wp.x * 0.25));
 
-                // Gentle animated surf lapping around the coastal basalt breakwater (around x ~ -10..-17 or +10..+17, z ~ 54)
-                float bwDist = min(
-                    length((wp.xz - float2(-11.5, 54.5)) * float2(0.11, 0.42)),
-                    length((wp.xz - float2(11.5, 54.5)) * float2(0.11, 0.42))
-                );
-                float bwFoam = (1.0 - smoothstep(0.65, 1.55, bwDist)) * smoothstep(0.38, 0.84, hC + 0.32 * sin(t * 1.9 - bwDist * 4.0));
+                // Distance to the long axis of the 15.5 m basalt breakwater, in Unity world space.
+                float2 breakStart = float2(-17.33, -53.45);
+                float2 breakAxis = float2(15.26, -2.70);
+                float alongWall = saturate(dot(wp.xz - breakStart, breakAxis) / dot(breakAxis, breakAxis));
+                float bwDist = max(0.0, length(wp.xz - (breakStart + alongWall * breakAxis)) - 1.44);
+                float wash = 0.50 + 0.50 * sin(t * 1.65 - bwDist * 2.6 + alongWall * 8.0 + hC * 2.4);
+                float bwFoam = (1.0 - smoothstep(0.1, 2.5 + _Wetness * 1.4, bwDist))
+                               * smoothstep(0.22, 0.84, wash * 0.70 + hC * 0.40);
 
                 float foamMask = saturate(surfBandA * surfZone * (0.55 + 0.45 * hC) + shoreKiss * 0.78 + bwFoam * 0.65);
                 float3 foamTint = lerp(amb * 1.45 + float3(0.24, 0.32, 0.42), float3(0.92, 0.94, 0.96), dayFactor);

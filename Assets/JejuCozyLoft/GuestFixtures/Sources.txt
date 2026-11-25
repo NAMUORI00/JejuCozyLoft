@@ -1,0 +1,20 @@
+Jeju Cozy Loft · 모델 및 이미지 출처
+
+욕실 도기
+Tevy, Toilet, LOD0 v1. CC0 1.0.
+https://tevy.dev/models/toilet
+https://tevy.dev/models/toilet/v1/lod0.glb
+원본의 UV, 도기 재질과 뚜껑 경첩을 유지해 Unity FBX로 변환했습니다.
+
+주방 소품
+Kenney, Food Kit 2.0, Can, Mug, Cooking Spatula, Cutting Board. CC0 1.0.
+https://kenney.nl/assets/food-kit
+https://opengameart.org/content/food-kit
+Grab3D, Chips Bag. CC0 1.0.
+https://grab3d.com/models/food/chips-bag/
+캔 라벨, 손잡이, 개봉·섭취·복귀 동작과 효과음은 월드용으로 제작했습니다.
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+편의점·한약방 진열 이미지
+이 월드용으로 생성한 매장 실내 이미지입니다. 간판은 별도로 제작했습니다.
+

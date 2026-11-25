@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Inland_Basalt
+  m_Shader: {fileID: 4800000, guid: c554574fcbffb084f9428f455e8a6603, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ForestCanopy:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 8ef4d3e7254baf048962cab871f29775, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneNormal:
+        m_Texture: {fileID: 2800000, guid: 4d33aeb1d45d80a40a1c1e2da0d243c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Glazing: 0
+    - _LavaStone: 1
+    - _Mountain: 0
+    - _RainIntensity: 0.97505915
+    - _SnowAmount: 0
+    - _Wetness: 1
+    m_Colors:
+    - _Color: {r: 0.49, g: 0.49, b: 0.46, a: 1}
+    - _Pane: {r: 0, g: 1, b: 0, a: 0}
+    - _SkyTint: {r: 0.20621946, g: 0.24921632, b: 0.30903783, a: 1.1362545}
+  m_BuildTextureStacks: []

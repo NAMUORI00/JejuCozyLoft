@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ScannedShoulder
+  m_Shader: {fileID: 4800000, guid: 515cd83ef12f42141be5d79497734da4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Detail:
+        m_Texture: {fileID: 2800000, guid: 1a53eb44ee530d442b323d239f4c674b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 11b8e3a40d3e509458e113ffdeaa0f69, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OtherColor:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StreetVisibility:
+        m_Texture: {fileID: 2800000, guid: fef935071a9dfa547875eac4cbd0e6ad, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Meters: 2
+    - _RainIntensity: 0.23495293
+    - _Relief: 0.8
+    - _SnowAmount: 0
+    - _Vegetation: 0
+    - _Wetness: 0.28441533
+    m_Colors:
+    - _Color: {r: 0.65, g: 0.66, b: 0.63, a: 1}
+    - _SkyTint: {r: 0.57090384, g: 0.38561198, b: 0.301783, a: 0.9542447}
+  m_BuildTextureStacks: []

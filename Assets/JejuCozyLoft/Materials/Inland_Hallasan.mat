@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Inland_Hallasan
+  m_Shader: {fileID: 4800000, guid: c554574fcbffb084f9428f455e8a6603, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _FacadeGrain:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FieldGround:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ForestCanopy:
+        m_Texture: {fileID: 2800000, guid: 5b9f2660b6ca467db3c663902eb54aa5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 3456d964ee893e041aa96b489d9f5074, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StoneNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Glazing: 0
+    - _LavaStone: 0
+    - _MineralFacade: 0
+    - _Mountain: 1
+    - _RainIntensity: 0.23495293
+    - _ScannedField: 1
+    - _SnowAmount: 0
+    - _Wetness: 0.28441533
+    m_Colors:
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Pane: {r: 0, g: 1, b: 0, a: 0}
+    - _SkyTint: {r: 0.57090384, g: 0.38561198, b: 0.301783, a: 0.9542447}
+  m_BuildTextureStacks: []

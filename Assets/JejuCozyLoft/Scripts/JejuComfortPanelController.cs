@@ -1,4 +1,6 @@
 using UdonSharp;
+using VRC.SDKBase;
+using Yamadev.YamaStream;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,7 +8,7 @@ namespace JejuCozyLoft
 {
     /// <summary>
     /// Controls Eye-Comfort brightness, 4-mode Post-Processing color filters (OFF / Film / Dreamy / BlueHour),
-    /// interior lighting, ambient audio mixer, and VRCStation seat toggles.
+    /// interior lighting, ambient audio mixer.
     /// </summary>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class JejuComfortPanelController : UdonSharpBehaviour
@@ -22,27 +24,88 @@ namespace JejuCozyLoft
 
         [Header("Audio Sources")]
         public AudioSource bgmSource;
+        public AudioSource[] worldEffects;
+        public Text effectsLabel, musicLabel, movieQuietLabel;
+        public Yamadev.YamaStream.Controller videoPlayer;
+        public JejuMirrorController livingMirror;
+        public GameObject defaultGrade;
+        private bool effectsOn = true, musicOn = true;
+        private bool movieLoaded;
+        private bool loadingVideo;
+        public Slider brightnessSlider;
 
-        [Header("Seat Stations")]
-        public Collider[] seatColliders;
+        private void Update()
+        {
+            if (videoPlayer == null) return;
+            bool loading = videoPlayer.VideoPlayerHandle != null && videoPlayer.IsLoading;
+            if (loadingVideo != loading) { loadingVideo = loading; ApplySoundSwitches(); }
+            SetMediaState(videoPlayer.IsPlaying && !videoPlayer.Paused && !videoPlayer.Stopped);
+        }
+        private void SetMediaState(bool loaded)
+        {
+            if (loaded && !movieLoaded && livingMirror != null) livingMirror.ShowVideo();
+            if (movieLoaded == loaded) return;
+            movieLoaded = loaded;
+            ApplySoundSwitches();
+        }
+        public void ToggleWorldEffects() { effectsOn = !effectsOn; ApplySoundSwitches(); }
+        public void ToggleWorldMusic() { musicOn = !musicOn; ApplySoundSwitches(); }
+        private void ApplySoundSwitches()
+        {
+            bool dim = movieLoaded;
+            if (worldEffects != null)
+                for (int i = 0; i < worldEffects.Length; i++)
+                    if (worldEffects[i] != null) worldEffects[i].mute = !effectsOn || dim;
+            if (bgmSource != null) bgmSource.mute = !musicOn || dim || loadingVideo;
+            if (effectsLabel != null) effectsLabel.text = effectsOn ? "효과음 켜짐" : "효과음 꺼짐";
+            if (musicLabel != null) musicLabel.text = musicOn ? "BGM 켜짐" : "BGM 꺼짐";
+            if (movieQuietLabel != null) movieQuietLabel.text = "로딩 중 BGM · 재생 중 환경음 자동 음소거";
+        }
+
 
         [Header("UI Labels")]
         public Text comfortStatusLabel;
         public Text highSpecButtonLabel;
         public Text lampsButtonLabel;
-        public Text seatsButtonLabel;
         public Text audioButtonLabel;
 
         // 0 = OFF, 1 = 필름, 2 = 몽환, 3 = 블루아워
-        private int _filterMode = 0;
+        private int _filterMode = 1;
         private bool _lampsEnabled = true;
-        private bool _seatsEnabled = true;
         private float _brightness = 0.85f;
         private int _audioPreset = 1; // 0 = Mute, 1 = Soft (Default), 2 = Full
 
         private void Start()
         {
             ApplyAll();
+            if (videoPlayer != null && (videoPlayer.IsLocal || (Networking.IsMaster && Networking.IsOwner(videoPlayer.gameObject))))
+                SendCustomEventDelayedSeconds(nameof(PrepareDefaultTV), 1.5f);
+        }
+
+        public void PrepareDefaultTV()
+        {
+            if (videoPlayer == null || (!videoPlayer.IsLocal && (!Networking.IsMaster || !Networking.IsOwner(videoPlayer.gameObject)))) return;
+            if (videoPlayer.IsLoading || videoPlayer.IsPlaying || videoPlayer.Track.GetUrl() != string.Empty) return;
+            var lists = videoPlayer.Playlists;
+            if (lists == null || lists.Length == 0 || lists[0] == null || lists[0].PlaylistName != "로프트 플레이리스트" || lists[0].Length == 0) return;
+            videoPlayer.Paused = true;
+            videoPlayer.PlayTrack(lists[0], 0);
+        }
+
+        public void ScrollBrightness()
+        {
+            if (brightnessSlider == null) return;
+            float wheel = Input.GetAxis("Mouse ScrollWheel");
+            if (wheel != 0f) brightnessSlider.value = Mathf.Clamp01(brightnessSlider.value + Mathf.Sign(wheel)*.025f);
+        }
+
+        public void ApplyBrightnessSlider()
+        {
+            if (brightnessSlider == null) return;
+            float level=brightnessSlider.value;
+            _brightness=level<=.5f ? Mathf.Lerp(.30f,.85f,level*2f) : Mathf.Lerp(.85f,1.25f,(level-.5f)*2f);
+            if (timeWeatherController != null) timeWeatherController.SetBrightnessMultiplier(_brightness);
+            UpdateComfortText();
         }
 
         public void SetBrightnessDark()
@@ -80,15 +143,9 @@ namespace JejuCozyLoft
             ApplyAll();
         }
 
-        public void ToggleSeats()
-        {
-            _seatsEnabled = !_seatsEnabled;
-            ApplyAll();
-        }
-
         public void CycleAudioLevel()
         {
-            _audioPreset = (_audioPreset + 1) % 3;
+            _audioPreset = _audioPreset == 1 ? 2 : 1;
             ApplyAll();
         }
 
@@ -101,6 +158,9 @@ namespace JejuCozyLoft
             }
 
             bool hasFilter = _filterMode > 0;
+            if (defaultGrade != null) defaultGrade.SetActive(true);
+            if (timeWeatherController != null) timeWeatherController.SetViewingTint(0);
+            ApplySoundSwitches();
             if (filterVolumes != null && filterVolumes.Length > 0)
             {
                 for (int i = 0; i < filterVolumes.Length; i++)
@@ -137,21 +197,10 @@ namespace JejuCozyLoft
                 }
             }
 
-            if (seatColliders != null)
-            {
-                for (int i = 0; i < seatColliders.Length; i++)
-                {
-                    if (seatColliders[i] != null)
-                    {
-                        seatColliders[i].enabled = _seatsEnabled;
-                    }
-                }
-            }
-
             float bgmVol = 0.16f;
             float rainScale = 0.65f;
             float natureScale = 0.60f;
-            string audioStr = "사운드: 보통";
+            string audioStr = "음량 보통";
 
             if (_audioPreset == 0)
             {
@@ -165,7 +214,7 @@ namespace JejuCozyLoft
                 bgmVol = 0.34f;
                 rainScale = 1.0f;
                 natureScale = 1.0f;
-                audioStr = "사운드: 크게";
+                audioStr = "음량 크게";
             }
 
             if (bgmSource != null) bgmSource.volume = bgmVol;
@@ -182,17 +231,18 @@ namespace JejuCozyLoft
             if (lampsButtonLabel != null)
                 lampsButtonLabel.text = _lampsEnabled ? "조명: ON" : "조명: OFF";
 
-            if (seatsButtonLabel != null)
-                seatsButtonLabel.text = _seatsEnabled ? "착석: ON" : "착석: OFF";
 
             if (audioButtonLabel != null)
                 audioButtonLabel.text = audioStr;
 
-            if (comfortStatusLabel != null)
-            {
-                string brightStr = _brightness < 0.7f ? "어둡게" : (_brightness > 0.98f ? "밝게" : "보통");
-                comfortStatusLabel.text = "밝기: " + brightStr + "  |  필터: " + filterName;
-            }
+            UpdateComfortText();
+        }
+        private void UpdateComfortText()
+        {
+            if (comfortStatusLabel == null) return;
+            string filter = _filterMode == 1 ? "필름" : (_filterMode == 2 ? "몽환" : (_filterMode == 3 ? "블루아워" : "OFF"));
+            string label = Mathf.Abs(_brightness-.85f)<.009f ? "기본" : (_brightness<=.31f ? "수면" : (_brightness>=1.24f ? "밝음" : Mathf.RoundToInt(_brightness/.85f*100f)+"%"));
+            comfortStatusLabel.text = "밝기: "+label+"  |  필터: "+filter;
         }
     }
 }

@@ -47,12 +47,12 @@ Material:
     - _GlossMapScale: 1
     - _GlossMapWeight: 1
     - _OcclusionStrength: 0.85
-    - _RainIntensity: 0
+    - _RainIntensity: 0.97505915
     - _ShadowFloor: 0.2
     - _SnowAmount: 0
     - _SnowScale: 0.88
-    - _Wetness: 0
+    - _Wetness: 1
     m_Colors:
     - _Color: {r: 0.26, g: 0.27, b: 0.29, a: 1}
-    - _SkyTint: {r: 0.92, g: 0.54, b: 0.34, a: 1}
+    - _SkyTint: {r: 0.20621946, g: 0.24921632, b: 0.30903783, a: 1.1362545}
   m_BuildTextureStacks: []

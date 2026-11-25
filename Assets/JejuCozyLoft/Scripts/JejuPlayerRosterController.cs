@@ -48,10 +48,8 @@ namespace JejuCozyLoft
         private int _page = 0;
         private int _rowCaptureCursor = 0;
         private float _refreshAccum = 0f;
-        private float _autoCaptureAccum = 0f;
-        private float _selectedCaptureAccum = 0f;
-        private float _settleTimerA = -1f;
-        private float _settleTimerB = -1f;
+        private float _autoCaptureAccum = 596f;
+        private int _remainingRows; private int[] _rowOccupants = new int[6];
         private int[] _joinTimesSec = new int[82];
 
         private void Start()
@@ -69,18 +67,9 @@ namespace JejuCozyLoft
             {
                 profileFillLight.enabled = false;
             }
-            PublishLocalPlatformKeys();
             RefreshRoster();
             SelectLocalPlayerDefault();
-            ScheduleAvatarSettleCaptures();
-        }
 
-        private void ScheduleAvatarSettleCaptures()
-        {
-            // Immediate + delayed captures to catch avatar download/scale settle automatically
-            _settleTimerA = 1.2f;
-            _settleTimerB = 3.8f;
-            CaptureSelectedPortrait();
         }
 
         private void SelectLocalPlayerDefault()
@@ -143,7 +132,7 @@ namespace JejuCozyLoft
                 PublishLocalPlatformKeys();
             }
             RefreshRoster();
-            ScheduleAvatarSettleCaptures();
+
         }
 
         public override void OnPlayerDataUpdated(VRCPlayerApi player, PlayerData.Info[] infos)
@@ -160,71 +149,48 @@ namespace JejuCozyLoft
                 _joinTimesSec[slot] = (int)Time.realtimeSinceStartup;
             }
             RefreshRoster();
-            ScheduleAvatarSettleCaptures();
+
         }
 
         public override void OnPlayerLeft(VRCPlayerApi player)
         {
-            RefreshRoster();
-            CaptureSelectedPortrait();
+            SendCustomEventDelayedFrames(nameof(RefreshRoster), 1);
         }
 
         public override void OnAvatarChanged(VRCPlayerApi player)
         {
             RefreshRoster();
-            ScheduleAvatarSettleCaptures();
+
         }
 
         public override void OnAvatarEyeHeightChanged(VRCPlayerApi player, float prevEyeHeightAsMeters)
         {
             RefreshRoster();
-            ScheduleAvatarSettleCaptures();
+
         }
 
         private void Update()
         {
             float dt = Time.deltaTime;
 
-            if (_settleTimerA > 0f)
-            {
-                _settleTimerA -= dt;
-                if (_settleTimerA <= 0f)
-                {
-                    CaptureSelectedPortrait();
-                    CaptureAllVisibleRowsOnce();
-                }
-            }
-            if (_settleTimerB > 0f)
-            {
-                _settleTimerB -= dt;
-                if (_settleTimerB <= 0f)
-                {
-                    CaptureSelectedPortrait();
-                    CaptureAllVisibleRowsOnce();
-                }
-            }
-
             _refreshAccum += dt;
-            if (_refreshAccum >= 2.0f)
+            if (_refreshAccum >= 2f)
             {
                 _refreshAccum = 0f;
                 RefreshRoster();
             }
-
-            // Quietly update 1 visible row face thumbnail every 0.85s (negligible GPU cost)
             _autoCaptureAccum += dt;
-            if (_autoCaptureAccum >= 0.85f)
+            if (_autoCaptureAccum >= 600f)
             {
                 _autoCaptureAccum = 0f;
-                CaptureNextVisibleRowPortrait();
-            }
-
-            // Quietly keep the featured left face portrait fresh every 2.2s
-            _selectedCaptureAccum += dt;
-            if (_selectedCaptureAccum >= 2.2f)
-            {
-                _selectedCaptureAccum = 0f;
                 CaptureSelectedPortrait();
+                _rowCaptureCursor = 0;
+                _remainingRows = Mathf.Min(6, Mathf.Max(0, _playerCount-_page*6));
+            }
+            if (_remainingRows > 0)
+            {
+                CaptureNextVisibleRowPortrait();
+                _remainingRows--;
             }
         }
 
@@ -303,18 +269,13 @@ namespace JejuCozyLoft
         public void RefreshRoster()
         {
             int rawCount = VRCPlayerApi.GetPlayerCount();
-            if (rawCount <= 0)
-            {
-                if (countHeaderLabel != null) countHeaderLabel.text = "접속자  0명  ·  아바타 얼굴 자동 인식";
-                if (pageIndicatorLabel != null) pageIndicatorLabel.text = "1 / 1";
-                return;
-            }
-
+            if (rawCount > _players.Length) _players = new VRCPlayerApi[rawCount];
             VRCPlayerApi.GetPlayers(_players);
             _playerCount = 0;
-            for (int i = 0; i < _players.Length; i++)
+            for (int i = 0; i < rawCount && i < _players.Length; i++)
             {
-                if (Utilities.IsValid(_players[i])) _playerCount++;
+                VRCPlayerApi player = _players[i];
+                if (Utilities.IsValid(player)) _players[_playerCount++] = player;
             }
             if (_selectedIndex >= _playerCount) _selectedIndex = Mathf.Max(0, _playerCount - 1);
 
@@ -337,10 +298,7 @@ namespace JejuCozyLoft
                         if (occupied)
                         {
                             VRCPlayerApi p = _players[idx];
-                            string platStr = ResolvePlatformLabel(p);
-                            float h = p.GetAvatarEyeHeightAsMeters();
-                            string role = p.isMaster ? "★방장" : (p.isLocal ? "본인" : (p.isVRCPlus ? "VRC+" : "게스트"));
-                            rowTextSlots[r].text = "[" + platStr + "]  " + p.displayName + "  ·  " + h.ToString("F2") + "m · " + role;
+                            rowTextSlots[r].text = p.displayName;
                         }
                         else
                         {
@@ -349,6 +307,11 @@ namespace JejuCozyLoft
                     }
                     if (rowPortraitImages != null && r < rowPortraitImages.Length && rowPortraitImages[r] != null)
                     {
+                        int id = occupied ? _players[idx].playerId + 1 : 0;
+                        if (_rowOccupants[r] != id) {
+                            _rowOccupants[r] = id;
+                            rowPortraitImages[r].texture = fallbackPortraitTexture;
+                        }
                         rowPortraitImages[r].enabled = occupied;
                         if (!occupied && fallbackPortraitTexture != null)
                             rowPortraitImages[r].texture = fallbackPortraitTexture;
@@ -377,7 +340,7 @@ namespace JejuCozyLoft
 
         private void UpdateSelectedProfileText()
         {
-            if (_selectedIndex < 0 || _selectedIndex >= _playerCount) return;
+            if (_selectedIndex < 0 || _selectedIndex >= _playerCount) { if (profileNicknameLabel != null) profileNicknameLabel.text = ""; return; }
             VRCPlayerApi p = _players[_selectedIndex];
             if (!Utilities.IsValid(p)) return;
 

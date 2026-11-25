@@ -309,8 +309,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 fixed4 tex = tex2D(_MainTex, i.uvs.xy);
                 float3 worldPos = i.worldPosH.xyz;
-                half leafKeep = JejuLeafKeepMask(worldPos, i.uvs.xy, _LeafDensity);
-                clip(tex.a * _Color.a * leafKeep - _Cutoff);
+                clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
 
                 FoliageSurface s = JejuBuildSurface(tex, i.worldNormal, worldPos, i.worldPosH.w, facing);
 
@@ -397,8 +396,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 fixed4 tex = tex2D(_MainTex, i.uv);
                 float3 worldPos = i.worldPosH.xyz;
-                half leafKeep = JejuLeafKeepMask(worldPos, i.uv, _LeafDensity);
-                clip(tex.a * _Color.a * leafKeep - _Cutoff);
+                clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
 
                 FoliageSurface s = JejuBuildSurface(tex, i.worldNormal, worldPos, i.worldPosH.w, facing);
                 float3 vRaw = UnityWorldSpaceViewDir(worldPos);
@@ -454,8 +452,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             float4 fragShadow(v2fShadow i) : SV_Target
             {
                 fixed4 tex = tex2D(_MainTex, i.uv);
-                half leafKeep = JejuLeafKeepMask(i.worldPos, i.uv, _LeafDensity);
-                clip(tex.a * _Color.a * leafKeep - _Cutoff);
+                clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
                 SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG
@@ -493,8 +490,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             half4 fragMeta(v2fMeta i) : SV_Target
             {
                 fixed4 tex = tex2D(_MainTex, i.uv);
-                half leafKeep = JejuLeafKeepMask(i.worldPos, i.uv, _LeafDensity);
-                clip(tex.a * _Color.a * leafKeep - _Cutoff);
+                clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
                 UnityMetaInput mi;
                 UNITY_INITIALIZE_OUTPUT(UnityMetaInput, mi);
                 mi.Albedo = tex.rgb * _Color.rgb;

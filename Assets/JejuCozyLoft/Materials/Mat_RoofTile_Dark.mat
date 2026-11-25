@@ -516,7 +516,7 @@ Material:
     - _OutlineZWrite: 1
     - _Parallax: 0.02
     - _ParallaxOffset: 0.5
-    - _RainIntensity: 0
+    - _RainIntensity: 0.97505915
     - _Reflectance: 0.04
     - _ReflectionApplyTransparency: 1
     - _ReflectionBlendMode: 1
@@ -638,7 +638,7 @@ Material:
     - _UseRimShade: 0
     - _UseShadow: 1
     - _VertexLightStrength: 0
-    - _Wetness: 0
+    - _Wetness: 1
     - _ZClip: 1
     - _ZTest: 4
     - _ZWrite: 1
@@ -721,7 +721,7 @@ Material:
     - _ShadowAOShift2: {r: 1, g: 0, b: 1, a: 0}
     - _ShadowBorderColor: {r: 1, g: 0.09999997, b: 0, a: 1}
     - _ShadowColor: {r: 0.8, g: 0.74, b: 0.73, a: 1}
-    - _SkyTint: {r: 0.92, g: 0.54, b: 0.34, a: 1}
+    - _SkyTint: {r: 0.20621946, g: 0.24921632, b: 0.30903783, a: 1.1362545}
     - _e2ga0: {r: 1, g: 0, b: 0, a: 0}
     - _e2ga1: {r: 1, g: 0, b: 0, a: 1}
     - _e2ga2: {r: 1, g: 0, b: 0, a: 0}

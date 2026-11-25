@@ -5731,13 +5731,14 @@ def setup_eevee_lighting_and_render(col_arch) -> None:
 
     cutaway_hide = [
         o for o in bpy.data.objects
-        if o.name.startswith(("Roof_", "Ceiling_", "Rafter_", "Bath_Ceiling", "Veranda_Eaves", "Veranda_Tile", "Wall_Front", "Wall_Gable_Front", "Wall_Left", "TV_", "ProjectorScreen_", "Mirror_", "MirrorPanel_", "SpawnPanel_", "RosterPanel_", "WallArt_Botanical_", "Wall_AC_"))
+        if o.name.startswith(("Inland_","Wing_BathRoof","Wing_BathFascia","Wing_Roof", "Wing_Ceiling", "Wing_Wall_W", "Wing_Wall_S", "Wing_Junction_", "Wing_HeaderTrim_", "Wing_Jamb_", "Roof_", "Ceiling_", "Rafter_", "Bath_Ceiling", "Veranda_Eaves", "Veranda_Tile", "Wall_Front", "Wall_Gable_Front", "Wall_Left", "TV_", "ProjectorScreen_", "Mirror_", "MirrorPanel_", "SpawnPanel_", "RosterPanel_", "WallArt_Botanical_", "Wall_AC_"))
     ]
+    previous_visibility = {o: o.hide_render for o in cutaway_hide}
     for o in cutaway_hide:
         o.hide_render = True
-    render_cam("Cam_04_Cutaway", (-6.5, -6.5, 7.2), (0.4, 0.4, 0.8), "blender_04_isometric_cutaway.png", lens=24.0)
+    render_cam("Cam_04_Cutaway", (-12.0, -13.0, 11.3), (-1.15, 0.35, 1.0), "blender_04_isometric_cutaway.png", lens=24.0)
     for o in cutaway_hide:
-        o.hide_render = False
+        o.hide_render = previous_visibility[o]
 
 
 def main() -> None:
@@ -5764,6 +5765,12 @@ def main() -> None:
     build_jeju_vista(col_vis, mats)
 
     export_collections([col_arch, col_f1, col_f2, col_vr, col_ter, col_vis])
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from kitchen_layout import fit_kitchen
+    fit_kitchen(sys.modules[__name__])
+    from frontage_backdrop import fit_outlook
+    fit_outlook(sys.modules[__name__])
     setup_eevee_lighting_and_render(col_arch)
 
     os.makedirs(os.path.dirname(BLEND_PATH), exist_ok=True)
@@ -5773,3 +5780,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

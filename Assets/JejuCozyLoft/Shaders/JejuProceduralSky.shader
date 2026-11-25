@@ -1,4 +1,4 @@
-Shader "Custom/JejuProceduralSky"
+﻿Shader "Custom/JejuProceduralSky"
 {
     Properties
     {
@@ -12,6 +12,8 @@ Shader "Custom/JejuProceduralSky"
         _StarIntensity ("Star Intensity", Range(0, 1)) = 0.0
         _CloudTint ("Cloud Sunlit Tint", Color) = (1.0, 0.96, 0.92, 1)
         _CloudShadowTint ("Cloud Shadow Tint", Color) = (0.64, 0.72, 0.84, 1)
+        _CloudFlow ("Coastal air flow", Vector) = (0,1,0,1)
+        _DistantLightning ("Distant cloud illumination", Range(0,0.25)) = 0
         _CloudCoverage ("Cloud Coverage", Range(0, 1)) = 0.42
         [NoScaleOffset] _SunsetTex ("Sunset Panoramic", 2D) = "black" {}
         [NoScaleOffset] _StarryTex ("Starry Panoramic", 2D) = "black" {}
@@ -46,6 +48,8 @@ Shader "Custom/JejuProceduralSky"
             fixed4 _CloudTint;
             fixed4 _CloudShadowTint;
             half _CloudCoverage;
+            float4 _CloudFlow;
+            half _DistantLightning;
             sampler2D _SunsetTex;
             sampler2D _StarryTex;
             sampler2D _RainyTex;
@@ -142,32 +146,29 @@ Shader "Custom/JejuProceduralSky"
                 if (y > 0.005 && _CloudCoverage > 0.01)
                 {
                     float2 cuv = d.xz / (y + 0.19);
-                    float cumulus = fbm4(cuv * 0.62 + float2(_Time.y * 0.008, -_Time.y * 0.004));
-                    float cirrus = fbm4(float2(cuv.x * 1.45, cuv.y * 0.42) - float2(_Time.y * 0.014, _Time.y * 0.003));
-                    float rimSample = fbm4(cuv * 0.62 + sdir.xz * 0.14 + float2(_Time.y * 0.008, -_Time.y * 0.004));
+                    float cumulus = fbm4(cuv * 0.62 + _CloudFlow.xy);
+                    float cirrus = fbm4(float2(cuv.x * 1.45, cuv.y * 0.42) - _CloudFlow.zw);
+                    float rimSample = fbm4(cuv * 0.62 + sdir.xz * 0.14 + _CloudFlow.xy);
 
                     float thLow = 0.66 - _CloudCoverage * 0.38;
                     float cMask = smoothstep(thLow, thLow + 0.24, cumulus);
                     float wispMask = smoothstep(0.56, 0.84, cirrus) * 0.55;
-                    float totalCloud = saturate(max(cMask, wispMask)) * smoothstep(0.005, 0.12, y) * smoothstep(0.92, 0.28, y);
+                    float totalCloud = saturate(max(cMask, wispMask)) * smoothstep(0.005, 0.12, y) * (1.0 - smoothstep(0.65, 1.0, y)*0.65);
 
                     float litFactor = saturate(0.45 + (cumulus - rimSample) * 3.2 + sunDot * 0.35);
                     fixed3 cloudCol = lerp(_CloudShadowTint.rgb, _CloudTint.rgb, litFactor);
+                    cloudCol *= lerp(1.0, .085, saturate(_NightWeight));
                     daySky = lerp(daySky, cloudCol, totalCloud * 0.82);
                 }
 
-                // 3. Seam-Free Equirectangular Panoramic Skybox Blending via tex2Dlod
-                float u = frac(atan2(d.z, d.x) * 0.15915494 + 0.5 + _SkyRotation);
-                float v = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;
-                float4 panoUV = float4(u, v, 0.0, 0.0);
-
-                fixed3 colSunset = tex2Dlod(_SunsetTex, panoUV).rgb * (_Exposure * 0.96);
-                fixed3 colStarry = tex2Dlod(_StarryTex, panoUV).rgb * (_Exposure * 0.94);
-                fixed3 colRainy = tex2Dlod(_RainyTex, panoUV).rgb;
-
-                fixed3 clearSky = lerp(daySky, colSunset, saturate(_SunsetWeight));
-                clearSky = lerp(clearSky, colStarry, saturate(_NightWeight));
-
+                // Spherical atmosphere sampled from the normalized view ray in both eyes.
+                // Remove the photographic horizon bands that cut across the modeled terrain.
+                float haze = exp(-max(y,0) * 6.0);
+                float twilight = saturate(_SunsetWeight);
+                fixed3 clearSky = daySky + fixed3(.16,.055,.018) * twilight * haze * (.35+.65*pow(sunDot,4));
+                fixed3 colRainy = lerp(fixed3(.46,.52,.57),fixed3(.25,.32,.39),upT)
+                    + .27*(fbm4(d.xz/(max(y,0)+.29)*1.61 + _CloudFlow.xy*1.26)-.46)
+                    + .095*(vnoise(d.xz/(max(y,0)+.34)*3.15+_CloudFlow.zw)-.5);
                 // Subtle Live Sun / Moon Disc + Extra Sparkle Stars Over Clear Skies
                 float clearVis = 1.0 - saturate(_OvercastWeight * 0.92);
                 float disc = smoothstep(1.0 - _SunSize * 0.08, 1.0 - _SunSize * 0.02, sunDot);
@@ -192,6 +193,8 @@ Shader "Custom/JejuProceduralSky"
                 fixed3 weatherSky = lerp(rainSky, snowSky, saturate(_SnowTint));
 
                 fixed3 finalSky = lerp(clearSky, weatherSky, saturate(_OvercastWeight));
+                float coastalSheet=pow(saturate(dot(d,normalize(float3(-.36,.36,-1)))),5.0)*smoothstep(-.02,.18,y);
+                finalSky+=fixed3(.68,.77,.90)*_DistantLightning*coastalSheet;
                 return fixed4(saturate(finalSky), 1.0);
             }
             ENDCG

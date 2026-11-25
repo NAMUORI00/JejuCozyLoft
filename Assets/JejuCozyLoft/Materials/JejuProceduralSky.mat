@@ -37,22 +37,22 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CloudCoverage: 0.38
-    - _Exposure: 0.88
-    - _HorizonGlow: 0.65
+    - _CloudCoverage: 0.84144974
+    - _Exposure: 0.748
+    - _HorizonGlow: 0.24158037
     - _NightWeight: 0
-    - _OvercastWeight: 0
+    - _OvercastWeight: 0.9622001
     - _SkyRotation: 0.5
     - _SnowTint: 0
     - _StarIntensity: 0
-    - _SunSize: 0.045
+    - _SunSize: 0.064
     - _SunsetWeight: 1
     m_Colors:
-    - _CloudShadowTint: {r: 0.6399999, g: 0.72, b: 0.8399999, a: 1}
-    - _CloudTint: {r: 1, g: 0.72, b: 0.52, a: 1}
-    - _GroundColor: {r: 0.18, g: 0.2, b: 0.22, a: 1}
-    - _HorizonColor: {r: 0.92, g: 0.54, b: 0.34, a: 1}
-    - _SunColor: {r: 1, g: 0.7, b: 0.44, a: 1}
-    - _SunDir: {r: 0.39930207, g: 0.26742375, b: 0.87695056, a: 0}
-    - _ZenithColor: {r: 0.16, g: 0.2, b: 0.42, a: 1}
+    - _CloudShadowTint: {r: 0.357, g: 0.30600002, b: 0.408, a: 0.85}
+    - _CloudTint: {r: 0.83300006, g: 0.578, b: 0.408, a: 0.85}
+    - _GroundColor: {r: 0.15300001, g: 0.17, b: 0.187, a: 0.85}
+    - _HorizonColor: {r: 0.78200006, g: 0.45900002, b: 0.289, a: 0.85}
+    - _SunColor: {r: 0.65283823, g: 0.6842199, b: 0.7082614, a: 1}
+    - _SunDir: {r: 0.39331627, g: 0.27596268, b: 0.8770102, a: 0}
+    - _ZenithColor: {r: 0.136, g: 0.17, b: 0.357, a: 0.85}
   m_BuildTextureStacks: []

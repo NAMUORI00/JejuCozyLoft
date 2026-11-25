@@ -17,45 +17,181 @@ namespace JejuCozyLoft
         public Text[] mirrorStatusLabels;
         public bool startEnabledLQ = true;
 
+        public JejuMirrorController otherMirror, thirdMirror, atticPeer;
+        public JejuMirrorController sharedTVMirror;
+        public GameObject carpetMirror;
+        public GameObject tvWideLQ, tvWideHQ, tvWideTransparent;
+        public Text tvWideStatus;
+        public bool defaultFullLength;
+        public GameObject bedMirror;
+        public Text bedMirrorLabel;
+        public void ToggleBedMirror(){
+            if(bedMirror==null)return;
+            if(bedMirror.activeSelf){SetMirrorOff();return;}
+            SelectView(bedMirror,"침대 천장 거울");
+            if(bedMirrorLabel!=null)bedMirrorLabel.text="천장 거울 · 켜짐";
+        }
+        public GameObject vanityMirror;
+        public JejuMirrorController vanityOwner;
+        public override void OnPlayerTriggerEnter(VRC.SDKBase.VRCPlayerApi player){
+            if(vanityOwner!=null && player!=null && player.isLocal)vanityOwner.SetVanity();
+        }
+        public override void OnPlayerTriggerExit(VRC.SDKBase.VRCPlayerApi player){
+            if(vanityOwner!=null && player!=null && player.isLocal)vanityOwner.LeaveVanity();
+        }
+        public void SetVanity(){SelectView(vanityMirror,"욕실 거울");}
+        public void LeaveVanity(){if(vanityMirror!=null && vanityMirror.activeSelf)SetMirrorOff();}
+        public override void OnPlayerRespawn(VRC.SDKBase.VRCPlayerApi player){if(player!=null && player.isLocal)LeaveVanity();}
+        public Renderer wovenRug;
+        public GameObject televisionFeed;
+        public GameObject televisionScreen;
+        public Renderer videoSurface;
+        public GameObject videoPixelMask;
+        public GameObject videoControls;
+        public void ShowVideo()
+        {
+            if (televisionFeed != null && televisionFeed.activeSelf) SetMirrorOff();
+        }
+
         private void Start()
         {
-            if (startEnabledLQ) SetMirrorLQ();
-            else SetMirrorOff();
+            RestoreDefaultIfIdle();
+            ApplyMirrorOpacity();
+        }
+        public bool HasActiveView()
+        {
+            return (mirrorLQ != null && mirrorLQ.activeSelf) || (mirrorHQ != null && mirrorHQ.activeSelf)
+                || (mirrorCutout != null && mirrorCutout.activeSelf) || (carpetMirror != null && carpetMirror.activeSelf)
+                || (televisionFeed != null && televisionFeed.activeSelf) || HasWideView() || (bedMirror!=null && bedMirror.activeSelf) || (vanityMirror!=null && vanityMirror.activeSelf);
+        }
+        public bool HasWideView()
+        {
+            return (tvWideLQ != null && tvWideLQ.activeSelf) || (tvWideHQ != null && tvWideHQ.activeSelf)
+                || (tvWideTransparent != null && tvWideTransparent.activeSelf);
+        }
+        public Slider opacitySlider;
+        public Text opacityReadout;
+        public Renderer[] adjustableViews;
+        private float nextRangeCheck;
+        private void Update()
+        {
+            if (!defaultFullLength || Time.unscaledTime < nextRangeCheck) return;
+            nextRangeCheck = Time.unscaledTime + .22f;
+            RestoreDefaultIfIdle();
+        }
+        public void RestoreDefaultIfIdle()
+        {
+            if (!defaultFullLength || mirrorHQ == null) return;
+            if (mirrorLQ != null && mirrorLQ.activeSelf) mirrorLQ.SetActive(false);
+            var player = VRC.SDKBase.Networking.LocalPlayer;
+            if (!VRC.SDKBase.Utilities.IsValid(player)) return;
+            Vector3 eyes = player.GetTrackingData(VRC.SDKBase.VRCPlayerApi.TrackingDataType.Head).position;
+            Vector3 delta = eyes - mirrorHQ.transform.position;
+            float range = mirrorHQ.activeSelf ? 2.30f : 2.0f;
+            bool visible = delta.sqrMagnitude <= range * range;
+            if (visible != mirrorHQ.activeSelf) mirrorHQ.SetActive(visible);
+        }
+        public void ApplyMirrorOpacity()
+        {
+            if (opacitySlider == null || adjustableViews == null) return;
+            float alpha = opacitySlider.value;
+            SetLocalOpacity(alpha);
+            if (sharedTVMirror != null) sharedTVMirror.SetLocalOpacity(alpha);
+        }
+        public void SetLocalOpacity(float alpha)
+        {
+            if (opacitySlider != null) opacitySlider.SetValueWithoutNotify(alpha);
+            if (adjustableViews == null) return;
+            for (int i = 0; i < adjustableViews.Length; i++)
+                if (adjustableViews[i] != null) adjustableViews[i].material.SetFloat("_MirrorOpacity", alpha);
+            if (opacityReadout != null) opacityReadout.text = "불투명도  " + Mathf.RoundToInt(100f * alpha) + "%";
         }
 
         public void SetMirrorOff()
         {
-            if (mirrorLQ != null) mirrorLQ.SetActive(false);
-            if (mirrorHQ != null) mirrorHQ.SetActive(false);
-            if (mirrorCutout != null) mirrorCutout.SetActive(false);
-            UpdateLabels("거울 · OFF");
+            SuspendViews();
+            RestoreDefaultIfIdle();
+            if(otherMirror!=null)otherMirror.RestoreDefaultIfIdle();
+            if(thirdMirror!=null)thirdMirror.RestoreDefaultIfIdle();
         }
-
-        public void SetMirrorLQ()
+        public void SuspendViews()
         {
-            if (mirrorLQ != null) mirrorLQ.SetActive(true);
-            if (mirrorHQ != null) mirrorHQ.SetActive(false);
-            if (mirrorCutout != null) mirrorCutout.SetActive(false);
-            UpdateLabels("거울 · LQ");
-        }
-
-        public void SetMirrorHQ()
-        {
+            bool linkedViewActive = defaultFullLength ? HasWideView() :
+                ((mirrorLQ != null && mirrorLQ.activeSelf) || (mirrorHQ != null && mirrorHQ.activeSelf) ||
+                 (mirrorCutout != null && mirrorCutout.activeSelf));
+            if (sharedTVMirror != null && linkedViewActive) sharedTVMirror.ClearLinkedMirror();
+            if(bedMirror!=null)bedMirror.SetActive(false);
+            if(bedMirrorLabel!=null)bedMirrorLabel.text="천장 거울 · 꺼짐";
+            if(vanityMirror!=null)vanityMirror.SetActive(false);
+            if(tvWideLQ!=null)tvWideLQ.SetActive(false);
+            if(tvWideHQ!=null)tvWideHQ.SetActive(false);
+            if(tvWideTransparent!=null)tvWideTransparent.SetActive(false);
+            if(tvWideStatus!=null)tvWideStatus.text="TV 앞 거울 · 꺼짐";
             if (mirrorLQ != null) mirrorLQ.SetActive(false);
-            if (mirrorHQ != null) mirrorHQ.SetActive(true);
+            if (!defaultFullLength && mirrorHQ != null) mirrorHQ.SetActive(false);
             if (mirrorCutout != null) mirrorCutout.SetActive(false);
-            UpdateLabels("거울 · HQ");
+            if (carpetMirror != null) carpetMirror.SetActive(false);
+            if (wovenRug != null) wovenRug.enabled = true;
+            if (televisionFeed != null) televisionFeed.SetActive(false);
+            if (televisionScreen != null) televisionScreen.SetActive(false);
+            if (videoSurface != null) videoSurface.enabled = true;
+            if (videoPixelMask != null) videoPixelMask.SetActive(true);
+            if (videoControls != null) videoControls.SetActive(true);
+            UpdateLabels("거울 · 꺼짐");
         }
-
-        public void SetMirrorCutout()
+        private void SelectView(GameObject view, string label)
         {
-            if (mirrorLQ != null) mirrorLQ.SetActive(false);
-            if (mirrorHQ != null) mirrorHQ.SetActive(false);
-            if (mirrorCutout != null) mirrorCutout.SetActive(true);
-            UpdateLabels("거울 · 투명");
+            if (atticPeer != null) atticPeer.SuspendViews();
+            if (otherMirror != null) otherMirror.SuspendViews(); if (thirdMirror != null) thirdMirror.SuspendViews();
+            SuspendViews();
+            if (view == null) { RestoreDefaultIfIdle(); return; }
+            view.SetActive(true);
+            UpdateLabels(label);
         }
-
-        private void UpdateLabels(string txt)
+        public void ClearLinkedMirror()
+        {
+            if (defaultFullLength)
+            {
+                tvWideLQ.SetActive(false); tvWideHQ.SetActive(false); tvWideTransparent.SetActive(false);
+                UpdateLabels("거울 · 꺼짐");
+                if(tvWideStatus!=null)tvWideStatus.text="TV 앞 거울 · 꺼짐";
+            }
+            else
+            {
+                mirrorLQ.SetActive(false); mirrorHQ.SetActive(false); mirrorCutout.SetActive(false);
+                UpdateLabels("거울 · 꺼짐");
+            }
+        }
+        public void SetMirrorLQ() { if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideLQ(); else SelectView(mirrorLQ,"거울 · 기본"); }
+        public void SetMirrorHQ() { if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideHQ(); else SelectView(mirrorHQ,"거울 · 고화질"); }
+        public void SetMirrorCutout() { if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideTransparent(); else SelectView(mirrorCutout,"거울 · 아바타"); }
+        private void SelectTVMirror(GameObject view,string label)
+        {
+            SelectView(view,label);
+            if(tvWideStatus!=null)tvWideStatus.text=label;
+            if(sharedTVMirror!=null && view!=null){
+                var companion=view==tvWideLQ?sharedTVMirror.mirrorLQ:view==tvWideHQ?sharedTVMirror.mirrorHQ:sharedTVMirror.mirrorCutout;
+                companion.SetActive(true);sharedTVMirror.UpdateLabels(label);
+            }
+        }
+        public void SetTVWideLQ(){ SelectTVMirror(tvWideLQ,"TV 앞 거울 · LQ"); }
+        public void SetTVWideHQ(){ SelectTVMirror(tvWideHQ,"TV 앞 거울 · HQ"); }
+        public void SetTVWideTransparent(){ SelectTVMirror(tvWideTransparent,"TV 앞 거울 · 아바타"); }
+        public void SetTVWideOff(){ if(HasWideView())SetMirrorOff(); }
+        public void SetCarpet()
+        {
+            SelectView(carpetMirror, "카펫 · 바닥 거울");
+            if (wovenRug != null) wovenRug.enabled = false;
+        }
+        public void SetTV()
+        {
+            SelectView(televisionFeed, "TV · 전신 카메라");
+            if (televisionScreen != null) televisionScreen.SetActive(true);
+            if (videoSurface != null) videoSurface.enabled = false;
+            if (videoPixelMask != null) videoPixelMask.SetActive(false);
+            if (videoControls != null) videoControls.SetActive(false);
+        }
+        public void UpdateLabels(string txt)
         {
             if (mirrorStatusLabels == null) return;
             for (int i = 0; i < mirrorStatusLabels.Length; i++)

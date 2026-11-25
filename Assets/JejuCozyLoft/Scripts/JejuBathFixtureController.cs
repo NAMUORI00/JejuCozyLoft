@@ -1,126 +1,134 @@
-using UdonSharp;
+﻿using UdonSharp;
 using UnityEngine;
 using VRC.SDKBase;
-using VRC.Udon;
 
 namespace JejuCozyLoft
 {
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class JejuBathFixtureController : UdonSharpBehaviour
     {
-        [Header("0 = Sunflower Rain Shower, 1 = Hot Soaking Bathtub")]
-        public int fixtureMode = 0;
-
-        [Header("Shower Spray / Bathtub Faucet Stream + Steam")]
+        [Tooltip("0 shower, 1 bath mixer, 2 bath drain handle")]
+        public int fixtureMode;
+        public JejuBathFixtureController bathMixer;
         public ParticleSystem primaryWaterParticles;
         public ParticleSystem secondaryMistOrSteamParticles;
-
-        [Header("Bathtub Rising Water Plane")]
         public Transform waterSurfaceTransform;
         public MeshRenderer waterSurfaceRenderer;
-        public float waterEmptyLocalY = 0.08f;
-        public float waterFullLocalY = 0.36f;
-
-        [Header("Audio Loop")]
+        public float waterEmptyLocalY=.08f;
+        public float waterFullLocalY=.36f;
+        public Transform flowVisual;
+        public Transform impactPlane;
         public AudioSource waterAudio;
-
-        [Header("Labels")]
-        public string offPrompt = "켜기";
-        public string onPrompt = "끄기";
+        public string offPrompt="켜기";
+        public string onPrompt="끄기";
 
         [UdonSynced] public bool isRunning;
-
-        private float _fillRatio;
-        private float _audioGain;
+        [UdonSynced] private bool draining;
+        [UdonSynced] private float levelAtChange;
+        [UdonSynced] private int changedAtMs;
+        private float gain;
+        private bool visualsRunning;
+        private float shownLevel=-1;
+        private Material poolMaterial;
 
         private void Start()
         {
-            isRunning = false;
-            _fillRatio = 0f;
-            _audioGain = 0f;
-            ApplyFixtureImmediate();
+            if(fixtureMode==2){InteractionText="욕조 배수 마개 여닫기";return;}
+            if(waterSurfaceRenderer!=null)poolMaterial=waterSurfaceRenderer.material;
+            SetFlow(isRunning);
+            if(waterAudio!=null)waterAudio.volume=0;
+            RefreshLevel();
+        }
+
+        private void OwnMixer()
+        {
+            if(Utilities.IsValid(Networking.LocalPlayer)&&!Networking.IsOwner(gameObject))
+                Networking.SetOwner(Networking.LocalPlayer,gameObject);
+        }
+
+        private float WaterLevel()
+        {
+            if(!isRunning&&!draining)return levelAtChange;
+            float elapsed=Mathf.Max(0,(Networking.GetServerTimeInMilliseconds()-changedAtMs)*.001f);
+            return Mathf.Clamp01(levelAtChange+elapsed*(isRunning?1f/31f:-1f/21f));
+        }
+
+        private void StampLevel()
+        {
+            levelAtChange=WaterLevel();
+            changedAtMs=Networking.GetServerTimeInMilliseconds();
         }
 
         public override void Interact()
         {
-            if (Networking.LocalPlayer != null && !Networking.IsOwner(gameObject))
-            {
-                Networking.SetOwner(Networking.LocalPlayer, gameObject);
-            }
-            isRunning = !isRunning;
-            UpdateVisualPrompt();
+            if(fixtureMode==2){if(bathMixer!=null)bathMixer.ToggleDrain();return;}
+            OwnMixer();
+            if(fixtureMode==1){StampLevel();draining=false;}
+            isRunning=!isRunning;
+            SetFlow(isRunning);RefreshLevel();
             RequestSerialization();
+        }
+
+        public void ToggleDrain()
+        {
+            if(fixtureMode!=1)return;
+            OwnMixer();StampLevel();
+            // A fully drained bath always leaves its plug ready for the next fill.
+            draining=levelAtChange>.001f&&!draining;isRunning=false;
+            SetFlow(false);RefreshLevel();RequestSerialization();
         }
 
         public override void OnDeserialization()
         {
-            UpdateVisualPrompt();
+            if(fixtureMode==2)return;
+            SetFlow(isRunning);RefreshLevel();
         }
 
-        private void ApplyFixtureImmediate()
+        private void SetFlow(bool running)
         {
-            UpdateVisualPrompt();
-            if (primaryWaterParticles != null) primaryWaterParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            if (secondaryMistOrSteamParticles != null) secondaryMistOrSteamParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            if (waterSurfaceTransform != null)
-            {
-                Vector3 lp = waterSurfaceTransform.localPosition;
-                lp.y = waterEmptyLocalY;
-                waterSurfaceTransform.localPosition = lp;
+            visualsRunning=running;
+            if(poolMaterial!=null&&poolMaterial.HasProperty("_Pouring"))poolMaterial.SetFloat("_Pouring",running?1:0);
+            InteractionText=running?onPrompt:offPrompt;
+            if(flowVisual!=null)flowVisual.gameObject.SetActive(running);
+            if(primaryWaterParticles!=null){
+                if(running)primaryWaterParticles.Play();else primaryWaterParticles.Stop(true,ParticleSystemStopBehavior.StopEmitting);
             }
-            if (waterSurfaceRenderer != null) waterSurfaceRenderer.enabled = false;
-            if (waterAudio != null) waterAudio.volume = 0f;
+            if(secondaryMistOrSteamParticles!=null){
+                if(running)secondaryMistOrSteamParticles.Play();else secondaryMistOrSteamParticles.Stop(true,ParticleSystemStopBehavior.StopEmitting);
+            }
         }
 
-        private void UpdateVisualPrompt()
+        private void RefreshLevel()
         {
-            InteractionText = isRunning ? onPrompt : offPrompt;
-            if (primaryWaterParticles != null)
-            {
-                if (isRunning && !primaryWaterParticles.isPlaying) primaryWaterParticles.Play();
-                else if (!isRunning && primaryWaterParticles.isPlaying) primaryWaterParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            }
-            if (fixtureMode == 0 && secondaryMistOrSteamParticles != null)
-            {
-                if (isRunning && !secondaryMistOrSteamParticles.isPlaying) secondaryMistOrSteamParticles.Play();
-                else if (!isRunning && secondaryMistOrSteamParticles.isPlaying) secondaryMistOrSteamParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            if(fixtureMode!=1||waterSurfaceTransform==null)return;
+            float level=WaterLevel();
+            if(level==shownLevel)return;
+            shownLevel=level;
+            var p=waterSurfaceTransform.localPosition;
+            p.y=Mathf.Lerp(waterEmptyLocalY,waterFullLocalY,level);waterSurfaceTransform.localPosition=p;
+            // Follow the curved basin walls while rising from the flat bottom.
+            waterSurfaceTransform.localScale=new Vector3(Mathf.Lerp(.85f,1,Mathf.Sqrt(level)),1,Mathf.Lerp(.80f,1,Mathf.Sqrt(level)));
+            if(waterSurfaceRenderer!=null)waterSurfaceRenderer.enabled=level>.003f;
+            if(impactPlane!=null){
+                var impact=impactPlane.position;impact.y=waterSurfaceTransform.position.y;impactPlane.position=impact;
+                if(secondaryMistOrSteamParticles!=null)secondaryMistOrSteamParticles.transform.position=impact+Vector3.up*.006f;
+                if(flowVisual!=null)flowVisual.localScale=new Vector3(1,Mathf.Max(.01f,flowVisual.position.y-impact.y),1);
             }
         }
 
         private void Update()
         {
-            float dt = Time.deltaTime;
-            float targetAud = isRunning ? 0.58f : 0f;
-            _audioGain = Mathf.MoveTowards(_audioGain, targetAud, dt * 1.4f);
-            if (waterAudio != null)
-            {
-                waterAudio.volume = _audioGain;
-                if (_audioGain > 0.005f && !waterAudio.isPlaying) waterAudio.Play();
-                else if (_audioGain <= 0.005f && waterAudio.isPlaying) waterAudio.Pause();
-            }
-
-            if (fixtureMode == 1)
-            {
-                float targetFill = isRunning ? 1f : 0f;
-                _fillRatio = Mathf.MoveTowards(_fillRatio, targetFill, dt * (isRunning ? 0.22f : 0.14f));
-
-                if (waterSurfaceRenderer != null)
-                    waterSurfaceRenderer.enabled = _fillRatio > 0.02f;
-
-                if (waterSurfaceTransform != null)
-                {
-                    Vector3 lp = waterSurfaceTransform.localPosition;
-                    lp.y = Mathf.Lerp(waterEmptyLocalY, waterFullLocalY, _fillRatio);
-                    waterSurfaceTransform.localPosition = lp;
-                }
-
-                if (secondaryMistOrSteamParticles != null)
-                {
-                    bool wantSteam = _fillRatio > 0.22f && isRunning;
-                    if (wantSteam && !secondaryMistOrSteamParticles.isPlaying) secondaryMistOrSteamParticles.Play();
-                    else if (!wantSteam && secondaryMistOrSteamParticles.isPlaying) secondaryMistOrSteamParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-                }
-            }
+            if(fixtureMode==2)return;
+            if(isRunning!=visualsRunning)SetFlow(isRunning);
+            if(fixtureMode==1&&(isRunning||draining))RefreshLevel();
+            if(waterAudio==null||(!isRunning&&gain<=0))return;
+            float level=fixtureMode==1?WaterLevel():0;
+            float target=isRunning?(fixtureMode==0?.37f:Mathf.Lerp(.41f,.29f,level)):0;
+            gain=Mathf.MoveTowards(gain,target,Time.deltaTime*(isRunning?.78f:1.2f));
+            waterAudio.volume=gain;
+            if(fixtureMode==1)waterAudio.pitch=Mathf.Lerp(.92f,1.065f,level);
+            if(gain>.001f&&!waterAudio.isPlaying)waterAudio.Play();
+            if(gain<=.001f&&waterAudio.isPlaying)waterAudio.Stop();
         }
     }
 }

@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: SpringBasalt
+  m_Shader: {fileID: 4800000, guid: 8618d1b690cd29f4aad8d86b452e616c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 4d33aeb1d45d80a40a1c1e2da0d243c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 8ef4d3e7254baf048962cab871f29775, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetallicGlossMap:
+        m_Texture: {fileID: 2800000, guid: e508fab347ac1c54e9e95a60db9d29f7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OcclusionMap:
+        m_Texture: {fileID: 2800000, guid: 5d311293729f3b7479a778400f5cb9ca, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BaseSmoothness: 0.17
+    - _BumpScale: 0.42
+    - _EavesDryMask: 0
+    - _GlossMapScale: 1
+    - _GlossMapWeight: 1
+    - _OcclusionStrength: 0.85
+    - _RainIntensity: 0.0011572931
+    - _ShadowFloor: 0.27
+    - _SnowAmount: 0
+    - _SnowScale: 0.88
+    - _Wetness: 0.65424246
+    m_Colors:
+    - _Color: {r: 0.78, g: 0.8, b: 0.81, a: 1}
+    - _SkyTint: {r: 0.1048955, g: 0.1547691, b: 0.2658647, a: 0.83238536}
+  m_BuildTextureStacks: []

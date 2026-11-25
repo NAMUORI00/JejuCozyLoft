@@ -60,6 +60,9 @@ namespace JejuCozyLoft.Editor
             GameObject terrace = InstantiateModel("Jeju_Terrace_Props", worldRoot.transform);
             GameObject vista = InstantiateModel("Jeju_Neighborhood_Vista", worldRoot.transform);
 
+            foreach (GameObject module in new[] { arch, f1, f2 })
+                PrefabUtility.UnpackPrefabInstance(module, PrefabUnpackMode.OutermostRoot, InteractionMode.AutomatedAction);
+
             ApplyMaterialDictionary(worldRoot, mats);
             Dictionary<string, Material> outdoorBasaltMap = new Dictionary<string, Material> { { "Mat_JejuBasalt", mats["Mat_JejuBasalt_Outdoor"] } };
             ApplyMaterialDictionary(terrace, outdoorBasaltMap);
@@ -134,7 +137,6 @@ namespace JejuCozyLoft.Editor
             SetupFramelessVerandaMirror(deckBounds, loungeCenter, "VRCTerraceMirror_", terraceMirrorCtrl);
 
             // Seats (VRCStations)
-            Collider[] seatCols = SetupSeats(worldRoot);
 
             // Pickups (VRCPickup + VRCObjectSync)
             Transform[] pickups = SetupPickups(terrace);
@@ -162,7 +164,7 @@ namespace JejuCozyLoft.Editor
                 timeCtrl, comfortCtrl, respawnCtrl,
                 out Text weatherStatusTxt, out Text clockTxt, out Text weatherBtnTxt,
                 out Text comfortStatusTxt, out Text highSpecBtnTxt,
-                out Text lampsBtnTxt, out Text seatsBtnTxt, out Text audioBtnTxt);
+                out Text lampsBtnTxt, out Text audioBtnTxt);
 
             BuildEntryRosterPanel(rosterPanelBounds, entryBounds.center, uiFont, rosterCtrl);
 
@@ -295,11 +297,9 @@ namespace JejuCozyLoft.Editor
             comfortCtrl.sunLightHighSpecObject = sunHighSpec.gameObject;
             comfortCtrl.pcPhotoAccentObjects = new GameObject[0];
             comfortCtrl.bgmSource = bgmSrc;
-            comfortCtrl.seatColliders = seatCols;
             comfortCtrl.comfortStatusLabel = comfortStatusTxt;
             comfortCtrl.highSpecButtonLabel = highSpecBtnTxt;
             comfortCtrl.lampsButtonLabel = lampsBtnTxt;
-            comfortCtrl.seatsButtonLabel = seatsBtnTxt;
             comfortCtrl.audioButtonLabel = audioBtnTxt;
             UdonSharpEditorUtility.CopyProxyToUdon(comfortCtrl);
 
@@ -324,6 +324,8 @@ namespace JejuCozyLoft.Editor
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
 
+            JejuResidentialLayout.Apply(scene);
+            JejuGuestLayout.Apply(scene);
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new EditorBuildSettingsScene[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -340,12 +342,6 @@ namespace JejuCozyLoft.Editor
                 rainPs, rainMistPs, snowPs, fireflyPs, petalPs, rainOverlay,
                 bathDoorPivot, bathWaterTf, bathWaterMr, showerSprayPs, showerMistPs, bathFaucetPs, bathSteamPs);
 
-            // Restore Eye-Comfort + Default AAA ArchViz Post-Processing scene state
-            GameObject archVizVolRestore = GameObject.Find("PP_ArchViz_Default");
-            if (archVizVolRestore != null) archVizVolRestore.SetActive(true);
-            foreach (GameObject fv in filterVolumes) if (fv != null) fv.SetActive(false);
-            sunComfort.gameObject.SetActive(true);
-            sunHighSpec.gameObject.SetActive(false);
             rainOverlay.SetActive(false);
             if (eavesIciclesPivot != null)
             {
@@ -361,6 +357,7 @@ namespace JejuCozyLoft.Editor
             ApplyPresetToMaterialForCapture(
                 mats["JejuProceduralSky"], outdoorMats, mats["Mat_VillageWindows"],
                 sunComfort, sunHighSpec, 17.8f, 0f, 0f);
+            JejuGuestLayout.PreviewFilmDefault(comfortCtrl);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
 
@@ -370,18 +367,17 @@ namespace JejuCozyLoft.Editor
         // =================================================================
         // 1. UDONSHARP ASSETS, 2K IMPORTER SETTINGS & AAA PBR (STANDARD GGX) MATERIALS
         // =================================================================
-        private static void EnsureAndCompileUdonSharpAssets()
+        internal static void EnsureAndCompileUdonSharpAssets()
         {
             string[] scriptNames = {
                 "JejuTimeWeatherController",
                 "JejuComfortPanelController",
-                "JejuMirrorController",
+                "JejuMirrorController", "JejuAtticAccess",
                 "JejuPickupRespawn",
-                "JejuLocalSitStation",
                 "JejuDoorController",
                 "JejuBathFixtureController",
                 "JejuWashTowerController",
-                "JejuPlayerRosterController"
+                "JejuPlayerRosterController", "JejuToiletControl", "JejuEntryMonitor", "JejuRailGrip", "JejuSnackPickup", "JejuRoomAcoustics"
             };
 
             bool changed = false;
@@ -2293,89 +2289,13 @@ namespace JejuCozyLoft.Editor
             ctrl.mirrorCutout = SpawnVerandaMirror(mirrorPrefix + "Cutout", CUTOUT_MASK, 0);
         }
 
-        private static Collider[] SetupSeats(GameObject worldRoot)
-        {
-            List<Collider> cols = new List<Collider>();
-            Bounds loungeB = GetLandmarkBounds(worldRoot, "Lounge_WovenRug");
-            Bounds islandB = GetLandmarkBounds(worldRoot, "Kitchen_Island_Top");
-            Bounds deskB = GetLandmarkBounds(worldRoot, "Desk_Tabletop");
-            Bounds deckB = GetLandmarkBounds(worldRoot, "Veranda_WoodDeck");
-
-            string[] seatNames = {
-                "Kitchen_Island_Stool_A", "Kitchen_Island_Stool_B",
-                "Mirror_Cushion_01", "Mirror_Cushion_02", "Chair_Seat",
-                "Veranda_Bench_CushionA", "Veranda_Bench_CushionB", "Loft_Futon_Mattress"
-            };
-
-            foreach (string sname in seatNames)
-            {
-                GameObject seatMesh = FindDescendantExact(worldRoot, sname);
-                if (seatMesh == null) continue;
-                MeshRenderer mr = seatMesh.GetComponent<MeshRenderer>();
-                bool isStool = sname.StartsWith("Kitchen_Island_Stool");
-                if (mr == null && !isStool) continue;
-                Bounds b;
-                if (mr != null) b = mr.bounds;
-                else
-                {
-                    // CC0 bar_chair_round_01 may be a parent with child renderers: encapsulate them all
-                    MeshRenderer[] kids = seatMesh.GetComponentsInChildren<MeshRenderer>(true);
-                    if (kids.Length == 0) continue;
-                    b = kids[0].bounds;
-                    for (int ki = 1; ki < kids.Length; ki++) b.Encapsulate(kids[ki].bounds);
-                }
-
-                GameObject stObj = new GameObject("Seat_" + sname);
-                // Bar stool: sit point sits just inside the top of the cushion (bounds.max.y - 0.04); chair seat uses center
-                float seatY = sname == "Chair_Seat" ? (b.center.y + 0.01f) : (isStool ? (b.max.y - 0.04f) : (b.max.y + 0.01f));
-                stObj.transform.position = new Vector3(b.center.x, seatY, b.center.z);
-
-                Vector3 lookTarget = loungeB.center;
-                if (sname.StartsWith("Kitchen_Island_Stool")) lookTarget = islandB.center;
-                else if (sname.StartsWith("Mirror_")) lookTarget = GetLandmarkBounds(worldRoot, "Mirror_Surface_Placeholder").center;
-                else if (sname == "Chair_Seat") lookTarget = deskB.center;
-                else if (sname.StartsWith("Veranda_")) lookTarget = deckB.center + (deckB.center - loungeB.center);
-                else if (sname == "Loft_Futon_Mattress") lookTarget = loungeB.center;
-
-                Vector3 dir = lookTarget - stObj.transform.position;
-                dir.y = 0f;
-                if (dir.sqrMagnitude > 0.001f)
-                    stObj.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
-
-                BoxCollider bc = stObj.AddComponent<BoxCollider>();
-                bc.isTrigger = true;
-                bc.size = sname == "Loft_Futon_Mattress" ? new Vector3(1.1f, 0.35f, 1.4f) : new Vector3(0.52f, 0.25f, 0.52f);
-
-                VRCStation st = stObj.AddComponent<VRCStation>();
-                GameObject enterPt = new GameObject("SitEnter");
-                enterPt.transform.SetParent(stObj.transform, false);
-                enterPt.transform.localPosition = Vector3.zero;
-                enterPt.transform.localRotation = Quaternion.identity;
-                GameObject exitPt = new GameObject("SitExit");
-                exitPt.transform.SetParent(stObj.transform, false);
-                exitPt.transform.localPosition = new Vector3(0f, 0.08f, 0.55f);
-
-                st.stationEnterPlayerLocation = enterPt.transform;
-                st.stationExitPlayerLocation = exitPt.transform;
-                st.canUseStationFromStation = true;
-
-                JejuLocalSitStation sitProxy = stObj.AddUdonSharpComponent<JejuLocalSitStation>();
-                sitProxy.station = st;
-                sitProxy.InteractionText = sname == "Loft_Futon_Mattress" ? "눕기 / 복층 침대" : "앉기";
-                UdonSharpEditorUtility.CopyProxyToUdon(sitProxy);
-
-                cols.Add(bc);
-            }
-            return cols.ToArray();
-        }
-
         private static Transform[] SetupPickups(GameObject terraceRoot)
         {
             List<Transform> list = new List<Transform>();
             string[] pickupNames = {
                 "Prop_Teapot", "Prop_TeaMug_A", "Prop_TeaMug_B",
                 "Prop_Tangerine_Bowl", "Prop_Tangerine_1", "Prop_Tangerine_2", "Prop_Tangerine_3",
-                "Prop_HandLantern", "Prop_ThrowPillow"
+                "Prop_ThrowPillow"
             };
             foreach (string pName in pickupNames)
             {
@@ -2466,7 +2386,7 @@ namespace JejuCozyLoft.Editor
             JejuPickupRespawn respawnCtrl,
             out Text weatherStatusTxt, out Text clockTxt, out Text weatherBtnTxt,
             out Text comfortStatusTxt, out Text highSpecBtnTxt,
-            out Text lampsBtnTxt, out Text seatsBtnTxt, out Text audioBtnTxt)
+            out Text lampsBtnTxt, out Text audioBtnTxt)
         {
             Vector3 inward = GetWallInwardNormal(panelBounds, loungeCenter);
             Sprite bgSprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{BasePath}/Textures/ui_panel_hanji_bg.png");
@@ -2506,17 +2426,16 @@ namespace JejuCozyLoft.Editor
             MakeUdonButton(canvasObj.transform, font, "밤", new Vector2(260f, 92f), new Vector2(140f, 58f), new Color(0.21f, 0.26f, 0.42f), timeCtrl, "SetPresetNight", pillSprite);
             weatherBtnTxt = MakeUdonButton(canvasObj.transform, font, "날씨: 자동", new Vector2(435f, 92f), new Vector2(175f, 58f), new Color(0.22f, 0.36f, 0.40f), timeCtrl, "CycleWeatherMode", pillSprite);
 
-            comfortStatusTxt = MakeLabel(canvasObj.transform, font, "ComfortStatus", "밝기: 보통  |  필터: OFF", new Vector2(0f, 16f), new Vector2(960f, 34f), 21, FontStyle.Normal, new Color(0.80f, 0.88f, 0.78f));
+            comfortStatusTxt = MakeLabel(canvasObj.transform, font, "ComfortStatus", "밝기: 보통  |  필터: 필름", new Vector2(0f, 16f), new Vector2(960f, 34f), 21, FontStyle.Normal, new Color(0.80f, 0.88f, 0.78f));
             MakeLabel(canvasObj.transform, font, "Sec2", "화면", new Vector2(-415f, -48f), new Vector2(180f, 44f), 22, FontStyle.Bold, sectionInk);
             MakeUdonButton(canvasObj.transform, font, "어둡게", new Vector2(-215f, -48f), new Vector2(160f, 58f), new Color(0.24f, 0.22f, 0.21f), comfortCtrl, "SetBrightnessDark", pillSprite);
             MakeUdonButton(canvasObj.transform, font, "기본", new Vector2(-30f, -48f), new Vector2(180f, 58f), new Color(0.27f, 0.42f, 0.33f), comfortCtrl, "SetBrightnessComfort", pillSprite);
             MakeUdonButton(canvasObj.transform, font, "밝게", new Vector2(155f, -48f), new Vector2(155f, 58f), new Color(0.47f, 0.39f, 0.24f), comfortCtrl, "SetBrightnessBright", pillSprite);
-            highSpecBtnTxt = MakeUdonButton(canvasObj.transform, font, "필터: OFF", new Vector2(390f, -48f), new Vector2(265f, 58f), new Color(0.38f, 0.28f, 0.40f), comfortCtrl, "CycleFilterMode", pillSprite);
+            highSpecBtnTxt = MakeUdonButton(canvasObj.transform, font, "필터: 필름", new Vector2(390f, -48f), new Vector2(265f, 58f), new Color(0.38f, 0.28f, 0.40f), comfortCtrl, "CycleFilterMode", pillSprite);
 
             MakeLabel(canvasObj.transform, font, "Sec3", "공간", new Vector2(-415f, -152f), new Vector2(180f, 44f), 22, FontStyle.Bold, sectionInk);
             lampsBtnTxt = MakeUdonButton(canvasObj.transform, font, "조명: ON", new Vector2(-190f, -152f), new Vector2(205f, 58f), new Color(0.48f, 0.37f, 0.22f), comfortCtrl, "ToggleInteriorLamps", pillSprite);
             audioBtnTxt = MakeUdonButton(canvasObj.transform, font, "사운드: 보통", new Vector2(35f, -152f), new Vector2(210f, 58f), new Color(0.23f, 0.37f, 0.38f), comfortCtrl, "CycleAudioLevel", pillSprite);
-            seatsBtnTxt = MakeUdonButton(canvasObj.transform, font, "착석: ON", new Vector2(255f, -152f), new Vector2(195f, 58f), new Color(0.29f, 0.33f, 0.38f), comfortCtrl, "ToggleSeats", pillSprite);
             MakeUdonButton(canvasObj.transform, font, "소품 정리", new Vector2(445f, -152f), new Vector2(150f, 58f), new Color(0.43f, 0.28f, 0.26f), respawnCtrl, "ResetPickups", pillSprite);
         }
 
@@ -2558,7 +2477,7 @@ namespace JejuCozyLoft.Editor
             return st;
         }
 
-        private static Text MakeLabel(Transform parent, Font font, string name, string text, Vector2 pos, Vector2 size, int fontSize, FontStyle style, Color col)
+        internal static Text MakeLabel(Transform parent, Font font, string name, string text, Vector2 pos, Vector2 size, int fontSize, FontStyle style, Color col)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -2577,7 +2496,7 @@ namespace JejuCozyLoft.Editor
             return t;
         }
 
-        private static Text MakeUdonButton(
+        internal static Text MakeUdonButton(
             Transform parent, Font font, string label, Vector2 pos, Vector2 size,
             Color bgCol, UdonSharpBehaviour targetProxy, string methodName, Sprite pillSprite = null)
         {
@@ -2957,7 +2876,7 @@ namespace JejuCozyLoft.Editor
                 midPivot.transform.position = midB.center;
                 List<Transform> midParts = new List<Transform>();
                 foreach (Transform t in worldRoot.GetComponentsInChildren<Transform>(true))
-                    if (t.name.StartsWith("Terrace_CafeDoor_Mid_")) midParts.Add(t);
+                    if (t != midPivot.transform && t.name.StartsWith("Terrace_CafeDoor_Mid_")) midParts.Add(t);
                 foreach (Transform t in midParts) t.SetParent(midPivot.transform, true);
 
                 GameObject leadPivot = new GameObject("Terrace_CafeDoor_Lead_Pivot");
@@ -2965,7 +2884,7 @@ namespace JejuCozyLoft.Editor
                 leadPivot.transform.position = leadB.center;
                 List<Transform> leadParts = new List<Transform>();
                 foreach (Transform t in worldRoot.GetComponentsInChildren<Transform>(true))
-                    if (t.name.StartsWith("Terrace_CafeDoor_Lead_")) leadParts.Add(t);
+                    if (t != leadPivot.transform && t.name.StartsWith("Terrace_CafeDoor_Lead_")) leadParts.Add(t);
                 foreach (Transform t in leadParts) t.SetParent(leadPivot.transform, true);
 
                 Vector3 closeWorldDir = (tFrameR.center - tFrameL.center);
@@ -3164,6 +3083,8 @@ namespace JejuCozyLoft.Editor
                 rTxt.fontStyle = FontStyle.Normal;
                 rTxt.alignment = TextAnchor.MiddleLeft;
                 RectTransform lrt = rTxt.GetComponent<RectTransform>();
+                lrt.anchorMin = Vector2.zero;
+                lrt.anchorMax = Vector2.one;
                 lrt.offsetMin = new Vector2(64f, 4f);
                 lrt.offsetMax = new Vector2(-12f, -4f);
 
@@ -3729,3 +3650,4 @@ namespace JejuCozyLoft.Editor
         }
     }
 }
+

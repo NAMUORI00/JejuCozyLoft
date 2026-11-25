@@ -201,7 +201,9 @@ Shader "Custom/JejuOutdoorWeather"
                 float snowNoise = fbm3(driftUV * 0.68) * 0.56 + fbm3(driftUV * 2.4 + 4.3) * 0.44;
                 float wetNoise = fbm3(i.worldPos.xz * 1.15 + float2(3.7, -1.9));
 
-                float eavesShelter = 1.0 - 0.58 * _EavesDryMask;
+                float exposedLip = smoothstep(3.35, 5.22, -i.worldPos.z + (wetNoise - 0.5) * 0.32);
+                float shelter = _EavesDryMask * (1.0 - exposedLip);
+                float eavesShelter = 1.0 - 0.87 * shelter;
                 float upMask = smoothstep(0.32, 0.80, wNBase.y);
 
                 // ---------- Snow micro-relief (height, gradient) ----------
@@ -227,8 +229,8 @@ Shader "Custom/JejuOutdoorWeather"
                 float snowMask = saturate((snowNoise + edgeJitter + upMask * 0.36 - snowThresh) * 4.2) * upMask * smoothstep(0.01, 0.14, _SnowAmount);
 
                 // Rain Wetness Darkening & Irregular Puddles on Upward Surfaces
-                float wetFactor = saturate(_Wetness * (0.50 + 0.50 * wetNoise) * (1.0 - 0.32 * _EavesDryMask));
-                float puddleMask = saturate((wetNoise - 0.42) * 3.6) * smoothstep(0.64, 0.92, wNBase.y) * _Wetness * (1.0 - snowMask * 0.92) * (1.0 - 0.32 * _EavesDryMask);
+                float wetFactor = saturate(_Wetness * (0.50 + 0.50 * wetNoise) * (1.0 - 0.68 * shelter));
+                float puddleMask = saturate((wetNoise - 0.42) * 3.6) * smoothstep(0.64, 0.92, wNBase.y) * _Wetness * (1.0 - snowMask * 0.92) * (1.0 - 0.68 * shelter);
 
                 // Wet albedo: saturated, deeper pigment (water fills pores) + dark pooled water
                 float3 dryAlb = texAlbedo;
@@ -243,7 +245,7 @@ Shader "Custom/JejuOutdoorWeather"
                 if (_RainIntensity > 0.1)
                 {
                     float rippleMask = saturate(wetFactor * 1.4 + puddleMask) * smoothstep(0.70, 0.95, wNBase.y)
-                                     * (1.0 - snowMask) * (1.0 - 0.7 * _EavesDryMask) * smoothstep(0.10, 0.30, _RainIntensity);
+                                     * (1.0 - snowMask) * (1.0 - 0.86 * shelter) * smoothstep(0.10, 0.30, _RainIntensity);
                     if (rippleMask > 0.02)
                     {
                         float2 rip = rainRippleOffset(i.worldPos.xz, _Time.y) * (_RainIntensity * rippleMask);
@@ -256,7 +258,8 @@ Shader "Custom/JejuOutdoorWeather"
                 float3 shadeN = normalize(lerp(wN, snowN, snowMask * 0.92));
 
                 // ---------- Lighting inputs ----------
-                fixed3 indirect = max(_SkyTint.rgb * 0.42, fixed3(_ShadowFloor, _ShadowFloor, _ShadowFloor * 1.04));
+                half skyLevel = saturate(dot(_SkyTint.rgb, half3(.21,.72,.07)) * 2.0);
+                fixed3 indirect = max(_SkyTint.rgb * 0.42, _ShadowFloor * lerp(.045, 1.0, skyLevel));
                 #ifdef LIGHTMAP_ON
                     fixed3 lm = DecodeLightmap(UNITY_SAMPLE_TEX2D(unity_Lightmap, i.uvLM));
                     indirect = max(indirect, lm * lerp(1.0, 0.85, _Wetness * 0.35));
@@ -287,15 +290,15 @@ Shader "Custom/JejuOutdoorWeather"
                     float3 sunTerm = _LightColor0.rgb * warmSun * (lerp(wrapS, crisp, crest * 0.7) * atten);
                     // cool scattered sky light, deeper blue in crevices & shadow
                     float skyLum = dot(_SkyTint.rgb, float3(0.3, 0.55, 0.15));
-                    float3 skyFill = coolFill * (0.20 + skyLum * 0.9) * (0.45 + 0.55 * saturate(shadeN.y * 0.5 + 0.5));
+                    float3 skyFill = coolFill * (0.009 + skyLum * 1.08) * (0.45 + 0.55 * saturate(shadeN.y * 0.5 + 0.5));
                     skyFill *= lerp(0.72, 1.0, cavity);
-                    float3 crevice = (1.0 - cavity) * float3(0.040, 0.075, 0.150) * (0.5 + skyLum);
+                    float3 crevice = (1.0 - cavity) * float3(0.040, 0.075, 0.150) * (.04 + skyLum);
                     float3 ambS = max(indirect, skyFill * 0.8);
                     litSnow = snowBase * (ambS * float3(0.92, 0.98, 1.08) + sunTerm + skyFill * 0.45) + crevice;
 
                     // soft grazing sky rim (powder scatter)
                     float ndv = saturate(dot(shadeN, viewDir));
-                    litSnow += pow(1.0 - ndv, 4.0) * max(_SkyTint.rgb, float3(0.20, 0.26, 0.36)) * 0.30;
+                    litSnow += pow(1.0 - ndv, 4.0) * max(_SkyTint.rgb, float3(.008, .012, .018)) * 0.30;
 
                     // fine ice-crystal micro-glints: per-cell random facet normals
                     float glintFade = 1.0 - smoothstep(8.0, 32.0, camDist);

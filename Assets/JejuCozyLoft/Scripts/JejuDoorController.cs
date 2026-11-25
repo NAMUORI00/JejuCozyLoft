@@ -42,14 +42,30 @@ namespace JejuCozyLoft
 
         [UdonSynced] public bool isOpen;
 
+        [UdonSynced] private bool analog;
+        [UdonSynced] private float fraction;
+        public Transform[] additionalPanels;
+        public Vector3[] additionalClosedPosition, additionalOpenPosition, additionalClosedScale, additionalOpenScale;
+        private float nextSend;
+        public float OpenFraction() { return _blend; }
+        public void DragTo(float value)
+        {
+            if (!Networking.IsOwner(gameObject)) return;
+            analog = true; fraction = value; isOpen = value >= .5f;
+            _targetBlend = _blend = value;
+            ApplyDoorTransform(value);
+            if(Time.time >= nextSend) { nextSend=Time.time+.17f; RequestSerialization(); }
+        }
+        public void FinishDrag() { RequestSerialization(); }
         private float _blend;
         private float _targetBlend;
         private bool _hasInitialized;
+        private bool _receivedState;
 
         private void Start()
         {
-            isOpen = startOpen;
-            _targetBlend = isOpen ? 1f : 0f;
+            if (!_receivedState) isOpen = startOpen;
+            _targetBlend = analog ? fraction : (isOpen ? 1f : 0f);
             _blend = _targetBlend;
             _hasInitialized = true;
             ApplyDoorTransform(_blend);
@@ -62,6 +78,7 @@ namespace JejuCozyLoft
             {
                 Networking.SetOwner(Networking.LocalPlayer, gameObject);
             }
+            analog = false;
             isOpen = !isOpen;
             ApplyStateChange(true);
             RequestSerialization();
@@ -69,12 +86,13 @@ namespace JejuCozyLoft
 
         public override void OnDeserialization()
         {
+            _receivedState = true;
             ApplyStateChange(false);
         }
 
         private void ApplyStateChange(bool playSfx)
         {
-            _targetBlend = isOpen ? 1f : 0f;
+            _targetBlend = analog ? fraction : (isOpen ? 1f : 0f);
             InteractionText = isOpen ? openInteractionText : closedInteractionText;
 
             if (playSfx && sfxSource != null)
@@ -103,13 +121,35 @@ namespace JejuCozyLoft
             ApplyDoorTransform(_blend);
         }
 
+        public Transform closerSpindle, closerFrameShoe, closerDrive, closerForearm, closerHinge;
+        public float closerDriveLength=.264f, closerRodLength=.285f, closerHandedness=1f;
+        private void PoseLink(Transform link,Vector3 a,Vector3 b){
+            Vector3 axis=b-a;
+            link.position=(a+b)*.5f;link.rotation=Quaternion.LookRotation(axis,Vector3.up);
+        }
+        public void PoseCloser(){
+            if(closerSpindle==null||closerFrameShoe==null||closerDrive==null||closerForearm==null||closerHinge==null)return;
+            Vector3 a=closerSpindle.position,b=closerFrameShoe.position;
+            Vector3 ab=b-a;ab.y=0f;float dist=Mathf.Max(ab.magnitude,.0001f);Vector3 axis=ab/dist;
+            float run=(closerDriveLength*closerDriveLength-closerRodLength*closerRodLength+dist*dist)/(2f*dist);
+            float rise=Mathf.Sqrt(Mathf.Max(0f,closerDriveLength*closerDriveLength-run*run));
+            Vector3 joint=a+axis*run+Vector3.Cross(Vector3.up,axis)*rise*closerHandedness;
+            closerHinge.position=joint;PoseLink(closerDrive,a,joint);PoseLink(closerForearm,joint,b);
+        }
         private void ApplyDoorTransform(float t)
         {
-            float smooth = t * t * (3f - 2f * t);
+            float smooth = analog ? t : t * t * (3f - 2f * t);
+            if (additionalPanels != null)
+                for (int i=0;i<additionalPanels.Length;i++)
+                {
+                    additionalPanels[i].localPosition=Vector3.Lerp(additionalClosedPosition[i],additionalOpenPosition[i],smooth);
+                    additionalPanels[i].localScale=Vector3.Lerp(additionalClosedScale[i],additionalOpenScale[i],smooth);
+                }
             if (!isSlidingDoor && pivotTransform != null)
             {
                 float ang = Mathf.Lerp(closedAngle, openAngle, smooth);
                 pivotTransform.localRotation = Quaternion.Euler(0f, ang, 0f);
+                PoseCloser();
             }
             else if (isSlidingDoor)
             {
