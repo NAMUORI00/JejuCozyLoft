@@ -35,6 +35,8 @@ namespace JejuCozyLoft
         public ParticleSystem rainSplashParticles;
         public ParticleSystem harborRainParticles;
         public ParticleSystem harborSnowParticles;
+        public Transform courtyardShelter;
+        private float canvasCover;
         public ParticleSystem courtRainParticles;
         public ParticleSystem courtSnowParticles;
         public Material reedMaterial;
@@ -107,7 +109,7 @@ namespace JejuCozyLoft
                 lastThunderSlot=slot;
                 if(thunderSource!=null && !thunderSource.mute){
                     thunderSource.pitch=.90f+distance*.18f;
-                    thunderSource.volume=(.48f-distance*.13f)*_rainVolumeScale;
+                    thunderSource.volume=(.48f-distance*.13f)*_rainVolumeScale*(1f-.24f*canvasCover);
                     thunderSource.Play();
                 }
             }
@@ -163,6 +165,7 @@ namespace JejuCozyLoft
         // Cached base emission rates for continuous gradual particle intensity ramping (UdonSharp-safe)
         private bool _baseRatesCached = false;
         private float _baseRainRate = 850f;
+        private float _baseCourtRainRate = 119f, _baseCourtSnowRate = 29f;
         private float _baseRainSplashRate = 190f;
         private float _baseSnowRate = 340f;
         private float _baseFirefliesRate = 6.5f;
@@ -465,6 +468,8 @@ namespace JejuCozyLoft
             if (_baseRatesCached) return;
             _baseRatesCached = true;
             _baseRainRate = ReadBaseRate(rainParticles, 850f);
+            _baseCourtRainRate = ReadBaseRate(courtRainParticles, 119f);
+            _baseCourtSnowRate = ReadBaseRate(courtSnowParticles, 29f);
             _baseRainSplashRate = ReadBaseRate(rainSplashParticles, 190f);
             _baseSnowRate = ReadBaseRate(snowParticles, 340f);
             _baseFirefliesRate = ReadBaseRate(firefliesParticles, 6.5f);
@@ -893,8 +898,8 @@ namespace JejuCozyLoft
             SetParticleIntensity(snowParticles, _baseSnowRate, snowFactor);
             SetParticleIntensity(harborRainParticles, 240f, rainFactor);
             SetParticleIntensity(harborSnowParticles, 64f, snowFactor);
-            SetParticleIntensity(courtRainParticles, 119f, rainFactor);
-            SetParticleIntensity(courtSnowParticles, 29f, snowFactor);
+            SetParticleIntensity(courtRainParticles, _baseCourtRainRate, rainFactor);
+            SetParticleIntensity(courtSnowParticles, _baseCourtSnowRate, snowFactor);
             if (reedMaterial != null)
             {
                 reedMaterial.SetFloat("_WindStrength", Mathf.Lerp(.085f, .32f, Mathf.Clamp01(gust * .62f + precip * .20f + windFront * .35f)));
@@ -1153,12 +1158,22 @@ namespace JejuCozyLoft
 
         private void ApplyAudioMix(float rainAmt, float snowAmt, float gameHour, float gust)
         {
+            // Local listener only. The open vestibule admits more sound than the covered sleeping area.
+            canvasCover=0;
+            if(courtyardShelter!=null && Utilities.IsValid(Networking.LocalPlayer)){
+                Vector3 ear=Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+                Vector3 p=courtyardShelter.InverseTransformPoint(ear);
+                float roof=1.17f-.68f*Mathf.Pow(Mathf.Clamp01(Mathf.Abs(p.x)/1.17f),2);
+                float clearance=Mathf.Min(Mathf.Min(1.13f-Mathf.Abs(p.x),roof-p.y),Mathf.Min(p.z+1f,1.05f-p.z));
+                canvasCover=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.06f,.24f,clearance))
+                    *Mathf.Lerp(1f,.44f,Mathf.InverseLerp(.12f,.99f,p.z));
+            }
             if (rainAudio != null)
             {
                 // Continuous rain + gentle residual eaves runoff crossfade (zero sudden cutoff)
                 float liquidResidue = _surfaceWetness * Mathf.Clamp01(1f - snowAmt * 1.15f) * 0.20f;
                 float rainAudFactor = WeatherRamp(0.015f, 0.92f, Mathf.Clamp01(rainAmt + liquidResidue));
-                rainAudio.volume = 0.42f * rainAudFactor * _rainVolumeScale;
+                rainAudio.volume = 0.42f * rainAudFactor * _rainVolumeScale * (1f-.43f*canvasCover);
             }
             if (cricketsAudio != null)
             {
@@ -1170,7 +1185,7 @@ namespace JejuCozyLoft
             }
             if (breezeAudio != null)
             {
-                breezeAudio.volume = (0.16f + 0.14f * gust + .21f * windFront + 0.12f * snowAmt + 0.08f * _smoothOvercast) * _natureVolumeScale;
+                breezeAudio.volume = (0.16f + 0.14f * gust + .21f * windFront + 0.12f * snowAmt + 0.08f * _smoothOvercast) * _natureVolumeScale * (1f-.58f*canvasCover);
             }
             if (oceanWavesAudio != null)
             {

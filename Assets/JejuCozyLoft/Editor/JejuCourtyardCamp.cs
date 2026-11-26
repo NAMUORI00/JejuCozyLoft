@@ -73,6 +73,9 @@ namespace JejuCozyLoft.Editor
                 foreach (var item in obsolete) UnityEngine.Object.DestroyImmediate(item.gameObject);
                 changed = true;
             }
+            var oldDome = root.Find("CourtTouringDome");
+            if (oldDome && !oldDome.Find("FourSeasonKit"))
+                UnityEngine.Object.DestroyImmediate(oldDome.gameObject);
             if (!root.Find("CourtTouringDome"))
             {
                 CreateCampShelter();
@@ -137,8 +140,6 @@ namespace JejuCozyLoft.Editor
             net.EnableKeyword("_ALPHABLEND_ON");
             net.renderQueue = (int)RenderQueue.Transparent;
             var binding = Surface("CampBoundEdges",new Color(.196f,.219f,.17f),.16f);
-            var seatOlive = Surface("CampJuniperCanvas",new Color(.33f,.40f,.29f),.13f,0,null,"LinenWeave");
-            var seatOchre = Surface("CampOatCanvas",new Color(.71f,.63f,.48f),.15f,0,null,"LinenWeave");
             var loadPatch = Surface("TouringLoadPatch",new Color(.36f,.39f,.26f),.22f,0,"TouringRipstop");
             var hardware = M("SpringSatinAlloy");
             var webbing = Surface("TouringOchreWebbing",new Color(.71f,.47f,.19f),.20f);
@@ -220,15 +221,11 @@ namespace JejuCozyLoft.Editor
                 if(g!=1 && g!=3) FlyPiece(gores[g],gores[g+1],.33f,.59f);
                 FlyPiece(gores[g],gores[g+1],.59f,1);
             }
-            Hull(24,14,Fly);
+
             Panel("Tail vestibule",22,2,(u,v)=>{
                 Vector3 arch = Fly(u,0);
                 return V(arch.x,Mathf.Lerp(.038f,arch.y,v),arch.z-(1-v)*.30f*Mathf.Sin(Mathf.PI*u));
             },fly);
-            Hull(16,2,(u,v)=>{
-                Vector3 arch = Fly(u,0);
-                return V(arch.x,Mathf.Lerp(.038f,arch.y,v),arch.z-(1-v)*.30f*Mathf.Sin(Mathf.PI*u));
-            });
             Cord("Front pole sleeve",u=>Fly(u,1),56,.011f,binding);
             Cord("Tail seam",u=>Fly(u,0),40,.006f,binding);
             for (int side=-1;side<=1;side+=2)
@@ -329,7 +326,7 @@ namespace JejuCozyLoft.Editor
                         return V(upper.x,Mathf.Lerp(bottom,upper.y,v),upper.z);
                     }
                     Panel("Inner door surround",24,3,Jamb,lining);
-                    if(edge==1) Hull(26,3,Jamb);
+
                 }
                 Cord("Door zip tape",u=>Door(Mathf.Sin((u-.5f)*Mathf.PI)),48,.009f,binding);
                 if(edge==0)
@@ -389,35 +386,17 @@ namespace JejuCozyLoft.Editor
             }
             Detail(tent,"Bound groundsheet",V(0,.022f,-.098f),V(2.16f,.024f,1.74f),binding);
             Detail(tent,"Woven floor rug",V(0,.042f,-.11f),V(1.96f,.014f,1.54f),M("RidgeFlatweave"));
-            void FloorCushion(string name, Vector3 centre, float w, float d, float h, Material cloth)
-            {
-                // Rounded rectangle plan, a tucked waist seam and gently domed faces.
-                Vector3 Skin(float u,float v)
-                {
-                    float angle = 2*Mathf.PI*u;
-                    float cx = Mathf.Cos(angle), cz = Mathf.Sin(angle);
-                    float x = Mathf.Sign(cx)*Mathf.Pow(Mathf.Abs(cx),.34f)*w*.5f;
-                    float z = Mathf.Sign(cz)*Mathf.Pow(Mathf.Abs(cz),.34f)*d*.5f;
-                    float lat = Mathf.Lerp(-Mathf.PI*.5f,Mathf.PI*.5f,v);
-                    float radius = Mathf.Pow(Mathf.Max(0,Mathf.Cos(lat)),.33f);
-                    return centre+V(x*radius,Mathf.Sign(lat)*Mathf.Pow(Mathf.Abs(Mathf.Sin(lat)),.8f)*h*.5f,z*radius);
-                }
-                CampPart(tent,name,CampSurface(28,8,Skin),cloth);
-                Cord("Welt seam", u=>Skin(u,.53f),32,.0035f,binding);
-            }
-            foreach (int side in new[] { -1, 1 })
-            {
-                // Bias the mats toward the open approach so both seats have a view of the side mirror.
-                float seatX=side<0?-.54f:.26f;
-                FloorCushion("Box-stitched floor cushion",V(seatX,.094f,.065f),.76f,1.10f,.09f,side<0 ? seatOlive : seatOchre);
-                FloorCushion("Linen pillow",V(seatX,.194f,-.35f),.49f,.27f,.11f,M("Ivory"));
-            }
+            // An avatar capsule can walk through the whole front opening. Only the sewn sides and back stop movement.
+            foreach(int side in new[]{-1,1})
+                Hull(1,1,(u,v)=>V(side*1.09f,.98f*v-.04f,Mathf.Lerp(-.94f,.68f,u)));
+            Hull(1,1,(u,v)=>V(Mathf.Lerp(-1.09f,1.09f,u),.98f*v-.04f,-.94f));
             BakeDetailGroup(tent);
             var colliderMesh = new Mesh();
             colliderMesh.CombineMeshes(collision.ToArray(),true,false);
             foreach (var piece in collision) UnityEngine.Object.DestroyImmediate(piece.mesh);
             tent.gameObject.AddComponent<MeshCollider>().sharedMesh = SaveBlockMesh(colliderMesh,"CourtCanvasShelterCollision");
             tent.name = "CourtTouringDome";
+            OutfitCamp(tent, fly, loadPatch);
         }
 
 

@@ -7,6 +7,7 @@ Shader "Jeju/Scanned Ground"
         _Detail ("Normal XY, roughness, occlusion", 2D) = "white" {}
         _OtherColor ("Second ground cover", 2D) = "white" {}
         _Color ("Colour multiplier", Color) = (1,1,1,1)
+        _DryFootprint ("Shelter centre XZ and half extents", Vector) = (0,0,0,0)
         _Meters ("Metres per tile", Float) = 2
         _Vegetation ("Ground cover variation", Range(0,1)) = 0
         _Relief ("Normal strength", Range(0,1)) = 0.6
@@ -28,6 +29,7 @@ Shader "Jeju/Scanned Ground"
         fixed4 _Color, _SkyTint;
         half _Relief, _Vegetation, _Wetness, _SnowAmount, _RainIntensity;
         float _Meters;
+        float4 _DryFootprint;
         struct Input { float3 worldPos; float surfaceUp; };
         void groundVertex(inout appdata_full v, out Input data)
         {
@@ -59,6 +61,13 @@ Shader "Jeju/Scanned Ground"
             half up=saturate(IN.surfaceUp);
             half wet=saturate(_Wetness*(.64+.32*occlusion)+.08*_RainIntensity)*up;
             half snow=smoothstep(.09,.87,_SnowAmount*smoothstep(.25,.82,up)*(.90+.12*patch));
+            if (_DryFootprint.z > 0)
+            {
+                float2 edge=abs(position-_DryFootprint.xy)-_DryFootprint.zw+.22;
+                half exposure=smoothstep(.12,.36,length(max(edge,0)));
+                wet*=exposure;
+                snow*=exposure;
+            }
             fixed3 albedo=colour*_Color.rgb*(1-.34*wet);
             float2 visibilityUV=(position+float2(38,28))/72;
             half border=saturate(min(min(visibilityUV.x,visibilityUV.y),min(1-visibilityUV.x,1-visibilityUV.y))*24);
