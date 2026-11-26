@@ -11,6 +11,7 @@ Shader "Jeju/InlandLandscape"
         _FieldGround ("Measured field ground", 2D) = "gray" {}
         _ScannedField ("Field scan weight", Range(0,1)) = 0
         _ForestCanopy ("Mountain forest canopy", 2D) = "white" {}
+        _AlpineSnow ("Snow above the island snowline", Range(0,1)) = 0
         _Mountain ("Distant mountain", Range(0,1)) = 0
         _Glazing ("Window glazing", Range(0,1)) = 0
         _Pane ("House centre, width, first pane", Vector) = (0,1,0,0)
@@ -34,6 +35,7 @@ Shader "Jeju/InlandLandscape"
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
+            float _AlpineSnow;
             sampler2D _MainTex; float4 _MainTex_ST, _Color, _SkyTint;
             float4 _Pane;
             sampler2D _ForestCanopy, _FieldGround; float _ScannedField, _MineralFacade; sampler2D _FacadeGrain;
@@ -133,6 +135,9 @@ Shader "Jeju/InlandLandscape"
                     col=lerp(lerp(float3(.007,.012,.021),float3(.020,.028,.043),moonContour),col,smoothstep(.05,.74,day));
                     float frost=smoothstep(.922,.995,altitude+.021*(rockGrain-.5))*(.12+.74*_SnowAmount)*smoothstep(.17,.8,n.y);
                     col=lerp(col,lerp(float3(.025,.034,.045),float3(.66,.73,.78),day),frost*day);
+                    float snowlineAltitude=lerp(.96,.62,_AlpineSnow);
+                    float alpine=smoothstep(snowlineAltitude-.04,snowlineAltitude+.07,altitude+.045*(rockGrain-.5))*smoothstep(.18,.77,n.y);
+                    snow=max(snow,alpine*_AlpineSnow);
                     snow*=smoothstep(.36,.91,altitude)*(.65+.35*luma);
                 }
                 col=lerp(col,lerp(float3(.15,.21,.27),float3(.78,.85,.88),day),snow*.85*lerp(.035,1,day));

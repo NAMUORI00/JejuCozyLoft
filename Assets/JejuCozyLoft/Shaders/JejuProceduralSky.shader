@@ -13,6 +13,7 @@ Shader "Custom/JejuProceduralSky"
         _CloudTint ("Cloud Sunlit Tint", Color) = (1.0, 0.96, 0.92, 1)
         _CloudShadowTint ("Cloud Shadow Tint", Color) = (0.64, 0.72, 0.84, 1)
         _CloudFlow ("Coastal air flow", Vector) = (0,1,0,1)
+        _CoastalSky ("Rainbow, stratus, offshore bank, sheet lightning", Vector) = (0,0,0,0)
         _DistantLightning ("Distant cloud illumination", Range(0,0.25)) = 0
         _CloudCoverage ("Cloud Coverage", Range(0, 1)) = 0.42
         [NoScaleOffset] _SunsetTex ("Sunset Panoramic", 2D) = "black" {}
@@ -50,6 +51,7 @@ Shader "Custom/JejuProceduralSky"
             half _CloudCoverage;
             float4 _CloudFlow;
             half _DistantLightning;
+            float4 _CoastalSky;
             sampler2D _SunsetTex;
             sampler2D _StarryTex;
             sampler2D _RainyTex;
@@ -202,6 +204,24 @@ Shader "Custom/JejuProceduralSky"
                     float boltIntensity = (1-smoothstep(width,width*2.6,abs(p.x-channel)))*smoothstep(.045,.15,p.y)*(1-smoothstep(.47,.54,p.y));
                     boltIntensity += .46*(1-smoothstep(width,width*2.2,abs(p.x-fork)))*smoothstep(.16,.23,p.y)*(1-smoothstep(.32,.34,p.y));
                     finalSky += fixed3(.73,.82,1)*_DistantLightning*(coastalSheet + boltIntensity);
+                }
+                if (_CoastalSky.y > .001) {
+                    float stratus = fbm4(d.xz / (max(y,0)+.30)*.75 + _CloudFlow.xy*.65);
+                    float cover = smoothstep(.22,.63,stratus) * smoothstep(-.055,.035,y);
+                    finalSky = lerp(finalSky,_HorizonColor.rgb*diurnalDim*(.49+.25*stratus),.64*cover*_CoastalSky.y);
+                }
+                if (_CoastalSky.z > .001) {
+                    float bank = pow(saturate(dot(d,normalize(float3(-.35,.11,-1)))),8.0)
+                               * smoothstep(-.018,.045,y)*(1-smoothstep(.20,.38,y));
+                    float clouds = smoothstep(.24,.67,fbm4(d.xz*2.2+d.xy*float2(1.3,7.5)+_CloudFlow.xy*.45));
+                    finalSky = lerp(finalSky,half3(.065,.078,.109)*_Exposure,bank*clouds*_CoastalSky.z*.85);
+                    finalSky += half3(.32,.41,.58)*bank*(.26+.74*clouds)*_CoastalSky.w;
+                }
+                if (_CoastalSky.x > .001 && y > .0) {
+                    // Primary bow around the anti-solar direction, red on the outside.
+                    float mu = dot(d,-sdir);
+                    float3 bands = saturate(1-abs(mu-float3(.741,.752,.764)) / .016);
+                    finalSky += bands*bands*float3(.21,.18,.19)*_CoastalSky.x*smoothstep(0,.055,y);
                 }
                 return fixed4(saturate(finalSky), 1.0);
             }

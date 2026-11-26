@@ -123,7 +123,7 @@ namespace JejuCozyLoft.Editor
             var obsolete=settings.Find("Btn_ToggleMovieQuiet");
             if(obsolete){
                 var label=obsolete.GetComponentInChildren<Text>();
-                comfort.movieQuietLabel=JejuWorldBuilder.MakeLabel(settings,label.font,"MovieQuietNotice","영상 재생 중 · 환경음 자동 음소거",new Vector2(122,-240),new Vector2(307,55),18,FontStyle.Normal,Color.white);
+                comfort.movieQuietLabel=JejuWorldBuilder.MakeLabel(settings,label.font,"MovieQuietNotice","영상 로딩·재생 중에는 BGM만 음소거",new Vector2(122,-240),new Vector2(307,55),18,FontStyle.Normal,Color.white);
                 Object.DestroyImmediate(obsolete.gameObject);
             }
             var player=Find("VideoPlayer_Projector");

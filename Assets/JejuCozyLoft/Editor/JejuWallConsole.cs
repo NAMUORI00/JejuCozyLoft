@@ -63,7 +63,7 @@ public static partial class JejuGuestLayout
         var color=new Color(.24f,.39f,.36f);
         comfort.effectsLabel=JejuWorldBuilder.MakeUdonButton(panel,font,"효과음 켜짐",new Vector2(-382,-240),new Vector2(219,55),color,comfort,"ToggleWorldEffects",pill);
         comfort.musicLabel=JejuWorldBuilder.MakeUdonButton(panel,font,"BGM 켜짐",new Vector2(-148,-240),new Vector2(205,55),color,comfort,"ToggleWorldMusic",pill);
-        comfort.movieQuietLabel=JejuWorldBuilder.MakeLabel(panel,font,"MovieQuietNotice","영상 재생 중 · 환경음 자동 음소거",new Vector2(122,-240),new Vector2(307,55),18,FontStyle.Normal,Color.white);
+        comfort.movieQuietLabel=JejuWorldBuilder.MakeLabel(panel,font,"MovieQuietNotice","영상 로딩·재생 중에는 BGM만 음소거",new Vector2(122,-240),new Vector2(307,55),18,FontStyle.Normal,Color.white);
         JejuWorldBuilder.MakeUdonButton(panel,font,"TV 영상 보기",new Vector2(401,-240),new Vector2(223,55),color,mirror,"ShowVideo",pill);
         comfort.defaultGrade=T("PP_ArchViz_Default").gameObject;
         comfort.videoPlayer=player.GetComponentInChildren<Yamadev.YamaStream.Controller>(true);

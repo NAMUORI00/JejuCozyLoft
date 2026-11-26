@@ -39,30 +39,29 @@ namespace JejuCozyLoft
 
         private void Update()
         {
-            if (videoPlayer == null) return;
-            bool loading = videoPlayer.VideoPlayerHandle != null && videoPlayer.IsLoading;
-            if (loadingVideo != loading) { loadingVideo = loading; ApplySoundSwitches(); }
-            SetMediaState(videoPlayer.IsPlaying && !videoPlayer.Paused && !videoPlayer.Stopped);
+            bool ready=videoPlayer!=null && videoPlayer.VideoPlayerHandle!=null;
+            SetMediaState(ready && videoPlayer.IsLoading,
+                ready && videoPlayer.IsPlaying && !videoPlayer.Paused && !videoPlayer.Stopped);
         }
-        private void SetMediaState(bool loaded)
+        private void SetMediaState(bool loading,bool playing)
         {
-            if (loaded && !movieLoaded && livingMirror != null) livingMirror.ShowVideo();
-            if (movieLoaded == loaded) return;
-            movieLoaded = loaded;
+            if(playing && !movieLoaded && livingMirror!=null) livingMirror.ShowVideo();
+            if(movieLoaded==playing && loadingVideo==loading) return;
+            movieLoaded=playing;
+            loadingVideo=loading;
             ApplySoundSwitches();
         }
         public void ToggleWorldEffects() { effectsOn = !effectsOn; ApplySoundSwitches(); }
         public void ToggleWorldMusic() { musicOn = !musicOn; ApplySoundSwitches(); }
         private void ApplySoundSwitches()
         {
-            bool dim = movieLoaded;
             if (worldEffects != null)
                 for (int i = 0; i < worldEffects.Length; i++)
-                    if (worldEffects[i] != null) worldEffects[i].mute = !effectsOn || dim;
-            if (bgmSource != null) bgmSource.mute = !musicOn || dim || loadingVideo;
+                    if (worldEffects[i] != null) worldEffects[i].mute = !effectsOn;
+            if (bgmSource != null) bgmSource.mute = !musicOn || movieLoaded || loadingVideo;
             if (effectsLabel != null) effectsLabel.text = effectsOn ? "효과음 켜짐" : "효과음 꺼짐";
             if (musicLabel != null) musicLabel.text = musicOn ? "BGM 켜짐" : "BGM 꺼짐";
-            if (movieQuietLabel != null) movieQuietLabel.text = "로딩 중 BGM · 재생 중 환경음 자동 음소거";
+            if (movieQuietLabel != null) movieQuietLabel.text = "영상 로딩·재생 중에는 BGM만 음소거";
         }
 
 

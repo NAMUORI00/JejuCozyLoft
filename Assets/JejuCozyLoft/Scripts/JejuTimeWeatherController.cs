@@ -89,6 +89,96 @@ namespace JejuCozyLoft
                 + .36f * Mathf.Cos(PhaseRadians(seconds - 171, 1889));
             return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.41f, .70f, pressure));
         }
+        // Eight weather windows per game day. Two keep the ordinary weather field.
+        // Dawn/afternoon and night windows alternate; the four other fronts rotate between days.
+        private const int SeaFog = 1, Drizzle = 2, SunShower = 3, SummitSnow = 4, SnowDrift = 5, OffshoreStorm = 6;
+        private int currentFront;
+        private float frontWeight, frontPhase;
+        public GameObject harborBankRoot,hillBankRoot,showerBankRoot;
+        public Material summitMaterial;
+        public Material harborMist, hillCloud, showerShaft;
+        public ParticleSystem driftSnow;
+        public AudioSource drizzleDrops, snowWhisper, offshoreRumble;
+
+        private int Forecast(double seconds, out float weight, out float phase)
+        {
+            double period = dayLengthSeconds > 60f ? dayLengthSeconds : 1800.0;
+            double clock = seconds / period + 17.2 / 24.0;
+            double day = Math.Floor(clock);
+            double window = (clock - day) * 8.0;
+            int slot = (int)Math.Floor(window);
+            phase = (float)(window - slot);
+            weight = 0f;
+            if (weatherOverride != 0) return 0;
+            int rotation = (int)(day - 6.0 * Math.Floor(day / 6.0));
+            bool odd = rotation % 2 != 0;
+            int kind;
+            if (slot == (odd ? 7 : 0)) kind = OffshoreStorm;
+            else if (slot == (odd ? 2 : 5)) kind = SunShower;
+            else
+            {
+                int index = slot == 0 || slot == 7 ? 0 : slot == 2 || slot == 5 ? 1
+                          : slot == 1 ? 2 : slot == 3 ? 3 : slot == 4 ? 4 : 5;
+                int choice = (rotation + index) % 6;
+                kind = choice == 0 ? SeaFog : choice == 1 ? Drizzle : choice == 2 ? SummitSnow : choice == 3 ? SnowDrift : 0;
+            }
+            if (kind == 0) return 0;
+            float hour = ComputeGameHour(seconds);
+            float daylight = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(5.7f,7.1f,hour))
+                           * (1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(17.7f,19.1f,hour)));
+            weight = Mathf.SmoothStep(0f,1f,Mathf.Min(phase,1f-phase)/.18f);
+            if (kind == SunShower) weight *= daylight;
+            if (kind == OffshoreStorm) weight *= 1f-daylight;
+            return kind;
+        }
+
+        private float FrontWind(int kind,float phase)
+        {
+            if (kind == SnowDrift)
+                return Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.25f,.50f,phase))*.94f;
+            if (kind == SummitSnow) return .34f;
+            return kind == SeaFog ? .18f : .12f;
+        }
+
+        private void ApplyWeatherVeil(GameObject bank,Material material,float opacity,float phase,Color tint)
+        {
+            bool visible=opacity>.001f;
+            if(bank!=null && bank.activeSelf!=visible)bank.SetActive(visible);
+            if(material==null || !visible)return;
+            material.SetVector("_Weather",new Vector4(opacity,Mathf.Cos(phase),Mathf.Sin(phase),0));
+            material.SetColor("_MistTint",tint);
+        }
+
+        private float FrontCloud(float normal,int kind,float weight)
+        {
+            float deck = kind == Drizzle ? .77f : kind == SummitSnow ? .53f
+                       : kind == SnowDrift ? .36f : kind == SeaFog ? .13f : .10f;
+            return Mathf.Lerp(normal,deck,weight);
+        }
+
+        private float OffshoreFlash(double seconds)
+        {
+            // Only the cloud bank at sea lights up. Thunder can arrive well after the light.
+            double slot = Math.Floor(seconds / 41.0);
+            float seed = (float)(slot - Math.Floor(slot/137.0)*137.0);
+            float eventTime = 6f + 20f * (.5f+.5f*Mathf.Sin(seed*2.73f));
+            float age = CycleSeconds(seconds,41.0) - eventTime;
+            float delay = 11f + 5f * (.5f+.5f*Mathf.Cos(seed*1.72f));
+            if (age >= delay && age < delay+1f && slot != lastOffshoreEcho)
+            {
+                lastOffshoreEcho = slot;
+                float w, p;
+                if (offshoreRumble != null && !offshoreRumble.mute && Forecast(seconds-age,out w,out p)==OffshoreStorm && w>.35f)
+                {
+                    offshoreRumble.volume = .20f*w*_natureVolumeScale*(1f-.33f*canvasCover);
+                    offshoreRumble.Play();
+                }
+            }
+            return age<0f || age>1.6f ? 0f : frontWeight * Mathf.Min(1f,age/.19f)*Mathf.Exp(-2.8f*Mathf.Max(0f,age-.19f));
+        }
+        private double lastOffshoreEcho = double.NegativeInfinity;
+
+
         private float windFront;
         private float crownWind;
         private float CoastalStorm(double seconds, float rain, float snow){
@@ -159,6 +249,7 @@ namespace JejuCozyLoft
         private float _treeLeafDensity = 1.0f;
         private float _treeAutumnTint = 0f;
         private float _leafShedActivity = 0f;
+        private int lastShownFront=-1;
         private int _lastMinuteInt = -1;
         private float[] _turbineAngles;
         private float[] _turbineSpeeds;
@@ -407,7 +498,7 @@ namespace JejuCozyLoft
         private void EvaluateWeatherField(
             double serverSec,
             out float rainTarget, out float snowTarget,
-            out float gust, out float cloudWobble)
+            out float gust, out float cloudWobble, out int kind, out float weight, out float phase, out float wind)
         {
             // Non-uniform incommensurate-wave synced weather field (avoid predictable repeating timers)
             float sig =
@@ -427,13 +518,15 @@ namespace JejuCozyLoft
 
             double stormClock=serverSec/79.0;
             double slot=Math.Floor(stormClock);
-            float phase=(float)(stormClock-slot);
-            float shower=Mathf.Lerp(ShowerLevel(slot),ShowerLevel(slot+1),Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.66f,1f,phase)));
+            float showerPhase=(float)(stormClock-slot);
+            float shower=Mathf.Lerp(ShowerLevel(slot),ShowerLevel(slot+1),Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.66f,1f,showerPhase)));
             rainTarget = 0f;
             snowTarget = 0f;
 
             float front=WindFront(serverSec);
-            gust=Mathf.Lerp(gust,.78f+.22f*gust,front);
+            kind=Forecast(serverSec,out weight,out phase);
+            wind=Mathf.Lerp(front,FrontWind(kind,phase),weight);
+            gust=Mathf.Lerp(gust,.78f+.22f*gust,wind);
             if(weatherOverride==5){
                 rainTarget=.86f+.14f*gust;
                 return;
@@ -461,6 +554,16 @@ namespace JejuCozyLoft
                 snowTarget = stormStrength * snowRatio;
                 rainTarget *= 1f-front;
                 snowTarget *= 1f-front;
+            }
+            if (weight > 0f)
+            {
+                float localRain = kind == Drizzle ? .17f+.07f*shower : kind == SummitSnow ? .38f+.21f*shower : 0f;
+                // The first part of the drifting-snow front lays powder before the wind lifts it.
+                float localSnow = kind == SnowDrift ? .85f*(1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.22f,.43f,phase))) : 0f;
+                rainTarget=Mathf.Lerp(rainTarget,localRain,weight);
+                snowTarget=Mathf.Lerp(snowTarget,localSnow,weight);
+                if(kind==SeaFog || kind==OffshoreStorm)
+                    gust=Mathf.Lerp(gust,.20f+.18f*gust,weight);
             }
         }
 
@@ -492,7 +595,7 @@ namespace JejuCozyLoft
             return r > 0.01f ? r : fallback;
         }
 
-        private void SimulateInitialInertia(double nowSec)
+        private void ResetWeatherInertia()
         {
             _surfaceWetness = 0f;
             _roofRunoff = 0f;
@@ -507,24 +610,118 @@ namespace JejuCozyLoft
             _smoothRain = 0f;
             _smoothSnow = 0f;
             _smoothOvercast = 0f;
-            float r, s, g, cw;
+        }
+
+        private void SimulateInitialInertia(double nowSec)
+        {
+            autoReady=false;
+            if (weatherOverride==0) return;
+            ResetWeatherInertia();
+            float r,s,g,cw,w,p,wind;
+            int kind;
             for (int step = 24; step >= 0; step--)
             {
                 double tSample = nowSec - (double)step * 5.0;
                 float hrSample = ComputeGameHour(tSample);
                 bool isDaySample = hrSample >= 5.5f && hrSample <= 18.8f;
-                EvaluateWeatherField(tSample, out r, out s, out g, out cw);
+                EvaluateWeatherField(tSample, out r,out s,out g,out cw,out kind,out w,out p,out wind);
                 _smoothRain = Mathf.Lerp(_smoothRain, r, 0.72f);
                 _smoothSnow = Mathf.Lerp(_smoothSnow, s, 0.72f);
                 float pMax = Mathf.Clamp01(Mathf.Max(r + s, _smoothRain + _smoothSnow));
                 float ovTarget = Mathf.Clamp01(Mathf.Pow(pMax, 0.72f) * 0.94f + cw * 0.06f * pMax);
                 _smoothOvercast = Mathf.Lerp(_smoothOvercast, ovTarget, 0.62f);
                 float cVis = 1f - _smoothOvercast * 0.85f;
-                StepSurfaceInertia(_smoothRain, _smoothSnow, 5.0f, isDaySample, cVis, g);
+                StepSurfaceInertia(_smoothRain, _smoothSnow, 5.0f, isDaySample, cVis, g, 0f);
             }
         }
 
-        private void StepSurfaceInertia(float r, float s, float dt, bool isDayArc, float clearVis, float gust)
+        // Two shared four-second samples bracket render time. Reconstruct their history on
+        // the same clock grid for a fresh join, a suspended client, or a settings change.
+        private double autoTick;
+        private bool autoReady, autoGlobal;
+        private float autoHour, autoPeriod;
+        private float[] autoLow = new float[13], autoHigh = new float[13];
+        private void AdvanceAutoSample(double seconds,float dt)
+        {
+            float rain,snow,gust,cloud,wind,weight,phase;
+            int kind;
+            EvaluateWeatherField(seconds,out rain,out snow,out gust,out cloud,out kind,out weight,out phase,out wind);
+            float blend=1f-Mathf.Exp(-.245f*dt);
+            _smoothRain=Mathf.Lerp(_smoothRain,rain,blend);
+            _smoothSnow=Mathf.Lerp(_smoothSnow,snow,blend);
+            float prec=Mathf.Clamp01(Mathf.Max(rain+snow,_smoothRain+_smoothSnow));
+            float target=FrontCloud(Mathf.Clamp01(Mathf.Pow(prec,.72f)*.94f+cloud*.06f*prec),kind,weight);
+            _smoothOvercast=Mathf.Lerp(_smoothOvercast,target,1f-Mathf.Exp(-.175f*dt));
+            float hour=ComputeGameHour(seconds);
+            StepSurfaceInertia(_smoothRain,_smoothSnow,dt,hour>=5.5f && hour<=18.8f,1f-.85f*_smoothOvercast,gust,kind==SnowDrift ? weight : 0f);
+        }
+        private void RebuildAutoSample(double tick)
+        {
+            ResetWeatherInertia();
+            double anchor = Math.Floor(tick/32.0)*128.0;
+            for(int i=95;i>=0;i--) AdvanceAutoSample(anchor-i*5.0,5f);
+            for(double t=anchor+4.0;t<=tick*4.0;t+=4.0) AdvanceAutoSample(t,4f);
+        }
+        private void FillNextAutoSample()
+        {
+            double next=autoTick+1.0;
+            if(next==32.0*Math.Floor(next/32.0)) RebuildAutoSample(next);
+            else AdvanceAutoSample(next*4.0,4f);
+            StoreAutoState(autoHigh);
+        }
+        private void ApplyAutoWeather(double seconds)
+        {
+            double tick=Math.Floor(seconds/4.0);
+            if(!autoReady || autoGlobal!=globalTimeMode || autoHour!=manualGameHour || autoPeriod!=dayLengthSeconds || tick<autoTick || tick-autoTick>8.0){
+                autoReady=true;autoGlobal=globalTimeMode;autoHour=manualGameHour;autoPeriod=dayLengthSeconds;
+                autoTick=tick;
+                RebuildAutoSample(tick);
+                StoreAutoState(autoLow);
+                FillNextAutoSample();
+            }
+            while(autoTick<tick){
+                autoTick+=1.0;
+                float[] swap=autoLow;autoLow=autoHigh;autoHigh=swap;
+                ReadAutoState(autoLow,autoLow,0f);
+                FillNextAutoSample();
+            }
+            ReadAutoState(autoLow,autoHigh,(float)(seconds/4.0-tick));
+        }
+
+        private void StoreAutoState(float[] values)
+        {
+            values[0]=_smoothRain;
+            values[1]=_smoothSnow;
+            values[2]=_smoothOvercast;
+            values[3]=_surfaceWetness;
+            values[4]=_roofRunoff;
+            values[5]=_snowAccumulation;
+            values[6]=_icicleGrowth;
+            values[7]=_icicleMeltRate;
+            values[8]=_icicleFreezeDrip;
+            values[9]=_snowMeltRate;
+            values[10]=_treeLeafDensity;
+            values[11]=_treeAutumnTint;
+            values[12]=_leafShedActivity;
+        }
+        private void ReadAutoState(float[] a,float[] b,float blend)
+        {
+            _smoothRain=Mathf.Lerp(a[0],b[0],blend);
+            _smoothSnow=Mathf.Lerp(a[1],b[1],blend);
+            _smoothOvercast=Mathf.Lerp(a[2],b[2],blend);
+            _surfaceWetness=Mathf.Lerp(a[3],b[3],blend);
+            _roofRunoff=Mathf.Lerp(a[4],b[4],blend);
+            _snowAccumulation=Mathf.Lerp(a[5],b[5],blend);
+            _icicleGrowth=Mathf.Lerp(a[6],b[6],blend);
+            _icicleMeltRate=Mathf.Lerp(a[7],b[7],blend);
+            _icicleFreezeDrip=Mathf.Lerp(a[8],b[8],blend);
+            _snowMeltRate=Mathf.Lerp(a[9],b[9],blend);
+            _treeLeafDensity=Mathf.Lerp(a[10],b[10],blend);
+            _treeAutumnTint=Mathf.Lerp(a[11],b[11],blend);
+            _leafShedActivity=Mathf.Lerp(a[12],b[12],blend);
+        }
+
+        private void StepSurfaceInertia(float r, float s, float dt, bool isDayArc, float clearVis, float gust, float coldWind)
         {
             // 1. Ground/stone surface wetness inertia
             float wetTarget = Mathf.Clamp01(Mathf.Max(r * 1.12f, s * 0.24f));
@@ -553,21 +750,23 @@ namespace JejuCozyLoft
 
             // 3. Snow accumulation & gradual melt
             float prevSnow = _snowAccumulation;
-            bool isWarmThaw = (r > 0.10f) || (isDayArc && clearVis > 0.45f && s < 0.05f);
+            bool isWarmThaw = (r > 0.10f) || (isDayArc && coldWind < .5f && clearVis > 0.45f && s < 0.05f);
             if (s > 0.08f)
             {
                 float snowTarget = Mathf.Clamp01(0.25f + s * 0.80f);
-                _snowAccumulation = Mathf.Min(snowTarget, _snowAccumulation + (0.018f + 0.024f * s) * dt);
+                // A weakening flurry can add less snow without removing the layer already on the ground.
+                if (_snowAccumulation < snowTarget)
+                    _snowAccumulation = Mathf.Min(snowTarget, _snowAccumulation + (0.018f + 0.024f * s) * dt);
             }
             else if (isWarmThaw || _snowAccumulation <= 0.25f)
             {
                 float meltRate = 0.012f + r * 0.036f + (isDayArc ? clearVis * 0.008f : 0f);
-                _snowAccumulation = Mathf.Max(0f, _snowAccumulation - meltRate * dt);
+                _snowAccumulation = Mathf.Max(0f, _snowAccumulation - meltRate * Mathf.Lerp(1f, .14f, coldWind) * dt);
             }
             else
             {
                 // Cold night post-snow: snow lingers slowly rather than vanishing immediately
-                _snowAccumulation = Mathf.Max(0f, _snowAccumulation - 0.0025f * dt);
+                _snowAccumulation = Mathf.Max(0f, _snowAccumulation - 0.0025f * Mathf.Lerp(1f, .18f, coldWind) * dt);
             }
             _snowMeltRate = dt > 0.0001f ? Mathf.Clamp01((prevSnow - _snowAccumulation) / (0.050f * dt)) : 0f;
 
@@ -636,21 +835,20 @@ namespace JejuCozyLoft
             float gameHour = ComputeGameHour(serverSec);
 
             float rainTarget, snowTarget, gust, cloudWobble;
-            EvaluateWeatherField(serverSec, out rainTarget, out snowTarget, out gust, out cloudWobble);
-            windFront=WindFront(serverSec);
-
-            // Gradual inertial precipitation blending (zero abrupt on/off weather pops)
-            float precipBlend = Mathf.Clamp01(dt * 0.22f);
-            _smoothRain = Mathf.Lerp(_smoothRain, rainTarget, precipBlend);
-            _smoothSnow = Mathf.Lerp(_smoothSnow, snowTarget, precipBlend);
-
-            float targetPrecip = Mathf.Clamp01(rainTarget + snowTarget);
-            float precip = Mathf.Clamp01(_smoothRain + _smoothSnow);
-            // Leading overcast inertia: sky clouds gather ahead of incoming rain/snow and linger gently afterward
-            float leadPrecip = Mathf.Max(targetPrecip, precip);
-            float targetOvercast = Mathf.Clamp01(Mathf.Pow(leadPrecip, 0.72f) * 0.94f + cloudWobble * 0.06f * leadPrecip);
-            float overcastBlend = Mathf.Clamp01(dt * 0.16f);
-            _smoothOvercast = Mathf.Lerp(_smoothOvercast, targetOvercast, overcastBlend);
+            EvaluateWeatherField(serverSec,out rainTarget,out snowTarget,out gust,out cloudWobble,
+                out currentFront,out frontWeight,out frontPhase,out windFront);
+            if(weatherOverride==0) ApplyAutoWeather(serverSec);
+            else
+            {
+                autoReady=false;
+                float precipBlend=Mathf.Clamp01(dt*.22f);
+                _smoothRain=Mathf.Lerp(_smoothRain,rainTarget,precipBlend);
+                _smoothSnow=Mathf.Lerp(_smoothSnow,snowTarget,precipBlend);
+                float lead=Mathf.Clamp01(Mathf.Max(rainTarget+snowTarget,_smoothRain+_smoothSnow));
+                float target=Mathf.Clamp01(Mathf.Pow(lead,.72f)*.94f+cloudWobble*.06f*lead);
+                _smoothOvercast=Mathf.Lerp(_smoothOvercast,target,Mathf.Clamp01(dt*.16f));
+            }
+            float precip=Mathf.Clamp01(_smoothRain+_smoothSnow);
             float overcast = _smoothOvercast;
             float snowTint = precip > 0.02f ? Mathf.Clamp01(_smoothSnow / precip) : 0f;
 
@@ -695,7 +893,7 @@ namespace JejuCozyLoft
             bool isDayArc = gameHour >= 5.5f && gameHour <= 18.8f;
 
             // Step thermal/surface/runoff/icicle/canopy inertia using live solar arc & sky clarity
-            StepSurfaceInertia(_smoothRain, _smoothSnow, dt, isDayArc, clearVis, gust);
+            if(weatherOverride!=0) StepSurfaceInertia(_smoothRain,_smoothSnow,dt,isDayArc,clearVis,gust,0f);
             // Match the eastern and western twilight arcs at the horizon, including midnight wrap.
             float solarWeight = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(5.15f,6.65f,gameHour))
                               * (1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(18.15f,19.75f,gameHour)));
@@ -721,6 +919,13 @@ namespace JejuCozyLoft
             float baseSunIntensity = Mathf.Lerp(.22f,Mathf.Lerp(.91f,.66f,sunsetW),solarWeight);
             baseSunIntensity = Mathf.Lerp(baseSunIntensity, Mathf.Lerp(.14f,.24f,solarWeight), overcast);
             float sunBreak=SunBreak(serverSec)*clearVis*clearVis*Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.20f,.70f,toLight.y))*solarWeight;
+            float fogBank=currentFront==SeaFog?frontWeight:0f;
+            float lowDeck=currentFront==Drizzle?frontWeight:0f;
+            float passingShower=currentFront==SunShower?frontWeight:0f;
+            float alpineSnow=currentFront==SummitSnow?frontWeight:0f;
+            float offshore=currentFront==OffshoreStorm?frontWeight:0f;
+            float blowing=currentFront==SnowDrift?frontWeight*FrontWind(currentFront,frontPhase):0f;
+            sunBreak=Mathf.Max(sunBreak,passingShower*solarWeight*.86f);
             float flash=CoastalStorm(serverSec,_smoothRain,_smoothSnow);
             float finalSun = (baseSunIntensity * sunCloudDim * (1f+.29f*sunBreak)+flash*.23f)* _brightnessMultiplier;
 
@@ -745,6 +950,8 @@ namespace JejuCozyLoft
                 float high=PhaseRadians(serverSec+44.0,1555.0);
                 skyboxMaterial.SetVector("_CloudFlow",new Vector4(2.38f*Mathf.Sin(low),1.24f*Mathf.Cos(low),2.65f*Mathf.Sin(high),1.83f*Mathf.Cos(high)));
                 skyboxMaterial.SetFloat("_DistantLightning",flash);
+                float bow=passingShower*solarWeight*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.71f,.54f,toLight.y));
+                skyboxMaterial.SetVector("_CoastalSky",new Vector4(bow,lowDeck,offshore,offshore>0f?OffshoreFlash(serverSec):0f));
                 skyboxMaterial.SetFloat("_CloudCoverage",Mathf.Clamp01(.40f+cloudWobble*.19f+overcast*.39f-.22f*sunBreak));
                 skyboxMaterial.SetFloat("_SunsetWeight", sunsetW);
                 skyboxMaterial.SetFloat("_NightWeight", nightW);
@@ -781,10 +988,17 @@ namespace JejuCozyLoft
             RenderSettings.fogColor = fogCol * viewingTint;
             RenderSettings.fogDensity = Mathf.Lerp(0.0022f, 0.0068f, overcast);
 
+            Color bankTint=Color.Lerp(fogCol,ambCol,.28f)*_brightnessMultiplier;
+            float flow=PhaseRadians(serverSec,113.0);
+            ApplyWeatherVeil(harborBankRoot,harborMist,fogBank,flow,bankTint);
+            ApplyWeatherVeil(hillBankRoot,hillCloud,lowDeck,flow,bankTint);
+            ApplyWeatherVeil(showerBankRoot,showerShaft,passingShower,flow,Color.Lerp(bankTint,new Color(.47f,.57f,.63f),.35f));
+            if (summitMaterial!=null) summitMaterial.SetFloat("_AlpineSnow",alpineSnow);
+
             if (outdoorWeatherMaterials != null)
             {
                 // Use the instance clock for the gust phase, and the shader clock between weather ticks.
-                crownWind = Mathf.MoveTowards(crownWind, windFront, .32f * dt);
+                crownWind = weatherOverride==0 ? windFront : Mathf.MoveTowards(crownWind, windFront, .32f * dt);
                 float windClockOffset = CycleSeconds(serverSec - Time.timeSinceLevelLoad, 64.0);
                 Vector4 crownGust = new Vector4(crownWind, windClockOffset, 0f, 0f);
                 Color skyGlowTint = Color.Lerp(horizonCol, stormAmb * 1.35f, overcast) * _brightnessMultiplier;
@@ -853,12 +1067,15 @@ namespace JejuCozyLoft
             // Morning (04:45-09:15): lamps off, sail away along sea & gradually fade/disappear during daytime!
             // A departure is cancelled for the whole voyage if the weather front met the fleet at sailing time.
             bool canFish=weatherOverride!=2 && weatherOverride!=3 && weatherOverride!=4 && weatherOverride!=5
-                && Mathf.Max(rainTarget,_smoothRain)<.07f && Mathf.Max(snowTarget,_smoothSnow)<.09f && windFront<.68f;
+                && offshore<.12f && passingShower<.15f && fogBank<.58f && Mathf.Max(rainTarget,_smoothRain)<.07f && Mathf.Max(snowTarget,_smoothSnow)<.09f && windFront<.68f;
             if(canFish && globalTimeMode && weatherOverride==0){
                 double lastDeparture=serverSec-Mathf.Repeat(gameHour-15.30f,24f)/24.0*dayLengthSeconds;
-                float departingRain,departingSnow,departingGust,departingCloud;
-                EvaluateWeatherField(lastDeparture,out departingRain,out departingSnow,out departingGust,out departingCloud);
-                canFish=departingRain<.07f && departingSnow<.09f && WindFront(lastDeparture)<.68f;
+                float departingRain,departingSnow,departingGust,departingCloud,weight,phase,departingWind;
+                int kind;
+                EvaluateWeatherField(lastDeparture,out departingRain,out departingSnow,out departingGust,out departingCloud,
+                    out kind,out weight,out phase,out departingWind);
+                canFish=departingRain<.07f && departingSnow<.09f && departingWind<.68f
+                    && !(kind==OffshoreStorm && weight>=.12f || kind==SunShower && weight>=.15f || kind==SeaFog && weight>=.58f);
             }
             float fleetGlow = canFish ? Mathf.Clamp01(sunsetW * 0.45f + nightW * 1.15f) : 0f;
             if (fishingLampWarmMaterial != null)
@@ -903,7 +1120,7 @@ namespace JejuCozyLoft
             SetParticleIntensity(rainParticles, _baseRainRate, rainFactor);
             SetParticleIntensity(rainSplashParticles, _baseRainSplashRate, rainSplashFactor);
             SetParticleIntensity(snowParticles, _baseSnowRate, snowFactor);
-            SetParticleIntensity(harborRainParticles, 240f, rainFactor);
+            SetParticleIntensity(harborRainParticles, 240f, Mathf.Max(rainFactor,passingShower*.86f));
             SetParticleIntensity(harborSnowParticles, 64f, snowFactor);
             SetParticleIntensity(courtRainParticles, _baseCourtRainRate, rainFactor);
             SetParticleIntensity(courtSnowParticles, _baseCourtSnowRate, snowFactor);
@@ -930,6 +1147,8 @@ namespace JejuCozyLoft
             SetParticleIntensity(eavesRainDripParticles, _baseEavesRainDripRate, eavesCurtainFactor);
             SetParticleIntensity(eavesSlowDripParticles, _baseEavesSlowDripRate, eavesSlowDripFactor);
             SetParticleIntensity(eavesRainSplashParticles, _baseEavesRainSplashRate, eavesSplashFactor);
+            float powder = blowing*Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.08f,.48f,_snowAccumulation));
+            SetParticleIntensity(driftSnow,64f,powder);
             SetParticleIntensity(eavesSnowDriftParticles, _baseEavesSnowDriftRate, eavesSnowFactor);
             SetParticleIntensity(treeShedLeavesParticles, _baseTreeShedLeavesRate, _leafShedActivity);
 
@@ -1182,6 +1401,10 @@ namespace JejuCozyLoft
                 float rainAudFactor = WeatherRamp(0.015f, 0.92f, Mathf.Clamp01(rainAmt + liquidResidue));
                 rainAudio.volume = 0.42f * rainAudFactor * _rainVolumeScale * (1f-.43f*canvasCover);
             }
+            float drizzle=currentFront==Drizzle?frontWeight:0f;
+            if(drizzleDrops!=null) drizzleDrops.volume=.25f*drizzle*_rainVolumeScale*(1f-.32f*canvasCover);
+            if(snowWhisper!=null)
+                snowWhisper.volume=(currentFront==SnowDrift?frontWeight*windFront:0f)*Mathf.Clamp01(_snowAccumulation*2f)*.26f*_natureVolumeScale*(1f-.6f*canvasCover);
             if (cricketsAudio != null)
             {
                 float duskFadeIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16.8f, 18.6f, gameHour));
@@ -1197,14 +1420,16 @@ namespace JejuCozyLoft
             if (oceanWavesAudio != null)
             {
                 // Distant coastal ocean waves: gentle rolling swell, gradually livelier in rainy/overcast coastal wind
-                oceanWavesAudio.volume = (0.34f + 0.16f * rainAmt + 0.08f * gust + 0.06f * _smoothOvercast) * _natureVolumeScale;
+                oceanWavesAudio.volume = (0.34f + (currentFront==SeaFog ? .09f*frontWeight : 0f) + 0.16f * rainAmt + 0.08f * gust + 0.06f * _smoothOvercast) * _natureVolumeScale;
             }
         }
 
         private void UpdateClockAndLabels(float gameHour, float sunsetW, float nightW, float rainAmt, float snowAmt, bool force)
         {
             int totalMins = Mathf.FloorToInt(gameHour * 60f);
-            if (!force && totalMins == _lastMinuteInt) return;
+            int shownFront=frontWeight>.32f?currentFront:0;
+            if (!force && totalMins == _lastMinuteInt && shownFront==lastShownFront) return;
+            lastShownFront=shownFront;
             _lastMinuteInt = totalMins;
 
             int hh = (totalMins / 60) % 24;
@@ -1219,6 +1444,12 @@ namespace JejuCozyLoft
             string todTitle = nightW > 0.55f ? "밤" : (sunsetW > 0.42f ? (gameHour < 12f ? "새벽" : "노을") : "낮");
             string wxTitle = weatherOverride==5 || rainAmt>.70f && nightW>.5f ? "폭풍우" :
                 windFront>.8f && rainAmt+snowAmt<.09f ? "강풍" : snowAmt > 0.14f ? "눈" : (rainAmt > 0.14f ? "비" : "맑음");
+            if(shownFront==SeaFog) wxTitle="해무 · 해풍";
+            else if(shownFront==Drizzle) wxTitle="낮은 구름 · 이슬비";
+            else if(shownFront==SunShower) wxTitle="햇살 · 소나기";
+            else if(shownFront==SummitSnow) wxTitle="해안 비 · 한라산 눈";
+            else if(shownFront==SnowDrift) wxTitle="눈 · 돌풍";
+            else if(shownFront==OffshoreStorm) wxTitle="먼바다 뇌우";
             if (statusLabel != null)
             {
                 string prefix = globalTimeMode ? "GLOBAL · " : "FIXED · ";
