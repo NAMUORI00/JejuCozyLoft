@@ -30,6 +30,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
         _WindStrength ("Wind Bend (m at tip)", Range(0, 0.6)) = 0.12
         _WindSpeed ("Wind Speed", Range(0, 5)) = 1.10
         _WindGustScale ("Gust Band Frequency", Range(0.01, 1)) = 0.16
+        [HideInInspector] _CrownGust ("Crown wind and clock offset", Vector) = (0,0,0,0)
         _WindFlutter ("Tip Flutter (m)", Range(0, 0.1)) = 0.016
         _WindUVMask ("Weight Sway By UV.v (1) / Uniform (0)", Range(0, 1)) = 1
 
@@ -66,6 +67,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
     float _WindSpeed;
     float _WindGustScale;
     float _WindFlutter;
+    float4 _CrownGust;
     float _WindUVMask;
 
     half _Wetness;
@@ -160,7 +162,24 @@ Shader "JejuCozyLoft/JejuFoliageWind"
     {
         float3 wp = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.0)).xyz;
         float h = lerp(1.0, saturate(v.texcoord.y), _WindUVMask);
-        wp += JejuWindOffset(wp, h);
+        float3 offset = JejuWindOffset(wp, h);
+        if (_CrownGust.x > 0.001)
+        {
+            // A broad front travels downwind across adjacent crowns. Only the free end
+            // of each leaf spray flexes; bark and the base of the spray stay together.
+            float2 dir = normalize(_WindDirection.xz + float2(1e-5, 0));
+            float along = dot(wp.xz, dir);
+            float phase = frac((_Time.y + _CrownGust.y) / 64.0) * 6.2831853;
+            float gustBand = 0.5 + 0.5 * sin(phase * 9.0 - along * 0.47);
+            float recoil = sin(phase * 17.0 - along * 0.75 + wp.y * 0.58);
+            float tip = saturate(v.texcoord.y);
+            float flex = _WindStrength * 3.2 * _CrownGust.x * tip * tip
+                       * (1.0 - 0.45 * saturate(_SnowAmount));
+            float bend = flex * (0.16 + 0.84 * gustBand * gustBand + 0.12 * recoil);
+            offset.xz += dir * bend + float2(-dir.y, dir.x) * (0.12 * flex * recoil);
+            offset.y -= 0.18 * abs(bend);
+        }
+        wp += offset;
         v.vertex.xyz = mul(unity_WorldToObject, float4(wp, 1.0)).xyz;
     }
 

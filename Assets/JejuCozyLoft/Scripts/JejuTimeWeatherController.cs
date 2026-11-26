@@ -90,6 +90,7 @@ namespace JejuCozyLoft
             return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.41f, .70f, pressure));
         }
         private float windFront;
+        private float crownWind;
         private float CoastalStorm(double seconds, float rain, float snow){
             double interval = weatherOverride == 5 ? 52.0 : 105.0;
             double slot=Math.Floor(seconds/interval);
@@ -782,6 +783,10 @@ namespace JejuCozyLoft
 
             if (outdoorWeatherMaterials != null)
             {
+                // Use the instance clock for the gust phase, and the shader clock between weather ticks.
+                crownWind = Mathf.MoveTowards(crownWind, windFront, .32f * dt);
+                float windClockOffset = CycleSeconds(serverSec - Time.timeSinceLevelLoad, 64.0);
+                Vector4 crownGust = new Vector4(crownWind, windClockOffset, 0f, 0f);
                 Color skyGlowTint = Color.Lerp(horizonCol, stormAmb * 1.35f, overcast) * _brightnessMultiplier;
                 for (int i = 0; i < outdoorWeatherMaterials.Length; i++)
                 {
@@ -792,6 +797,8 @@ namespace JejuCozyLoft
                         om.SetFloat("_SnowAmount", _snowAccumulation);
                         om.SetFloat("_RainIntensity", Mathf.Clamp01(_smoothRain * (0.7f + 0.3f * gust)));
                         om.SetColor("_SkyTint", skyGlowTint);
+                        if (om != reedMaterial && om.HasProperty("_CrownGust"))
+                            om.SetVector("_CrownGust", crownGust);
                     }
                 }
             }
