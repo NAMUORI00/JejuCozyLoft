@@ -12,10 +12,20 @@ namespace JejuCozyLoft.Editor
         {
             var names = new[] { "ConsolePictureFrame", "AmberAvatarPortraitFrame", "SageAvatarPortraitFrame",
                                 "KitchenPictureFrame", "ComputerDeskPicture", "StylerKeepsake" };
+            const string viewLabel = "보기";
             bool changed = false;
             foreach (string name in names) {
                 var frame = T(name);
-                if (frame.Find("PhotoGrip")) continue;
+                var existing = frame.Find("PhotoGrip");
+                if (existing) {
+                    var current = existing.GetComponent<VRCPickup>();
+                    if (current.InteractionText != viewLabel) {
+                        current.InteractionText = viewLabel;
+                        Record(current);
+                        changed = true;
+                    }
+                    continue;
+                }
                 var art = frame.Find("InclinedFrame/OriginalIllustration");
                 var source = art.GetComponent<MeshRenderer>().sharedMaterial;
                 var grip = New("PhotoGrip", art.position, frame);
@@ -33,7 +43,7 @@ namespace JejuCozyLoft.Editor
                 pickup.AutoHold = VRCPickup.AutoHoldMode.No;
                 pickup.allowManipulationWhenEquipped = false;
                 pickup.proximity = 1.35f;
-                pickup.InteractionText = "잡고 있는 동안 그림 크게 보기";
+                pickup.InteractionText = viewLabel;
                 bool secret = name == "StylerKeepsake";
                 pickup.pickupable = !secret;
 
