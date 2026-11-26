@@ -13,41 +13,52 @@ namespace JejuCozyLoft.Editor
         static bool FitCampAccess()
         {
             var envelope = T("WalkableEnvelope");
-            if (envelope.Find("GateLaneFooting")) return false;
+            // Follow the widened basalt wall from the kitchen return to the front of the property.
             var corners = new[] {
-                new Vector2(8.44f, 1.48f), new Vector2(9.86f, 1.48f),
-                new Vector2(9.86f, 10.82f), new Vector2(-.92f, 10.82f), new Vector2(-.92f, 2.86f)
+                new Vector2(8.44f, 1.48f), new Vector2(8.70f, 1.48f),
+                new Vector2(8.70f, 7.09f), new Vector2(-.92f, 7.09f), new Vector2(-.92f, 2.86f)
             };
+            bool changed = false;
             for (int i = 0; i < corners.Length - 1; i++) {
                 var edge = envelope.Find("Perimeter_" + (8+i)).GetComponent<BoxCollider>();
-                var a = corners[i]; var b = corners[i+1];
-                edge.transform.position = V((a.x+b.x)*.5f, edge.transform.position.y, (a.y+b.y)*.5f);
-                edge.size = V(Mathf.Abs(a.x-b.x)+.16f, edge.size.y, Mathf.Abs(a.y-b.y)+.16f);
-                Record(edge.transform); Record(edge);
+                var a = corners[i];
+                var b = corners[i+1];
+                var center = V((a.x+b.x)*.5f, edge.transform.position.y, (a.y+b.y)*.5f);
+                var size = V(Mathf.Abs(a.x-b.x)+.16f, edge.size.y, Mathf.Abs(a.y-b.y)+.16f);
+                if (edge.transform.position == center && edge.size == size) continue;
+                edge.transform.position = center;
+                edge.size = size;
+                Record(edge.transform);
+                Record(edge);
+                changed = true;
             }
-            Hide(T("RecessedGateStop"));
-            // Withdraw the three poles into the left pier. Their free ends rest on a timber post.
-            var wood = M("SpringTimber");
-            Shape("JeongnangRest", V(.53f,.227f,6.62f), V(.12f,.735f,.16f), wood, true);
+
+            // The three original timbers match the three different socket heights in the basalt piers.
+            var left = T("Court_GatePier").GetComponent<Renderer>().bounds;
+            var right = T("Court_GatePier.001").GetComponent<Renderer>().bounds;
+            var sockets = (left.center + right.center) * .5f;
             for (int i = 0; i < 3; i++) {
-                var rail = T("Court_Jeongnang_Rail_"+i);
-                rail.position = V(1.23f,rail.position.y,6.62f); Record(rail);
+                var rail = T("Court_Jeongnang_Rail_" + i);
+                var center = V(sockets.x, rail.position.y, sockets.z);
+                if (rail.position == center) continue;
+                rail.position = center;
+                Record(rail);
+                changed = true;
             }
-            var land = new GroundPatch(T("Jeju_Hillside_Terrain"));
-            var road = new GroundPatch(T("SurveyedGateLane"));
-            var street = new GroundPatch(T("Inland_Lane"));
-            void Footing(string id, float left, float right, float back, float front) {
-                var mesh = CampSurface(Mathf.CeilToInt((right-left)*2), Mathf.CeilToInt((front-back)*2), (u,v) => {
-                    float x = Mathf.Lerp(left,right,u), z = Mathf.Lerp(back,front,v);
-                    float top = road.Height(x,z,street.Height(x,z,land.Height(x,z,-.40f)));
-                    return V(x,top-.003f,z);
-                });
-                var col = New(id,Vector3.zero,envelope).gameObject.AddComponent<MeshCollider>();
-                col.sharedMesh = SaveBlockMesh(mesh,id);
+            var gateStop = T("RecessedGateStop").gameObject;
+            if (!gateStop.activeSelf) {
+                gateStop.SetActive(true);
+                Record(gateStop);
+                changed = true;
             }
-            Footing("GateLaneFooting",-.99f,9.95f,6.90f,10.94f);
-            Footing("EastWallFooting",8.48f,9.95f,1.44f,6.90f);
-            return true;
+
+            // Migrate scenes which had the poles put aside and walkable ground outside the wall.
+            foreach (var obsolete in new[] {root.Find("JeongnangRest"), envelope.Find("GateLaneFooting"), envelope.Find("EastWallFooting")}) {
+                if (!obsolete) continue;
+                Object.DestroyImmediate(obsolete.gameObject);
+                changed = true;
+            }
+            return changed;
         }
 
         static bool FitCampPortraitMirror()
