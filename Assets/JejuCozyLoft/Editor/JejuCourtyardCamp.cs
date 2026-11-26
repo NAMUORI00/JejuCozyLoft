@@ -61,7 +61,7 @@ namespace JejuCozyLoft.Editor
                 fire = root.Find("CourtyardFireBowl");
                 changed = true;
             }
-            var obsolete = new[] { "CampChairWest", "CampChairEast", "CourtTunnelTent" }
+            var obsolete = new[] { "CampChairWest", "CampChairEast", "CourtTunnelTent", "CourtCanvasShelter" }
                 .Select(n => root.Find(n)).Where(t => t).ToArray();
             if (obsolete.Length > 0)
             {
@@ -73,7 +73,7 @@ namespace JejuCozyLoft.Editor
                 foreach (var item in obsolete) UnityEngine.Object.DestroyImmediate(item.gameObject);
                 changed = true;
             }
-            if (!root.Find("CourtCanvasShelter"))
+            if (!root.Find("CourtTouringDome"))
             {
                 CreateCampShelter();
                 changed = true;
@@ -117,91 +117,278 @@ namespace JejuCozyLoft.Editor
 
         }
 
+        // Dimensions and construction are based on the Coleman Touring Dome/LX (2000038142).
+        // Its open vestibule is shortened to keep the courtyard path clear.
         static void CreateCampShelter()
         {
-            var tent = New("CourtCanvasShelter", V(6.89f, CampGrade, 3.22f));
-            var canvas = Surface("CampOatCanvas",new Color(.71f,.63f,.48f),.15f,0,null,"LinenWeave");
-            var fly = Surface("CampJuniperCanvas",new Color(.33f,.40f,.29f),.13f,0,null,"LinenWeave");
-            var edging = Surface("CampBoundEdges",new Color(.196f,.219f,.17f),.16f);
-            var alloy = M("SpringSatinAlloy");
-            var timber = M("SpringTimber");
+            // Retain the original baked mesh asset IDs for existing scenes.
+            var tent = New("CourtCanvasShelter", V(6.89f, CampGrade, 3.12f));
+            var fly = Surface("TouringOliveFly", new Color(.50f,.54f,.35f), .27f, 0, "TouringRipstop");
+            fly.mainTextureScale = new Vector2(11, 8);
+            var lining = Surface("TouringIvoryLiner", new Color(.84f,.80f,.67f), .18f, 0, "TouringRipstop");
+            lining.mainTextureScale = new Vector2(10, 8);
+            var net = Surface("TouringInsectMesh", Color.white, .09f, 0, "TouringDoorMesh");
+            net.mainTextureScale = new Vector2(17, 8);
+            net.SetOverrideTag("RenderType","Transparent");
+            net.SetFloat("_Mode", 2);
+            net.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);
+            net.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
+            net.SetInt("_ZWrite",0);
+            net.EnableKeyword("_ALPHABLEND_ON");
+            net.renderQueue = (int)RenderQueue.Transparent;
+            var binding = Surface("CampBoundEdges",new Color(.196f,.219f,.17f),.16f);
+            var seatOlive = Surface("CampJuniperCanvas",new Color(.33f,.40f,.29f),.13f,0,null,"LinenWeave");
+            var seatOchre = Surface("CampOatCanvas",new Color(.71f,.63f,.48f),.15f,0,null,"LinenWeave");
+            var loadPatch = Surface("TouringLoadPatch",new Color(.36f,.39f,.26f),.22f,0,"TouringRipstop");
+            var hardware = M("SpringSatinAlloy");
+            var webbing = Surface("TouringOchreWebbing",new Color(.71f,.47f,.19f),.20f);
             float sill = T("KitchenCourtInteriorSill").GetComponent<Renderer>().bounds.min.y;
-            float ridge = Mathf.Min(1.24f, sill - CampGrade - .14f);
-            const float halfWidth = 1.30f, halfDepth = 1.09f, eave = .92f;
-            var shell = new List<CombineInstance>();
+            float height = Mathf.Min(1.19f, sill - CampGrade - .17f);
+            var collision = new List<CombineInstance>();
 
-            // The rear and side walls share the eaves with the fly. Leave the complete front bay open.
-            void CanvasPanel(string label, int u, int v, Func<float,float,Vector3> surface, Material material)
+            void Panel(string name, int nx, int nz, Func<float,float,Vector3> map, Material material)
             {
-                CampPart(tent, label, CampSurface(u, v, surface, true), material);
-                shell.Add(new CombineInstance { mesh = CampSurface(u, v, surface), transform = Matrix4x4.identity });
+                CampPart(tent, name, CampSurface(nx, nz, map, true), material);
             }
-            for (int side = -1; side <= 1; side += 2)
+            void Hull(int nx, int nz, Func<float,float,Vector3> map)
             {
-                int sign = side;
-                Vector3 Roof(float u, float v)
-                {
-                    float sag = .022f * Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * v);
-                    return V(sign * u * (halfWidth + .057f), Mathf.Lerp(ridge, eave - .015f, u) - sag,
-                        Mathf.Lerp(-halfDepth - .058f, halfDepth + .058f, v));
-                }
-                CanvasPanel("Tensioned fly", 9, 10, Roof, fly);
-                Vector3 Wall(float u, float v)
-                {
-                    return V(sign * (Mathf.Lerp(halfWidth, halfWidth - .015f, v) - .017f * Mathf.Sin(u * Mathf.PI) * Mathf.Sin(v * Mathf.PI)),
-                        Mathf.Lerp(.035f, eave, v), Mathf.Lerp(-halfDepth, halfDepth, u));
-                }
-                void WallPatch(float u0,float u1,float v0,float v1)
-                {
-                    CanvasPanel("Side wall",5,3,(u,v)=>Wall(Mathf.Lerp(u0,u1,u),Mathf.Lerp(v0,v1,v)),canvas);
-                }
-                WallPatch(0,1,0,.52f);
-                WallPatch(0,1,.80f,1);
-                WallPatch(0,.21f,.52f,.80f);
-                WallPatch(.65f,1,.52f,.80f);
-                foreach (float u in new[]{ .21f,.65f })
-                    CampTube(tent,Wall(u,.52f),Wall(u,.80f),.007f,edging);
-                CampTube(tent,Wall(.21f,.52f),Wall(.65f,.52f),.007f,edging);
-                Vector3 roll=V(sign*.026f,0,0);
-                CampTube(tent,Wall(.20f,.81f)+roll,Wall(.66f,.81f)+roll,.032f,fly);
-                foreach(float u in new[]{.27f,.585f})
-                    CampTube(tent,Wall(u,.81f)+roll,Wall(u+.013f,.81f)+roll,.035f,edging);
-                for (int j = 0; j < 5; j++)
-                {
-                    float u = j / 5f, next = (j + 1) / 5f;
-                    CampTube(tent, Roof(u,1), Roof(next,1), .009f, edging);
-                    CampTube(tent, Roof(u,0), Roof(next,0), .009f, edging);
-                    CampTube(tent, Roof(u,.50f) + Vector3.up * .003f, Roof(next,.50f) + Vector3.up * .003f, .005f, edging);
-                }
-                CampTube(tent, Roof(1,0), Roof(1,1), .011f, edging);
-                // Four corner uprights, plus the ridge, carry the roof without a centre post in the living area.
-                foreach (int end in new[] { -1, 1 })
-                {
-                    var shoe = V(sign * (halfWidth - .035f), .018f, end * (halfDepth - .025f));
-                    var shoulder = V(shoe.x, eave - .013f, shoe.z);
-                    CampTube(tent, shoe, shoulder, .014f, alloy);
-                    CampTube(tent, shoulder, V(0,ridge - .020f,shoe.z), .014f, alloy);
-                    var anchor = V(sign * (halfWidth + .18f), .024f, end * (halfDepth + .12f));
-                    var tie = V(sign * halfWidth, .27f, end * halfDepth);
-                    CampTube(tent,tie,anchor,.004f,edging);
-                    CampTube(tent,anchor,anchor + V(-sign*.012f,.061f,-end*.01f),.006f,alloy);
-                }
-                // A tied-back half-door at each jamb leaves an uninterrupted opening.
-                float x = sign * (halfWidth - .071f);
-                CampTube(tent,V(x,.075f,halfDepth),V(x,eave-.075f,halfDepth),.043f,canvas);
-                foreach (float y in new[] { .29f, .64f })
-                    CampTube(tent,V(x,y,halfDepth),V(x,y+.019f,halfDepth),.046f,edging);
+                collision.Add(new CombineInstance { mesh = CampSurface(nx,nz,map,true), transform = Matrix4x4.identity });
             }
-            CanvasPanel("Closed rear canvas", 12, 5, (u,v) =>
+            // Sweep a continuous cross-section so curved poles, seams and hems turn smoothly.
+            void Cord(string name, Func<float,Vector3> path, int steps, float radius, Material material)
             {
-                float x = Mathf.Lerp(-halfWidth,halfWidth,u);
-                float top = Mathf.Lerp(ridge-.006f,eave,Mathf.Abs(x)/halfWidth);
-                return V(x,Mathf.Lerp(.032f,top,v),-halfDepth+.008f*Mathf.Sin(u*Mathf.PI)*Mathf.Sin(v*Mathf.PI));
-            }, canvas);
-            CampTube(tent,V(0,ridge-.019f,-halfDepth),V(0,ridge-.019f,halfDepth),.017f,timber);
+                Vector3 axis = (path(1) - path(0)).normalized;
+                Vector3 guide = Mathf.Abs(axis.z) < .7f ? Vector3.forward : Vector3.right;
+                Vector3 Section(float u,float v)
+                {
+                    Vector3 tangent = (path(Mathf.Min(1,v+.002f))-path(Mathf.Max(0,v-.002f))).normalized;
+                    Vector3 cross = Vector3.Cross(tangent,guide);
+                    if(cross.sqrMagnitude < .0001f) cross = Vector3.Cross(tangent,Vector3.up);
+                    cross.Normalize();
+                    float angle = u * Mathf.PI * 2;
+                    return path(v) + radius * (Mathf.Cos(angle)*cross - Mathf.Sin(angle)*Vector3.Cross(tangent,cross));
+                }
+                CampPart(tent, name, CampSurface(6,steps,Section), material);
+            }
+            Vector3 Fly(float u,float v)
+            {
+                float a = (u - .5f)*Mathf.PI;
+                float s = Mathf.Sin(a), c = Mathf.Max(0,Mathf.Cos(a));
+                // Four corner loads crease the side gores along the two diagonal pole arcs.
+                float along = 2*v-1, shoulder = Mathf.Abs(s);
+                float diagonal = shoulder - Mathf.Abs(along)*1.26f;
+                float crease = .024f*Mathf.Exp(-diagonal*diagonal*125)*shoulder*c;
+                float rear = Mathf.Max(0,(.42f-v)/.42f);
+                float front = Mathf.Max(0,(v-.49f)/.51f);
+                float width = 1.25f - .17f*rear*rear - .055f*front;
+                float top = height - .30f*rear*rear - .17f*front*front;
+                float hem = .041f + .047f*Mathf.Pow(Mathf.Sin(v*2*Mathf.PI),2);
+                float z = Mathf.Lerp(-1.08f,.92f,v) + shoulder*shoulder*Mathf.Lerp(-.32f,.42f,v);
+                // Peg the mirror-side wing wider and farther back to expose the sightline from the floor mats.
+                float sweep=Mathf.SmoothStep(0,1,Mathf.Max(0,s));
+                z -= .37f*sweep*front*front;
+                width += .11f*sweep*front*front;
+                // Fabric is drawn towards each stake. Long diagonal folds fade out towards the dome.
+                float pitch=(SideStation(v) + (s<0?.035f:-.018f)) / (.06f+.27f*c);
+                float folds=.025f*Mathf.Sin(pitch*4.8f)*Mathf.Exp(-pitch*pitch*1.4f)
+                    *Mathf.Sin(Mathf.PI*Mathf.Pow(c,.82f));
+                float facet=Mathf.Clamp01((shoulder-.34f)/.66f);
+                float brow=1-.035f*Mathf.Pow(Mathf.Clamp01(shoulder/.34f),2)-.965f*Mathf.Pow(facet,1.15f);
+                float profile=Mathf.Lerp(Mathf.Pow(c,1.42f),brow,Mathf.SmoothStep(0,1,front)*(1-.72f*sweep));
+                return V(s*(width+crease+folds), Mathf.Lerp(hem,top,profile)+crease+folds*.38f, z);
+            }
+            float SideStation(float v)
+            {
+                if(v<.25f) return v;
+                return v<.76f?v-.50f:v-1f;
+            }
+            // Keep the same UV coordinates across cut pieces and leave two real openings under the hoods.
+            void FlyPiece(float u0,float u1,float v0,float v1)
+            {
+                int nx=Mathf.Max(3,Mathf.CeilToInt((u1-u0)*48));
+                int nz=Mathf.Max(3,Mathf.CeilToInt((v1-v0)*32));
+                var mesh=CampSurface(nx,nz,(u,v)=>Fly(Mathf.Lerp(u0,u1,u),Mathf.Lerp(v0,v1,v)),true);
+                var uv=mesh.uv;
+                for(int i=0;i<uv.Length;i++) uv[i]=new Vector2(Mathf.Lerp(u0,u1,uv[i].x),Mathf.Lerp(v0,v1,uv[i].y));
+                mesh.uv=uv;
+                CampPart(tent,"Cut fly panel",mesh,fly);
+            }
+            float[] gores={0,.17f,.30f,.70f,.83f,1};
+            for(int g=0;g<gores.Length-1;g++)
+            {
+                FlyPiece(gores[g],gores[g+1],0,.33f);
+                if(g!=1 && g!=3) FlyPiece(gores[g],gores[g+1],.33f,.59f);
+                FlyPiece(gores[g],gores[g+1],.59f,1);
+            }
+            Hull(24,14,Fly);
+            Panel("Tail vestibule",22,2,(u,v)=>{
+                Vector3 arch = Fly(u,0);
+                return V(arch.x,Mathf.Lerp(.038f,arch.y,v),arch.z-(1-v)*.30f*Mathf.Sin(Mathf.PI*u));
+            },fly);
+            Hull(16,2,(u,v)=>{
+                Vector3 arch = Fly(u,0);
+                return V(arch.x,Mathf.Lerp(.038f,arch.y,v),arch.z-(1-v)*.30f*Mathf.Sin(Mathf.PI*u));
+            });
+            Cord("Front pole sleeve",u=>Fly(u,1),56,.011f,binding);
+            Cord("Tail seam",u=>Fly(u,0),40,.006f,binding);
+            for (int side=-1;side<=1;side+=2)
+            {
+                int sign=side;
+                Cord("Scalloped bound hem",v=>Fly(sign<0?0:1,v),48,.007f,binding);
+                Cord("Diagonal panel seam",v=>Fly(.5f + sign*(v-.5f),Mathf.Lerp(.16f,.84f,v))+Vector3.up*.002f,46,.004f,fly);
+                foreach(float station in new[]{0f,.49f,1f})
+                {
+                    float rim=sign<0?0:1;
+                    float lo=Mathf.Max(0,station-.053f),hi=Mathf.Min(1,station+.053f);
+                    Panel("Reinforced stake point",5,3,(u,v)=>{
+                        float along=Mathf.Lerp(Mathf.Lerp(lo,hi,u),station,v);
+                        return Fly(rim-sign*.036f*v,along)+V(sign*.003f,.001f,0);
+                    },loadPatch);
+                    Vector3 foot=Fly(rim,station);
+                    Vector3 peg=foot+V(sign*.13f,-foot.y+.013f,(station-.5f)*.16f);
+                    CampTube(tent,foot,peg,.008f,webbing);
+                    CampTube(tent,peg,peg+V(-.013f*sign,.044f,-.011f),.006f,hardware);
+                }
+                // Short side guyouts stay outside the doorway.
+                Vector3 tie=Fly(sign<0?.11f:.89f,.53f);
+                Vector3 stake=V(sign*1.46f,.022f,tie.z+.22f);
+                Cord("Braided guyline",t=>Vector3.Lerp(tie,stake,t)-Vector3.up*(.013f*Mathf.Sin(t*Mathf.PI)),12,.0028f,webbing);
+                CampTube(tent,stake,stake+V(-sign*.02f,.056f,-.014f),.006f,hardware);
+                CampTube(tent,Vector3.Lerp(tie,stake,.72f),Vector3.Lerp(tie,stake,.78f),.0075f,binding);
+            }
 
-            Detail(tent,"Bound groundsheet",V(0,.015f,0),V(2.60f,.028f,2.18f),edging);
-            Detail(tent,"Woven floor rug",V(0,.037f,-.016f),V(2.39f,.018f,2.00f),M("RidgeFlatweave"));
+            // Rain hood stands off the fly on a short stiffener. Its shadow and dark mouth read at courtyard scale.
+            foreach(int side in new[]{-1,1})
+            {
+                int sign=side;
+                Vector3 Hood(float u,float v)
+                {
+                    float t=Mathf.Lerp(.20f,.33f,v);
+                    float envelope=Mathf.Sin(Mathf.PI*u);
+                    var p=Fly(.5f+sign*t,Mathf.Lerp(.33f,.59f,u));
+                    return p+V(sign*.125f, .076f,0)*v*envelope;
+                }
+                Panel("Scalloped vent hood",14,4,Hood,fly);
+                Panel("Vent screen",18,3,(u,v)=>Vector3.Lerp(
+                    Fly(.5f+sign*.33f,Mathf.Lerp(.33f,.59f,u)),Hood(u,1),v),net);
+                Cord("Hood lip",u=>Hood(u,1),20,.0045f,binding);
+            }
+            // The bundled outer door follows the forward arch, held clear by two short toggles.
+            Vector3 Roll(float t) { return Fly(Mathf.Lerp(.385f,.615f,t),1)+V(0,-.014f,.020f); }
+            Vector3 Bundle(float angle,float t)
+            {
+                float phi=angle*Mathf.PI*2;
+                float r=.030f+.004f*Mathf.Cos(3*phi+9*t)+.002f*Mathf.Sin(31*t+phi);
+                Vector3 tangent=(Roll(Mathf.Min(1,t+.003f))-Roll(Mathf.Max(0,t-.003f))).normalized;
+                Vector3 up=Vector3.Cross(Vector3.forward,tangent).normalized;
+                return Roll(t)+r*(Mathf.Cos(phi)*up+Mathf.Sin(phi)*Vector3.forward);
+            }
+            Panel("Gathered fly door",14,32,Bundle,fly);
+            foreach(int end in new[]{0,1})
+                Panel("Folded door end",14,2,(u,v)=>Vector3.Lerp(Roll(end),Bundle(u,end),v),loadPatch);
+            foreach(float t in new[]{.13f,.85f})
+            {
+                Panel("Door keeper",16,2,(u,v)=>Bundle(u,t+v*.031f)+.0015f*
+                    (Bundle(u,t)-Roll(t)).normalized,webbing);
+                var knot=Bundle(.25f,t);
+                CampTube(tent,knot-V(.014f,0,0),knot+V(.014f,0,0),.005f,binding);
+            }
+
+            const float halfFloor=1.08f, frontZ=.69f;
+            Vector3 Inner(float u,float v)
+            {
+                float a=(u-.5f)*Mathf.PI, s=Mathf.Sin(a), c=Mathf.Max(0,Mathf.Cos(a));
+                float end=2*v-1;
+                float top=height-.097f-.145f*end*end;
+                return V(s*halfFloor, Mathf.Lerp(.042f,top,Mathf.Pow(c,1.30f)),
+                    Mathf.Lerp(-.89f,frontZ,v) + end*.080f*s*s);
+            }
+            Panel("Suspended inner canopy",32,12,Inner,lining);
+            // The open front door and the screened rear door use the same sewn D-shaped pattern.
+            foreach (int end in new[]{0,1})
+            {
+                int edge=end;
+                Vector3 Door(float s)
+                {
+                    float a=Mathf.Asin(.97f*s/halfFloor);
+                    var p=Inner(.5f+a/Mathf.PI,edge);
+                    float crown = .826f*Mathf.Sqrt(Mathf.Max(0,1-s*s));
+                    return V(.97f*s, .090f+crown, p.z);
+                }
+                for(int side=-1;side<=1;side+=2)
+                {
+                    int sign=side;
+                    Vector3 Jamb(float u,float v)
+                    {
+                        float angle=u*Mathf.PI*.5f;
+                        Vector3 upper=Inner(.5f+sign*u*.5f,edge);
+                        float x=halfFloor*Mathf.Sin(angle);
+                        float bottom=.090f;
+                        if(x<.97f)bottom=Door(x/.97f).y;
+                        else bottom=Mathf.Lerp(.090f,.042f,(x-.97f)/(halfFloor-.97f));
+                        return V(upper.x,Mathf.Lerp(bottom,upper.y,v),upper.z);
+                    }
+                    Panel("Inner door surround",24,3,Jamb,lining);
+                    if(edge==1) Hull(26,3,Jamb);
+                }
+                Cord("Door zip tape",u=>Door(Mathf.Sin((u-.5f)*Mathf.PI)),48,.009f,binding);
+                if(edge==0)
+                {
+                    Panel("Zipped rear insect screen",26,4,(u,v)=>{
+                        var p=Door(Mathf.Sin((u-.5f)*Mathf.PI));
+                        return V(p.x,Mathf.Lerp(.09f,p.y,v),p.z);
+                    },net);
+                }
+                else
+                {
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        int sign=side;
+                        Vector3 Tieback(float t){return Door(sign*Mathf.Lerp(.993f,.63f,t))+V(.017f*sign,0,.013f);}
+                        Cord("Folded inner door",Tieback,24,.024f,lining);
+                        Cord("Elastic keeper",t=>Tieback(.55f+.067f*t),4,.026f,webbing);
+                        var zip=Door(sign*.99f);
+                        CampTube(tent,zip,zip+V(-sign*.01f,-.043f,.008f),.0038f,hardware);
+                    }
+                }
+                Panel("Bathtub end wall",32,1,(u,v)=>{
+                    Vector3 p=Inner(u,edge); float x=Mathf.Abs(p.x);
+                    float h=Mathf.Lerp(.09f,.042f,Mathf.Clamp01((x-.97f)/(halfFloor-.97f)));
+                    return V(p.x,Mathf.Lerp(.024f,h,v),p.z);
+                },binding);
+            }
+            // The crossing poles carry the inner on clips, inside the weather fly.
+            foreach(int side in new[]{-1,1})
+            {
+                int sign=side;
+                Vector3 Pole(float t)
+                {
+                    float u=sign<0?t:1-t;
+                    var p=Inner(u,t);
+                    float lift=.035f*Mathf.Sin(t*Mathf.PI);
+                    return p+V(sign*.015f*(1-2*t),lift,0);
+                }
+                Cord("Segmented arch pole",Pole,48,.006f,hardware);
+                foreach(float t in new[]{.14f,.31f,.68f,.86f})
+                {
+                    var p=Pole(t);
+                    CampTube(tent,p,p-Vector3.up*.033f,.005f,binding);
+                    Cord("Pole ferrule",u=>Pole(t+.012f*u),3,.0073f,binding);
+                }
+            }
+            for(int side=-1;side<=1;side+=2)
+            {
+                int sign=side;
+                Vector3 Pocket(float u,float v)
+                {
+                    var p=Inner(.5f+sign*Mathf.Lerp(.459f,.369f,v),Mathf.Lerp(.29f,.58f,u));
+                    return p+V(-sign*(.007f+.039f*v*Mathf.Sin(Mathf.PI*u)),0,0);
+                }
+                Panel("Inner stash pocket",12,4,Pocket,net);
+                Cord("Elasticated pocket mouth",u=>Pocket(u,1),16,.005f,binding);
+            }
+            Detail(tent,"Bound groundsheet",V(0,.022f,-.098f),V(2.16f,.024f,1.74f),binding);
+            Detail(tent,"Woven floor rug",V(0,.042f,-.11f),V(1.96f,.014f,1.54f),M("RidgeFlatweave"));
             void FloorCushion(string name, Vector3 centre, float w, float d, float h, Material cloth)
             {
                 // Rounded rectangle plan, a tucked waist seam and gently domed faces.
@@ -215,23 +402,22 @@ namespace JejuCozyLoft.Editor
                     float radius = Mathf.Pow(Mathf.Max(0,Mathf.Cos(lat)),.33f);
                     return centre+V(x*radius,Mathf.Sign(lat)*Mathf.Pow(Mathf.Abs(Mathf.Sin(lat)),.8f)*h*.5f,z*radius);
                 }
-                CampPart(tent,name,CampSurface(36,12,Skin),cloth);
-                for(int i=0;i<32;i++)
-                    CampTube(tent,Skin(i/32f,.53f),Skin((i+1)/32f,.53f),.0035f,edging);
+                CampPart(tent,name,CampSurface(28,8,Skin),cloth);
+                Cord("Welt seam", u=>Skin(u,.53f),32,.0035f,binding);
             }
             foreach (int side in new[] { -1, 1 })
             {
-                FloorCushion("Box-stitched floor cushion",V(side*.61f,.095f,-.36f),.95f,1.17f,.10f,side<0 ? fly : canvas);
-                FloorCushion("Linen pillow",V(side*.62f,.196f,-.77f),.57f,.32f,.114f,M("Ivory"));
+                // Bias the mats toward the open approach so both seats have a view of the side mirror.
+                float seatX=side<0?-.54f:.26f;
+                FloorCushion("Box-stitched floor cushion",V(seatX,.094f,.065f),.76f,1.10f,.09f,side<0 ? seatOlive : seatOchre);
+                FloorCushion("Linen pillow",V(seatX,.194f,-.35f),.49f,.27f,.11f,M("Ivory"));
             }
             BakeDetailGroup(tent);
             var colliderMesh = new Mesh();
-            colliderMesh.CombineMeshes(shell.ToArray(),true,false);
-            foreach (var piece in shell) UnityEngine.Object.DestroyImmediate(piece.mesh);
-            // Faces must block walking from either direction, including under the pitched roof.
-            var triangles = colliderMesh.triangles;
-            colliderMesh.triangles = triangles.Concat(triangles.Reverse()).ToArray();
+            colliderMesh.CombineMeshes(collision.ToArray(),true,false);
+            foreach (var piece in collision) UnityEngine.Object.DestroyImmediate(piece.mesh);
             tent.gameObject.AddComponent<MeshCollider>().sharedMesh = SaveBlockMesh(colliderMesh,"CourtCanvasShelterCollision");
+            tent.name = "CourtTouringDome";
         }
 
 
