@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UdonSharpEditor;
-using VRC.Udon;
+using VRC.SDKBase;
 
 namespace JejuCozyLoft.Editor
 {
@@ -13,7 +13,7 @@ namespace JejuCozyLoft.Editor
     {
         const float CampGrade=-.14f;
 
-        // The same grid builds the tent fly, sling seats and spun fire bowl. Reverse faces
+        // The same grid builds the tent fly and spun fire bowl. Reverse faces
         // have independent normals so the tent interior can use the world lighting.
         static Mesh CampSurface(int across,int along,Func<float,float,Vector3> point,bool twoSided=false)
         {
@@ -48,7 +48,51 @@ namespace JejuCozyLoft.Editor
 
         static bool FitCourtyardCamp()
         {
-            if(root.Find("CourtyardFireBowl"))return false;
+            bool changed = false;
+            if (!root.Find("CampGravel"))
+            {
+                LayCampGravel();
+                changed = true;
+            }
+            var fire = root.Find("CourtyardFireBowl");
+            if (!fire)
+            {
+                CreateFireBowl(V(6.86f,CampGrade,5.61f));
+                fire = root.Find("CourtyardFireBowl");
+                changed = true;
+            }
+            var obsolete = new[] { "CampChairWest", "CampChairEast", "CourtTunnelTent" }
+                .Select(n => root.Find(n)).Where(t => t).ToArray();
+            if (obsolete.Length > 0)
+            {
+                var descriptor = root.gameObject.scene.GetRootGameObjects()
+                    .SelectMany(o => o.GetComponentsInChildren<VRC_SceneDescriptor>(true)).Single();
+                descriptor.NetworkIDCollection.RemoveAll(pair => pair.gameObject &&
+                    obsolete.Any(t => pair.gameObject.transform.IsChildOf(t)));
+                Record(descriptor);
+                foreach (var item in obsolete) UnityEngine.Object.DestroyImmediate(item.gameObject);
+                changed = true;
+            }
+            if (!root.Find("CourtCanvasShelter"))
+            {
+                CreateCampShelter();
+                changed = true;
+            }
+            if (!root.Find("CourtyardLookingGlass"))
+            {
+                PlaceCampMirror();
+                changed = true;
+            }
+            if (!fire.GetComponentInChildren<VRC.SDK3.Components.VRCSpatialAudioSource>())
+            {
+                TuneCampAudio(fire);
+                changed = true;
+            }
+            return changed;
+        }
+
+        static void LayCampGravel()
+        {
             float x0=T("Court_Floor").GetComponent<Renderer>().bounds.max.x,x1=8.535f,z0=1.537f,z1=6.94f;
             var gravel=Shape("CampGravel",V((x0+x1)*.5f,CampGrade-.115f,(z0+z1)*.5f),V(x1-x0,.23f,z1-z0),M("ScannedShoulder"),true);
             gravel.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
@@ -71,71 +115,125 @@ namespace JejuCozyLoft.Editor
                 mesh.RecalculateBounds();f.sharedMesh=SaveBlockMesh(mesh,"CampClear"+t.name);Record(f);
             }
 
-            var moss=Surface("CampJuniperCanvas",new Color(.33f,.40f,.29f),.13f,0,null,"LinenWeave");
-            var sand=Surface("CampOatCanvas",new Color(.71f,.63f,.48f),.15f,0,null,"LinenWeave");
-            var seam=Surface("CampBoundEdges",new Color(.196f,.219f,.17f),.16f);
-            var pole=M("SpringSatinAlloy");
-            CreateCampTent(moss,sand,seam,pole);
-
-            var hearth=V(6.86f,CampGrade,5.61f);
-            CreateFireBowl(hearth);
-            CreateSlingChair("CampChairWest",V(5.32f,CampGrade,4.79f),hearth,sand,pole);
-            CreateSlingChair("CampChairEast",V(8.01f,CampGrade,6.21f),hearth,moss,pole);
-            return true;
         }
 
-        static void CreateCampTent(Material fly,Material sand,Material seam,Material pole)
+        static void CreateCampShelter()
         {
-            var tent=New("CourtTunnelTent",V(7.28f,CampGrade,3.32f));
-            Vector3 Arch(float u,float v){
-                float a=Mathf.PI*u,z=Mathf.Lerp(-1.04f,1.04f,v);
-                float fullness=.91f+.09f*Mathf.Sin(Mathf.PI*v),s=Mathf.Sin(a);
-                return V(-.95f*Mathf.Cos(a)*fullness,.055f+1.58f*Mathf.Pow(Mathf.Max(0,s),.83f)*fullness
-                    -.032f*s*Mathf.Pow(Mathf.Sin(2*Mathf.PI*v),2),z);
+            var tent = New("CourtCanvasShelter", V(6.89f, CampGrade, 3.22f));
+            var canvas = Surface("CampOatCanvas",new Color(.71f,.63f,.48f),.15f,0,null,"LinenWeave");
+            var fly = Surface("CampJuniperCanvas",new Color(.33f,.40f,.29f),.13f,0,null,"LinenWeave");
+            var edging = Surface("CampBoundEdges",new Color(.196f,.219f,.17f),.16f);
+            var alloy = M("SpringSatinAlloy");
+            var timber = M("SpringTimber");
+            float sill = T("KitchenCourtInteriorSill").GetComponent<Renderer>().bounds.min.y;
+            float ridge = Mathf.Min(1.24f, sill - CampGrade - .14f);
+            const float halfWidth = 1.30f, halfDepth = 1.09f, eave = .92f;
+            var shell = new List<CombineInstance>();
+
+            // The rear and side walls share the eaves with the fly. Leave the complete front bay open.
+            void CanvasPanel(string label, int u, int v, Func<float,float,Vector3> surface, Material material)
+            {
+                CampPart(tent, label, CampSurface(u, v, surface, true), material);
+                shell.Add(new CombineInstance { mesh = CampSurface(u, v, surface), transform = Matrix4x4.identity });
             }
-            for(int n=0;n<4;n++){
-                float lo=n*.25f,hi=lo+.25f;
-                CampPart(tent,"Rainfly panel",CampSurface(12,12,(u,v)=>Arch(Mathf.Lerp(lo,hi,u),v),true),n==1||n==2?fly:sand);
-            }
-            Vector3 FrontEdge(float u,float t){
-                var outer=Arch(u,1);var inner=outer;inner.x*=.79f;inner.y=.051f+(outer.y-.055f)*.88f;inner.z+=.038f;
-                return Vector3.Lerp(outer,inner,t);
-            }
-            CampPart(tent,"Door facing",CampSurface(40,1,FrontEdge,true),fly);
-            CampPart(tent,"Rear wall",CampSurface(32,6,(u,t)=>{
-                var p=Arch(u,0);p.y=Mathf.Lerp(.045f,p.y,t);p.z+=.025f*(1-t);return p;
-            },true),sand);
-            for(int j=0;j<3;j++){
-                float v=j*.5f;
-                for(int i=0;i<28;i++){
-                    Vector3 End(int k){var p=Arch(k/28f,v);p.x*=1.008f;p.y+=.013f;return p;}
-                    CampTube(tent,End(i),End(i+1),.010f,pole);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int sign = side;
+                Vector3 Roof(float u, float v)
+                {
+                    float sag = .022f * Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * v);
+                    return V(sign * u * (halfWidth + .057f), Mathf.Lerp(ridge, eave - .015f, u) - sag,
+                        Mathf.Lerp(-halfDepth - .058f, halfDepth + .058f, v));
                 }
-            }
-            // Corded seams and an open zip follow the fabric, including the visible threshold.
-            for(int i=0;i<28;i++)CampTube(tent,FrontEdge(i/28f,1),FrontEdge((i+1)/28f,1),.008f,seam);
-            foreach(float u in new[]{.25f,.75f})for(int i=0;i<10;i++)CampTube(tent,Arch(u,i/10f)+Vector3.up*.006f,Arch(u,(i+1)/10f)+Vector3.up*.006f,.005f,seam);
-            var dark=M("Mat_MetalDark");
-            foreach(int side in new[]{-1,1}){
-                foreach(float z in new[]{-.97f,.91f}){
-                    Vector3 eye=V(side*.84f,.094f,z),pin=V(side*.997f,.021f,z+Mathf.Sign(z)*.092f);
-                    CampTube(tent,eye,pin,.006f,sand);CampTube(tent,pin,pin+V(.016f,.061f,-.012f),.007f,dark);
+                CanvasPanel("Tensioned fly", 9, 10, Roof, fly);
+                Vector3 Wall(float u, float v)
+                {
+                    return V(sign * (Mathf.Lerp(halfWidth, halfWidth - .015f, v) - .017f * Mathf.Sin(u * Mathf.PI) * Mathf.Sin(v * Mathf.PI)),
+                        Mathf.Lerp(.035f, eave, v), Mathf.Lerp(-halfDepth, halfDepth, u));
                 }
-                var lower=FrontEdge(side<0?.10f:.90f,1);
-                var upper=FrontEdge(side<0?.24f:.76f,1);
-                CampTube(tent,lower,upper,.052f,sand);
-                for(int k=1;k<=2;k++){var p=Vector3.Lerp(lower,upper,k/3f);var d=(upper-lower).normalized*.011f;CampTube(tent,p-d,p+d,.054f,seam);}
+                void WallPatch(float u0,float u1,float v0,float v1)
+                {
+                    CanvasPanel("Side wall",5,3,(u,v)=>Wall(Mathf.Lerp(u0,u1,u),Mathf.Lerp(v0,v1,v)),canvas);
+                }
+                WallPatch(0,1,0,.52f);
+                WallPatch(0,1,.80f,1);
+                WallPatch(0,.21f,.52f,.80f);
+                WallPatch(.65f,1,.52f,.80f);
+                foreach (float u in new[]{ .21f,.65f })
+                    CampTube(tent,Wall(u,.52f),Wall(u,.80f),.007f,edging);
+                CampTube(tent,Wall(.21f,.52f),Wall(.65f,.52f),.007f,edging);
+                Vector3 roll=V(sign*.026f,0,0);
+                CampTube(tent,Wall(.20f,.81f)+roll,Wall(.66f,.81f)+roll,.032f,fly);
+                foreach(float u in new[]{.27f,.585f})
+                    CampTube(tent,Wall(u,.81f)+roll,Wall(u+.013f,.81f)+roll,.035f,edging);
+                for (int j = 0; j < 5; j++)
+                {
+                    float u = j / 5f, next = (j + 1) / 5f;
+                    CampTube(tent, Roof(u,1), Roof(next,1), .009f, edging);
+                    CampTube(tent, Roof(u,0), Roof(next,0), .009f, edging);
+                    CampTube(tent, Roof(u,.50f) + Vector3.up * .003f, Roof(next,.50f) + Vector3.up * .003f, .005f, edging);
+                }
+                CampTube(tent, Roof(1,0), Roof(1,1), .011f, edging);
+                // Four corner uprights, plus the ridge, carry the roof without a centre post in the living area.
+                foreach (int end in new[] { -1, 1 })
+                {
+                    var shoe = V(sign * (halfWidth - .035f), .018f, end * (halfDepth - .025f));
+                    var shoulder = V(shoe.x, eave - .013f, shoe.z);
+                    CampTube(tent, shoe, shoulder, .014f, alloy);
+                    CampTube(tent, shoulder, V(0,ridge - .020f,shoe.z), .014f, alloy);
+                    var anchor = V(sign * (halfWidth + .18f), .024f, end * (halfDepth + .12f));
+                    var tie = V(sign * halfWidth, .27f, end * halfDepth);
+                    CampTube(tent,tie,anchor,.004f,edging);
+                    CampTube(tent,anchor,anchor + V(-sign*.012f,.061f,-end*.01f),.006f,alloy);
+                }
+                // A tied-back half-door at each jamb leaves an uninterrupted opening.
+                float x = sign * (halfWidth - .071f);
+                CampTube(tent,V(x,.075f,halfDepth),V(x,eave-.075f,halfDepth),.043f,canvas);
+                foreach (float y in new[] { .29f, .64f })
+                    CampTube(tent,V(x,y,halfDepth),V(x,y+.019f,halfDepth),.046f,edging);
             }
-            Detail(tent,"Sewn groundsheet",V(0,.025f,0),V(1.65f,.046f,2.06f),seam);
-            Detail(tent,"Woven sleeping mat",V(0,.063f,-.04f),V(1.38f,.048f,1.76f),M("RidgeFlatweave"));
-            foreach(float x in new[]{-.34f,.34f}){
-                var pillow=Detail(tent,"Bedroll",V(x,.134f,-.67f),V(.52f,.145f,.31f),sand,PrimitiveType.Sphere);
-                pillow.localRotation=Quaternion.Euler(0,x*11,0);
+            CanvasPanel("Closed rear canvas", 12, 5, (u,v) =>
+            {
+                float x = Mathf.Lerp(-halfWidth,halfWidth,u);
+                float top = Mathf.Lerp(ridge-.006f,eave,Mathf.Abs(x)/halfWidth);
+                return V(x,Mathf.Lerp(.032f,top,v),-halfDepth+.008f*Mathf.Sin(u*Mathf.PI)*Mathf.Sin(v*Mathf.PI));
+            }, canvas);
+            CampTube(tent,V(0,ridge-.019f,-halfDepth),V(0,ridge-.019f,halfDepth),.017f,timber);
+
+            Detail(tent,"Bound groundsheet",V(0,.015f,0),V(2.60f,.028f,2.18f),edging);
+            Detail(tent,"Woven floor rug",V(0,.037f,-.016f),V(2.39f,.018f,2.00f),M("RidgeFlatweave"));
+            void FloorCushion(string name, Vector3 centre, float w, float d, float h, Material cloth)
+            {
+                // Rounded rectangle plan, a tucked waist seam and gently domed faces.
+                Vector3 Skin(float u,float v)
+                {
+                    float angle = 2*Mathf.PI*u;
+                    float cx = Mathf.Cos(angle), cz = Mathf.Sin(angle);
+                    float x = Mathf.Sign(cx)*Mathf.Pow(Mathf.Abs(cx),.34f)*w*.5f;
+                    float z = Mathf.Sign(cz)*Mathf.Pow(Mathf.Abs(cz),.34f)*d*.5f;
+                    float lat = Mathf.Lerp(-Mathf.PI*.5f,Mathf.PI*.5f,v);
+                    float radius = Mathf.Pow(Mathf.Max(0,Mathf.Cos(lat)),.33f);
+                    return centre+V(x*radius,Mathf.Sign(lat)*Mathf.Pow(Mathf.Abs(Mathf.Sin(lat)),.8f)*h*.5f,z*radius);
+                }
+                CampPart(tent,name,CampSurface(36,12,Skin),cloth);
+                for(int i=0;i<32;i++)
+                    CampTube(tent,Skin(i/32f,.53f),Skin((i+1)/32f,.53f),.0035f,edging);
+            }
+            foreach (int side in new[] { -1, 1 })
+            {
+                FloorCushion("Box-stitched floor cushion",V(side*.61f,.095f,-.36f),.95f,1.17f,.10f,side<0 ? fly : canvas);
+                FloorCushion("Linen pillow",V(side*.62f,.196f,-.77f),.57f,.32f,.114f,M("Ivory"));
             }
             BakeDetailGroup(tent);
-            var shell=CampSurface(20,4,Arch,true);
-            tent.gameObject.AddComponent<MeshCollider>().sharedMesh=SaveBlockMesh(shell,"CourtTentFlyCollision");
+            var colliderMesh = new Mesh();
+            colliderMesh.CombineMeshes(shell.ToArray(),true,false);
+            foreach (var piece in shell) UnityEngine.Object.DestroyImmediate(piece.mesh);
+            // Faces must block walking from either direction, including under the pitched roof.
+            var triangles = colliderMesh.triangles;
+            colliderMesh.triangles = triangles.Concat(triangles.Reverse()).ToArray();
+            tent.gameObject.AddComponent<MeshCollider>().sharedMesh = SaveBlockMesh(colliderMesh,"CourtCanvasShelterCollision");
         }
+
 
         // A split face, broken bark facets and offset ends keep the wood legible up close.
         static void SplitFirewood(Transform fire,Vector3 start,Vector3 end,int index,Material bark,Material charred,Material wood)
@@ -229,37 +327,73 @@ namespace JejuCozyLoft.Editor
             var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(toggle);backing.proximity=2.1f;Record(backing);
         }
 
-        static void CreateSlingChair(string id,Vector3 position,Vector3 hearth,Material fabric,Material poles)
+        static void PlaceCampMirror()
         {
-            var chair=New(id,position);
-            chair.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(hearth-position,Vector3.up));
-            const float w=.281f;
-            Vector3 Sling(float u,float v){
-                float x=(u*2-1)*w;
-                float y=v<.55f?Mathf.Lerp(.37f,.32f,v/.55f):Mathf.Lerp(.32f,.755f,(v-.55f)/.45f);
-                float z=v<.55f?Mathf.Lerp(.247f,-.15f,v/.55f):Mathf.Lerp(-.15f,-.288f,(v-.55f)/.45f);
-                return V(x,y-.054f*Mathf.Sin(u*Mathf.PI)*Mathf.Sin(v*Mathf.PI),z);
+            var stand = New("CourtyardLookingGlass", V(8.10f,CampGrade,4.76f));
+            stand.rotation = Quaternion.LookRotation(V(.86f,0,.51f));
+            var wood = M("SpringTimber");
+            var binding = M("CampBoundEdges");
+            const float width = .72f, bottom = .12f, top = 1.13f;
+            float mid = (top + bottom) * .5f;
+
+            Detail(stand,"Silver backing",V(0,mid,.008f),V(width,.999f,.029f),M("SpringSatinAlloy"));
+            foreach (int sign in new[] { -1, 1 })
+            {
+                float x = sign * (width*.5f+.014f);
+                Detail(stand,"Oak stile",V(x,top*.5f,0),V(.030f,top,.043f),wood);
+                CampTube(stand,V(x,.025f,.23f),V(x,.83f,.025f),.012f,binding);
+                CampTube(stand,V(x,.24f,.158f),V(x,.24f,.007f),.008f,binding);
             }
-            CampPart(chair,"Canvas sling",CampSurface(12,16,Sling,true),fabric);
-            foreach(int side in new[]{-1,1}){
-                float x=w*side;
-                CampTube(chair,V(x,.022f,.255f),V(x,.75f,-.284f),.012f,poles);
-                CampTube(chair,V(x,.022f,-.275f),V(x,.369f,.245f),.013f,poles);
-                CampTube(chair,V(x,.391f,.183f),V(x,.51f,.07f),.011f,poles);
-                Beam(chair,V(x,.507f,.181f),V(x,.512f,-.217f),.045f,.024f,M("SpringTimber"));
-                for(int i=0;i<8;i++)CampTube(chair,Sling(side<0?0:1,i/8f),Sling(side<0?0:1,(i+1)/8f),.009f,M("CampBoundEdges"));
-                foreach(float z in new[]{-.275f,.255f})Detail(chair,"Foot",V(x,.017f,z),V(.052f,.032f,.053f),M("Mat_MetalDark"));
-            }
-            CampTube(chair,V(-w,.37f,.246f),V(w,.37f,.246f),.011f,poles);
-            CampTube(chair,V(-w,.75f,-.285f),V(w,.75f,-.285f),.011f,poles);
-            BakeDetailGroup(chair);
-            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.vrchat.worlds/Samples/UdonExampleScene/Prefabs/VRCChair/VRCChair3.prefab");
-            var obj=UnityEngine.Object.Instantiate(prefab,chair);obj.name="Sit by the fire";
-            obj.transform.localRotation=Quaternion.identity;obj.transform.localPosition=V(0,.333f,-.035f);
-            obj.transform.Find("VRC_chair_udon").gameObject.SetActive(false);
-            obj.transform.Find("Exit").localPosition=V(-.55f,-.322f,.04f);
-            var hit=obj.GetComponent<BoxCollider>();hit.center=V(0,.075f,0);hit.size=V(.55f,.40f,.53f);
-            var udon=obj.GetComponent<UdonBehaviour>();udon.InteractionText="불멍 의자에 앉기";udon.proximity=1.65f;Record(udon);
+            foreach (float y in new[] { bottom-.011f, top+.012f })
+                Detail(stand,"Oak rail",V(0,y,0),V(width+.055f,.027f,.044f),wood);
+            BakeDetailGroup(stand);
+            var hit = stand.gameObject.AddComponent<BoxCollider>();
+            hit.center = V(0,top*.50f,.052f);
+            hit.size = V(width+.06f,top,.16f);
+
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.vrchat.worlds/Samples/UdonExampleScene/Prefabs/VRCMirror.prefab");
+            var view = UnityEngine.Object.Instantiate(source,stand);
+            view.name = "Campsite reflection";
+            view.transform.localPosition = V(0,mid,-.012f);
+            view.transform.localRotation = Quaternion.identity;
+            var size = view.GetComponent<MeshFilter>().sharedMesh.bounds.size;
+            view.transform.localScale = V(width/size.x,(top-bottom)/size.y,1);
+            foreach (var col in view.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(col);
+            MirrorMode(view,false,512,null);
+            var mirror = view.GetComponent<VRC.SDKBase.VRC_MirrorReflection>();
+            mirror.m_DisablePixelLights = true;
+            mirror.m_ReflectLayers = LayerMask.GetMask("Default","Environment","Interactive","Pickup","PickupNoEnvironment","Player","MirrorReflection","Walkthrough");
+            Record(mirror);
+            view.SetActive(false);
+            var area = New("CampMirrorRange",V(6.72f,CampGrade+1.52f,4.39f));
+            var zone = area.gameObject.AddComponent<BoxCollider>();
+            zone.isTrigger = true;
+            zone.size = V(3.58f,3.14f,4.92f);
+            var gate = area.gameObject.AddUdonSharpComponent<JejuCampMirror>();
+            gate.reflection = view;
+            Sync(gate);
+        }
+
+        static void TuneCampAudio(Transform fire)
+        {
+            var sound = fire.GetComponentInChildren<AudioSource>();
+            sound.volume = .52f;
+            sound.minDistance = .8f;
+            sound.maxDistance = 4.35f;
+            sound.spatialBlend = 1;
+            sound.spatialize = true;
+            sound.rolloffMode = AudioRolloffMode.Custom;
+            sound.SetCustomCurve(AudioSourceCurveType.CustomRolloff,AnimationCurve.EaseInOut(0,1,1,0));
+            var spatial = sound.GetComponent<VRC.SDK3.Components.VRCSpatialAudioSource>();
+            if (!spatial) spatial = sound.gameObject.AddComponent<VRC.SDK3.Components.VRCSpatialAudioSource>();
+            spatial.EnableSpatialization = true;
+            spatial.UseAudioSourceVolumeCurve = true;
+            spatial.Near = sound.minDistance;
+            spatial.Far = sound.maxDistance;
+            spatial.Gain = 0;
+            spatial.VolumetricRadius = .21f;
+            Record(sound);
+            Record(spatial);
         }
     }
 }
