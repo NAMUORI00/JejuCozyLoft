@@ -237,6 +237,7 @@ namespace JejuCozyLoft
         private float _natureVolumeScale = 0.60f;
 
         private float _tickTimer = 0f;
+        public bool IsHeavyCourtyardRain() { return _smoothRain >= .70f; }
         private float _smoothRain = 0f;
         private float _smoothSnow = 0f;
         private float _smoothOvercast = 0f;

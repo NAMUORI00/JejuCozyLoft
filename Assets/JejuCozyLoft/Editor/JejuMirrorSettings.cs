@@ -15,6 +15,85 @@ namespace JejuCozyLoft.Editor
 {
     public static partial class JejuGuestLayout
     {
+        static bool PlaceGlazingControls()
+        {
+            var panel = (RectTransform)T("VerandaWindow_MirrorUI_Canvas");
+            var frame = T("VerandaWindow_MirrorUI_Frame");
+            var plate = T("VerandaWindow_MirrorUI_Backplate");
+            var wall = T("Wall_Back_Left").GetComponent<Renderer>().bounds;
+            var post = T("Loft_Back_Post").GetComponent<Renderer>().bounds;
+            var spoolCover = T("Bambu_AMS_Lid").GetComponent<Renderer>().bounds;
+            var frameBounds = frame.GetComponent<Renderer>().bounds;
+            // Leave room to aim at the outer controls from either side of the desk.
+            var centre = new Vector3(post.max.x + frameBounds.extents.x + .13f,
+                spoolCover.max.y + frameBounds.extents.y + .15f, wall.max.z + frameBounds.extents.z);
+            bool changed = false;
+            void Align(Transform part, Vector3 current, Vector3 target)
+            {
+                var offset = target - current;
+                if (offset.sqrMagnitude < .00000001f) return;
+                part.position += offset;
+                Record(part);
+                changed = true;
+            }
+            Align(frame, frameBounds.center, centre);
+            var plateBounds = plate.GetComponent<Renderer>().bounds;
+            var plateCentre = centre + Vector3.forward * (frameBounds.extents.z + plateBounds.extents.z);
+            Align(plate, plateBounds.center, plateCentre);
+            Align(panel, panel.position, plateCentre + Vector3.forward * (plateBounds.extents.z + .003f));
+
+            var hit = panel.GetComponent<BoxCollider>();
+            float depth = .008f / Mathf.Abs(panel.lossyScale.z);
+            if (!hit || !hit.enabled || !hit.isTrigger ||
+                (hit.size - new Vector3(panel.rect.width, panel.rect.height, depth)).sqrMagnitude > .00001f ||
+                (hit.center - new Vector3(panel.rect.center.x, panel.rect.center.y, depth * .5f)).sqrMagnitude > .00001f)
+            {
+                FitTouchSurface(panel);
+                changed = true;
+            }
+            var vanity = T("VanityMirrorPanel");
+            Align(vanity, vanity.position, V(-4.80f, .984f, .543f));
+
+            // Face the north-window controls into the room, on a short arm fixed to the corner reveal.
+            var north = (RectTransform)T("RidgeCurtainMirrorSettings");
+            var angle = Quaternion.Euler(0, -38f, 0);
+            var corner = V(-1.229f, 6.34f, 1.426f);
+            Align(north, north.position, corner);
+            if (Quaternion.Angle(north.rotation, angle) > .01f)
+            {
+                north.rotation = angle;
+                Record(north);
+                changed = true;
+            }
+            if (!root.Find("NorthWindowTabletBack"))
+            {
+                var walnut = M("Mat_WalnutVeneer");
+                var plateCenter = corner + north.forward * .013f;
+                var back = Shape("NorthWindowTabletBack", plateCenter, V(.28f, .363f, .019f), walnut);
+                back.transform.rotation = angle;
+                var pier = V(-1.441f, corner.y, 1.615f);
+                var joint = plateCenter + north.forward * .010f;
+                var arm = Shape("NorthWindowTabletArm", (pier + joint) * .5f,
+                    V(.019f, .033f, Vector3.Distance(pier, joint)), M("Mat_MetalDark"));
+                arm.transform.rotation = Quaternion.LookRotation(pier - joint);
+                changed = true;
+            }
+
+            // Slider drives the vertical anchors to fill its travel rect at runtime.
+            foreach (var slider in root.gameObject.scene.GetRootGameObjects()
+                .SelectMany(go => go.GetComponentsInChildren<Slider>(true)).Where(s => s.name == "MirrorOpacity"))
+            {
+                var handle = slider.handleRect;
+                var travel = (RectTransform)handle.parent;
+                float delta = Mathf.Min(30f, travel.rect.height) - travel.rect.height;
+                if (Mathf.Approximately(handle.sizeDelta.y, delta)) continue;
+                handle.sizeDelta = new Vector2(handle.sizeDelta.x, delta);
+                Record(handle);
+                changed = true;
+            }
+            return changed;
+        }
+
         static bool FitMirrorControls(Scene scene)
         {
             var all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();

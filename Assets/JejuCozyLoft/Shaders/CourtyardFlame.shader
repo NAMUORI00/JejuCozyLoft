@@ -1,6 +1,7 @@
 Shader "Jeju/Courtyard Flame"
 {
-    Properties { _Tint ("Flame tint",Color)=(1,.82,.52,1) }
+    Properties { _Burn ("Burning intensity", Range(0,1)) = 1
+        _Tint ("Flame tint",Color)=(1,.82,.52,1) }
     SubShader {
         Tags { "RenderType"="Transparent" "Queue"="Transparent" "IgnoreProjector"="True" }
         Pass {
@@ -13,6 +14,7 @@ Shader "Jeju/Courtyard Flame"
             #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             fixed4 _Tint;
+            float _Burn;
             struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; fixed4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float phase:TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
             v2f vert(appdata v) {
@@ -23,6 +25,7 @@ Shader "Jeju/Courtyard Flame"
                 v.vertex.x+=h*h*.045*flutter+.032*wave;
                 v.vertex.z+=h*h*.032*cos(t*3.9+phase+h)+.017*sin(h*8+t*3.7+phase)*sin(h*2.9);
                 v.vertex.y+=h*h*.066*(sin(t*5.3+phase)+.28*sin(t*11.1+phase));
+                v.vertex.y=.375+(v.vertex.y-.375)*_Burn;
                 o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;o.phase=phase;return o;
             }
             fixed4 frag(v2f i):SV_Target {
@@ -32,6 +35,7 @@ Shader "Jeju/Courtyard Flame"
                 float heat=saturate(h+band+.13*lick);
                 float3 c=lerp(float3(1.52,.86,.21),float3(1.04,.12,.012),smoothstep(.05,.83,heat))*_Tint.rgb;
                 float a=(1-smoothstep(.40,1,h+.15*lick))*(.52+.13*sin(i.phase+_Time.y*5-h*7))*(.8+.2*lick);
+                a*=smoothstep(0,.36,_Burn)*lerp(.65,1,_Burn);
                 return float4(c*a,a);
             }
             ENDCG

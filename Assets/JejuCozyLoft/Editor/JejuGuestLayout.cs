@@ -61,6 +61,10 @@ public static partial class JejuGuestLayout
         changed |= FitAeronSuspension();
         changed |= FitPantryAppliances();
         changed |= FitHandShowerCradle();
+        changed |= FitHarborLaybys();
+        changed |= FitHearthEffects();
+        changed |= PlaceGlazingControls();
+        changed |= BalanceConnectedRoomLights();
         changed |= BindWorldPalette();
         changed |= FitFixtureNetworkIds();
         return changed;
