@@ -34,6 +34,10 @@ namespace JejuCozyLoft
         private Vector3[] route;
         private bool running;
         private float started, facing;
+        private int lastSample;
+        // The 64 bars on the rug follow the arrangement of LoafShuffle.
+        private const float Verse = 24f, Rise = 72f, Chorus = 104f, Bridge = 152f;
+        private const float SecondRise = 184f, Finale = 216f, Bow = 280f, LastBeat = 288f;
         private const float BeatLength=60f/128f;
 
         private long Now(){return Networking.GetNetworkDateTime().Ticks/10000000L;}
@@ -82,14 +86,21 @@ namespace JejuCozyLoft
             }
             actor.gameObject.SetActive(true);
             halo.gameObject.SetActive(false); credit.gameObject.SetActive(false);
-            started=Time.time; running=true; facing=0f;SetSite();
+            started=Time.unscaledTime; lastSample=0; running=true; facing=0f;SetSite();
             Pose(0f);score.Play();
         }
         private void Update()
         {
             if(!running)return;
-            float beat=(Time.time-started)/BeatLength;
-            if(beat>=44f){EndShow();return;}
+            // Follow the music on an audible source. A virtualized source still gets a timed exit.
+            int sample = score.timeSamples;
+            if (score.isPlaying && sample > lastSample)
+            {
+                started = Time.unscaledTime - sample / (float)score.clip.frequency;
+                lastSample = sample;
+            }
+            float beat = (Time.unscaledTime - started) / BeatLength;
+            if (beat >= LastBeat) { EndShow(); return; }
             Pose(beat);
         }
 
@@ -105,35 +116,69 @@ namespace JejuCozyLoft
             }
         }
 
-        private void StageLighting(float beat)
+        private float IntensityAt(float beat)
         {
-            float darkness=Mathf.Min(Mathf.SmoothStep(0,1,Mathf.InverseLerp(21,24,beat)),
-                                     1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(40.5f,44,beat)));
-            if(dimmer.activeSelf!=(darkness>.001f))dimmer.SetActive(darkness>.001f);
-            if(dimmer.activeSelf)projection.SetFloat("_Strength",darkness);
-            ChangeLights(beat>=23.8f && beat<41.2f);
-            bool lit=beat>=23.25f && beat<43f;
-            halo.gameObject.SetActive(lit);
-            if(!lit)return;
-            float build=Mathf.SmoothStep(0,1,Mathf.InverseLerp(24,37,beat));
-            float pulse=.5f+.5f*Mathf.Cos(beat*2f*Mathf.PI);
-            float fade=Mathf.Min(Mathf.Clamp01(beat-23.25f),Mathf.Clamp01((43f-beat)*.8f));
-            litFur.SetColor("_EmissionColor",Color.white*(.67f+.28f*build+.16f*pulse));
-            ink.SetFloat("_Draw",Mathf.Clamp01((beat-23.25f)/9f));ink.SetFloat("_Glow",fade*(.58f+.36f*build+.34f*pulse));
-            halo.localScale=Vector3.one*(.88f+build*.32f+.02f*pulse);
-            halo.rotation=Quaternion.Euler(0,(beat-24)*16f+build*64f,0);
-            for(int i=0;i<danceLights.Length;i++){
-                var lamp=danceLights[i];
-                lamp.intensity=fade*(1.5f+build*2.0f+pulse*.9f);
-                var aim=route[6]+new Vector3(.28f*Mathf.Cos(beat*.81f+i),.20f,.22f*Mathf.Sin(beat*.81f+i));
-                lamp.transform.rotation=Quaternion.LookRotation(aim-lamp.transform.position);
-            }
-            bool bow=beat>=39f && beat<42.75f;credit.gameObject.SetActive(bow);
-            if(bow)credit.rotation=Quaternion.Euler(0,facing+180f,0);
+            if (beat < Rise) return Mathf.SmoothStep(.28f, .45f, Mathf.InverseLerp(Verse, Rise, beat));
+            if (beat < Chorus) return Mathf.SmoothStep(.45f, .85f, Mathf.InverseLerp(Rise, Chorus, beat));
+            if (beat < Bridge) return .85f;
+            if (beat < SecondRise) return Mathf.Lerp(.85f, .25f, Mathf.InverseLerp(Bridge, Bridge + 4f, beat));
+            if (beat < Finale) return Mathf.SmoothStep(.25f, 1f, Mathf.InverseLerp(SecondRise, Finale, beat));
+            return 1f;
         }
+
+        private void StageLighting(float beat, float energy)
+        {
+            float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(21f, Verse, beat));
+            float tail = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Bow + 1f, LastBeat, beat));
+            float darkness = rise * tail;
+            if (dimmer.activeSelf != (darkness > .001f)) dimmer.SetActive(darkness > .001f);
+            if (dimmer.activeSelf) projection.SetFloat("_Strength", darkness);
+            ChangeLights(beat >= Verse - .2f && beat < LastBeat - 2f);
+            bool lit = beat >= Verse - .75f && beat < LastBeat - .25f;
+            if (halo.gameObject.activeSelf != lit) halo.gameObject.SetActive(lit);
+            if (!lit) return;
+
+            float pulse = .5f + .5f * Mathf.Cos(beat * 2f * Mathf.PI);
+            float fade = Mathf.Clamp01(beat - Verse + .75f) * tail;
+            float draw = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Verse - .75f, Verse + 12f, beat));
+            if (beat >= Bridge && beat < Finale)
+                draw = 1f - .78f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Bridge, Bridge + 8f, beat))
+                               * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(SecondRise, Finale, beat)));
+            litFur.SetColor("_EmissionColor", Color.white * (.66f + (.26f * energy + .14f * pulse) * fade));
+            ink.SetFloat("_Draw", draw);
+            ink.SetFloat("_Glow", fade * (.40f + .49f * energy + .27f * pulse));
+            halo.localScale = Vector3.one * (.85f + .31f * energy + .019f * pulse);
+            halo.rotation = Quaternion.Euler(0, (beat - Verse) * 13.5f + energy * 22f, 0);
+            float gold = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Finale - 4f, Finale + 4f, beat));
+            for (int i = 0; i < danceLights.Length; i++)
+            {
+                var lamp = danceLights[i];
+                Color baseColor = i == 0 ? new Color(.14f,.84f,1f) : new Color(1f,.24f,.68f);
+                Color peakColor = i == 0 ? new Color(.38f,.43f,1f) : new Color(1f,.68f,.25f);
+                lamp.color = Color.Lerp(baseColor, peakColor, gold);
+                lamp.intensity = fade * (1.35f + energy * 2.1f + pulse * .76f);
+                var aim = route[6] + new Vector3(.29f * Mathf.Cos(beat * .64f + i), .20f, .23f * Mathf.Sin(beat * .64f + i));
+                lamp.transform.rotation = Quaternion.LookRotation(aim - lamp.transform.position);
+            }
+            bool showCredit = beat >= Bow && beat < LastBeat - 1.25f;
+            if (credit.gameObject.activeSelf != showCredit) credit.gameObject.SetActive(showCredit);
+            if (showCredit) credit.rotation = Quaternion.Euler(0, facing + 180f, 0);
+        }
+
+        private int TurnsInBar(float beat, int bar)
+        {
+            if (beat < Rise) return bar % 4 == 2 ? 1 : 0;
+            if (beat < Chorus) return bar % 2;
+            if (beat < Bridge) return bar % 2 == 0 ? 2 : 1;
+            if (beat < SecondRise) return bar % 8 == 7 ? 1 : 0;
+            if (beat < Finale) return bar % 4 == 3 ? 2 : bar % 2;
+            return bar % 4 == 3 ? 1 : 2;
+        }
+
         private void Pose(float beat)
         {
             Vector3 p=route[0];
+            float morph = 0f, energy = IntensityAt(beat);
             float yaw=0f,roll=0f,lift=0f,scale=1f,squash=1f;
             if(beat<4f)
             {
@@ -175,24 +220,35 @@ namespace JejuCozyLoft
                         facing=Mathf.MoveTowardsAngle(facing,Mathf.Atan2(toward.x,toward.z)*Mathf.Rad2Deg,Time.deltaTime*200f);
                 }
                 yaw=facing;
-                if(beat>=24f && beat<40f)
+                if (beat >= Verse && beat < Bow)
                 {
-                    float bar=(beat-24f)/4f, phrase=(bar-Mathf.Floor(bar))*4f;
-                    float spin=Mathf.SmoothStep(0,1,Mathf.Clamp01(phrase/2.86f));
-                    yaw+=((int)bar%2==0?1f:-1f)*720f*spin;
-                    float jump=Mathf.Max(0,Mathf.Sin(phrase*2f*Mathf.PI));
-                    lift=phrase<2.86f?.053f*jump:0f;
-                    squash=1f-.082f*jump;roll=phrase<2.86f?8f*Mathf.Sin(phrase*Mathf.PI):0f;
+                    int bar = Mathf.FloorToInt((beat - Verse) / 4f);
+                    float phase = Mathf.Repeat(beat - Verse, 4f);
+                    float direction = bar % 2 == 0 ? 1f : -1f;
+                    int turns = TurnsInBar(beat, bar);
+                    // Every spun phrase returns to a front-facing still pose on the last beat.
+                    float spin = Mathf.SmoothStep(0, 1, Mathf.Clamp01(phase / 2.86f));
+                    yaw += direction * 360f * turns * spin;
+                    float move = Mathf.Min(Mathf.Clamp01(phase * 5f), Mathf.Clamp01((2.86f - phase) * 5f));
+                    float bounce = move * (.5f - .5f * Mathf.Cos(phase * 2f * Mathf.PI));
+                    float sway = move * Mathf.Sin(phase * Mathf.PI);
+                    morph = turns > 0 ? move : .35f * bounce;
+                    roll = direction * sway * (3.5f + 4f * energy);
+                    lift = bounce * (.014f + .045f * energy);
+                    squash = 1f - bounce * (.03f + .045f * energy);
+                    p += Quaternion.Euler(0, facing, 0) * Vector3.right * (direction * sway * (.028f + .040f * energy));
                 }
-                if(beat>40f){roll=8f*Mathf.Sin(Mathf.Min(1,(beat-40f)*.5f)*Mathf.PI);scale=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(42f,44f,beat));}
+                if (beat >= Bow)
+                {
+                    roll = 9f * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(Bow, Bow + 3f, beat));
+                    scale = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Bow + 3.5f, LastBeat, beat));
+                }
             }
             actor.position=p+Vector3.up*lift;
             tabby.localScale=new Vector3(scale*(2f-squash),scale*squash,scale);
             tabby.rotation=Quaternion.Euler(0,yaw,roll);
-            float phrasePhase=Mathf.Repeat(beat-24f,4f);
-            float morph=beat>=24f && beat<40f ? Mathf.Min(Mathf.Clamp01(phrasePhase*5f),Mathf.Clamp01((2.86f-phrasePhase)*5f)) : 0f;
             skin.SetBlendShapeWeight(0,morph*100f);
-            StageLighting(beat);
+            StageLighting(beat, energy);
         }
 
         private void EndShow()
