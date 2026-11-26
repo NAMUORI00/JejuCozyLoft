@@ -37,6 +37,13 @@ public static partial class JejuGuestLayout
         changed |= AlignSportageAxles();
         changed |= FitEntryApproach();
         changed |= FitCourtyardCamp();
+        changed |= FitCampAccess();
+        changed |= FitCampPortraitMirror();
+        changed |= FitServerSupplies();
+        changed |= FitDeviceClocks();
+        changed |= FitRidgeFabricGrabs();
+        changed |= RestWindowCushions();
+        changed |= ClearHerbalShop();
         changed |= FitWeatherFronts();
         changed |= PlaceStylerKeepsake();
         changed |= BindWorldPalette();

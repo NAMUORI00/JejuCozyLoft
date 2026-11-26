@@ -356,22 +356,30 @@ namespace JejuCozyLoft
 
         public Transform wallHourHand, wallMinuteHand, wallSecondHand;
         public Text computerClock;
+        public Text[] additionalDeviceClocks;
         private int lastRealSecond = -1;
-        private int lastRealMinute = -1;
+        private int lastRealMinute = -1; // minute of day in UTC+9
 
         private void UpdateRealClocks()
         {
             DateTime utc = Networking.GetNetworkDateTime();
             if (utc.Year < 2000) utc = DateTime.UtcNow;
             DateTime local = utc.AddHours(9);
-            if (local.Second == lastRealSecond && local.Minute == lastRealMinute) return;
+            int minuteOfDay = local.Hour * 60 + local.Minute;
+            if (local.Second == lastRealSecond && minuteOfDay == lastRealMinute) return;
             lastRealSecond = local.Second;
             float minutes = local.Minute + local.Second / 60f;
             if (wallHourHand != null) wallHourHand.localRotation = Quaternion.Euler(0,0,-30f*(local.Hour%12 + minutes/60f));
             if (wallMinuteHand != null) wallMinuteHand.localRotation = Quaternion.Euler(0,0,-6f*minutes);
             if (wallSecondHand != null) wallSecondHand.localRotation = Quaternion.Euler(0,0,-6f*local.Second);
-            if (computerClock != null && lastRealMinute != local.Minute) computerClock.text = local.ToString("HH:mm");
-            lastRealMinute = local.Minute;
+            if (lastRealMinute != minuteOfDay) {
+                string display = local.ToString("HH:mm");
+                if (computerClock != null) computerClock.text = display;
+                if (additionalDeviceClocks != null)
+                    for (int i = 0; i < additionalDeviceClocks.Length; i++)
+                        if (additionalDeviceClocks[i] != null) additionalDeviceClocks[i].text = display;
+                lastRealMinute = minuteOfDay;
+            }
         }
 
         private bool OwnEnvironment(string action)

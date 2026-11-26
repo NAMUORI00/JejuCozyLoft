@@ -6,6 +6,21 @@ namespace JejuCozyLoft.Editor
 {
     public static partial class JejuGuestLayout
     {
+        static void SupplyFlex(string id,float radius,params Vector3[] knots) {
+            var path=new List<Vector3>{knots[0]};
+            // Round each change of direction without overshooting the appliance and plug endpoints.
+            for(int i=1;i<knots.Length-1;i++){
+                var start=Vector3.Lerp(knots[i],knots[i-1],.24f);
+                var end=Vector3.Lerp(knots[i],knots[i+1],.24f);
+                for(int j=0;j<=5;j++){
+                    float t=j/5f;
+                    path.Add(Vector3.Lerp(Vector3.Lerp(start,knots[i],t),Vector3.Lerp(knots[i],end,t),t));
+                }
+            }
+            path.Add(knots[knots.Length-1]);
+            RailTube(id,path.ToArray(),radius,M("Mat_ObsidianBlack"));
+        }
+
         static bool FitDeskPower()
         {
             if (root.Find("PCSupplyFlex")) return false;
@@ -15,26 +30,12 @@ namespace JejuCozyLoft.Editor
                 var b=T(id).GetComponent<Renderer>().bounds;
                 return V(b.center.x,b.max.y-.002f,b.center.z);
             }
-            void Flex(string id,float radius,params Vector3[] knots) {
-                var path=new List<Vector3>{knots[0]};
-                // Round each change of direction without overshooting the appliance and plug endpoints.
-                for(int i=1;i<knots.Length-1;i++){
-                    var start=Vector3.Lerp(knots[i],knots[i-1],.24f);
-                    var end=Vector3.Lerp(knots[i],knots[i+1],.24f);
-                    for(int j=0;j<=5;j++){
-                        float t=j/5f;
-                        path.Add(Vector3.Lerp(Vector3.Lerp(start,knots[i],t),Vector3.Lerp(knots[i],end,t),t));
-                    }
-                }
-                path.Add(knots[knots.Length-1]);
-                RailTube(id,path.ToArray(),radius,jacket);
-            }
             var rear=T("PC_Chassis_Rear").GetComponent<Renderer>().bounds;
             var inlet=V(rear.max.x,.112f,-2.395f);
             Shape("PSUMainsConnector",inlet+Vector3.right*.011f,V(.036f,.026f,.034f),jacket);
             Hide(T("Elec_Cord_PSUToStrip"));
             Hide(T("Elec_Cord_MonitorsToStrip"));
-            Flex("PCSupplyFlex",.0047f,inlet+Vector3.right*.021f,V(4.47f,.109f,-2.395f),
+            SupplyFlex("PCSupplyFlex",.0047f,inlet+Vector3.right*.021f,V(4.47f,.109f,-2.395f),
                 V(4.488f,.047f,-2.355f),V(4.484f,.037f,-2.232f),V(4.444f,.095f,-2.176f),Top("Elec_PowerStrip_PC6_PlugHead_1"));
             var hole=Center("Desk_CableGrommet_Slot");
             for(int i=0;i<2;i++){
@@ -42,7 +43,7 @@ namespace JejuCozyLoft.Editor
                 var port=V(bezel.max.x-.008f,bezel.center.y-.050f,bezel.center.z);
                 var pass=hole+Vector3.forward*(i==0?-.008f:.008f);
                 var plug=Top("Elec_PowerStrip_PC6_PlugHead_"+(i==0?3:2));
-                Flex(i==0?"MainMonitorFlex":"PortraitMonitorFlex",.0036f,port,port+Vector3.right*.026f,
+                SupplyFlex(i==0?"MainMonitorFlex":"PortraitMonitorFlex",.0036f,port,port+Vector3.right*.026f,
                     V(4.50f,.783f,port.z),pass+Vector3.up*.011f,pass+Vector3.down*.062f,
                     V(4.511f,.46f,pass.z),V(4.503f,.152f,plug.z-.02f),plug+V(.025f,.030f,0),plug);
             }
@@ -54,7 +55,7 @@ namespace JejuCozyLoft.Editor
             var grommet=Center("Workbench_GrommetHole_R");
             var wall=Center("Elec_Outlet_WBR_Plug_0");
             Hide(T("Elec_Cord_BambuToWall"));
-            Flex("PrinterSupplyFlex",.0048f,socket+Vector3.back*.022f,V(1.40f,.792f,-2.688f),
+            SupplyFlex("PrinterSupplyFlex",.0048f,socket+Vector3.back*.022f,V(1.40f,.792f,-2.688f),
                 V(1.56f,.770f,-2.68f),grommet+Vector3.up*.004f,grommet+Vector3.down*.065f,
                 V(1.64f,.53f,-2.681f),V(1.708f,.411f,-2.695f),wall+Vector3.forward*.015f);
             foreach(var name in new[]{"Elec_Outlet_WBR_Plug_1","Elec_Outlet_PCWall_Plug_1","Elec_PowerStrip_PC6_PlugHead_0","Elec_PowerStrip_PC6_PlugHead_4"}) Hide(T(name));

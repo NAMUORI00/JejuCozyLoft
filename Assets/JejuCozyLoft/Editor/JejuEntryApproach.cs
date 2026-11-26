@@ -9,13 +9,23 @@ namespace JejuCozyLoft.Editor
     {
         static bool PlaceStylerKeepsake()
         {
-            if(root.Find("StylerKeepsake"))return false;
+            var frame = root.Find("StylerKeepsake");
+            var scale = Vector3.one * 1.15f;
+            if (frame) {
+                if (frame.localScale == scale) return false;
+                frame.localScale = scale;
+                Record(frame);
+                return true;
+            }
             var cabinet=T("StylerCollision").GetComponent<BoxCollider>();
             // Sheet metal top of the case sits five millimetres above the old collision box.
             var cap=cabinet.bounds.max.y+.005f;
             var anchor=V(cabinet.bounds.max.x-.087f,cap,cabinet.bounds.min.z+.101f);
             FitStandingPicture("StylerKeepsake","SkylightKeepsake","SkylightKeepsakePrint",
                 anchor,Quaternion.Euler(0,109,0),.128f,.005f);
+            frame = root.Find("StylerKeepsake");
+            frame.localScale = scale;
+            Record(frame);
             var shader=Shader.Find("Jeju/Shelf Keepsake");
             foreach(var renderer in root.Find("StylerKeepsake").GetComponentsInChildren<MeshRenderer>()){
                 var src=renderer.sharedMaterial;
