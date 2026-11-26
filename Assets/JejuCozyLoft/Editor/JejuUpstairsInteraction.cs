@@ -44,10 +44,6 @@ namespace JejuCozyLoft.Editor
             Record(boundary.gameObject);
             var television = T("HideoutTelevision");
             var controls = television.Find("ScreenUI");
-            // A fixed touch console remains exposed when the TV surface is used as a mirror.
-            controls.position = V(-1.379f, 6.57f, 1.046f);
-            controls.localScale *= .76f;
-            Record(controls);
             var panel = (RectTransform)controls.Find("Canvas");
             FitTouchSurface(panel);
             var backing = Shape("RidgeMediaConsoleBacking", V(-1.416f, 6.57f, 1.046f),

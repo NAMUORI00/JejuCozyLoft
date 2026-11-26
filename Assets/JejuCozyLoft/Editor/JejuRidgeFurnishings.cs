@@ -90,9 +90,6 @@ namespace JejuCozyLoft.Editor
             var console=T("RidgeMediaConsoleBacking");
             console.position=V(-1.428f,6.536f,.774f);
             console.localScale=V(.064f,.374f,.647f);Record(console);
-            var controls=T("HideoutTelevision").Find("ScreenUI");
-            controls.position=V(-1.394f,6.536f,.774f);controls.localScale*=.669f;Record(controls);
-            FitTouchSurface((RectTransform)controls.Find("Canvas"));
 
             foreach (string end in new[]{"West", "East", "South", "North"}) {
                 bool lateral = end == "West" || end == "East";

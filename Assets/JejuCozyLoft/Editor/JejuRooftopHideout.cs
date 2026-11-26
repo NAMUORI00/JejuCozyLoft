@@ -256,9 +256,7 @@ namespace JejuCozyLoft.Editor
             var livingUI=living.Find("ScreenUI");
             var asset=AssetDatabase.LoadAssetAtPath<GameObject>(PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(livingUI));
             var controls=((GameObject)PrefabUtility.InstantiatePrefab(asset,unit)).transform;
-            var ratio=width/livingSurface.bounds.size.x;
-            controls.localScale=livingUI.lossyScale*ratio;
-            controls.localPosition=screen.localPosition+Vector3.back*.002f;
+            MatchTelevisionControls(living,unit);
             foreach(var ui in controls.GetComponentsInChildren<Yamadev.YamaStream.UI.UIController>(true))Connect(ui);
 
             var livingViews=new[]{main.tvWideLQ,main.tvWideHQ,main.tvWideTransparent};
