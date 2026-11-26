@@ -34,7 +34,7 @@ Material:
     - _Cutoff: 0.29
     - _LeafDensity: 1
     - _NormalUpBlend: 0.3
-    - _RainIntensity: 0.23578641
+    - _RainIntensity: 0.0000000030671365
     - _RootOcclusion: 0.28
     - _Smoothness: 0.28
     - _SnowAmount: 0
@@ -43,15 +43,16 @@ Material:
     - _SubsurfaceDistortion: 0.32
     - _SubsurfacePower: 4
     - _SubsurfaceStrength: 1.15
-    - _Wetness: 0.2845092
+    - _Wetness: 0.000000004682847
     - _WindFlutter: 0.016
     - _WindGustScale: 0.16
     - _WindSpeed: 1
     - _WindStrength: 0.075
     - _WindUVMask: 0
     m_Colors:
-    - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _SkyTint: {r: 0.5711147, g: 0.38516286, b: 0.30096418, a: 0.95424473}
+    - _Color: {r: 1.045, g: 0.99, b: 0.935, a: 1}
+    - _CrownGust: {r: 0, g: 0, b: 0, a: 0}
+    - _SkyTint: {r: 0.08500003, g: 0.13599983, b: 0.25499904, a: 0.84999734}
     - _SnowColor: {r: 0.9, g: 0.93, b: 0.98, a: 1}
     - _SubsurfaceColor: {r: 0.72, g: 0.88, b: 0.34, a: 1}
     - _WindDirection: {r: 0.86, g: 0, b: 0.51, a: 0}

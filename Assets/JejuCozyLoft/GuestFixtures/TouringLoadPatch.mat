@@ -72,16 +72,16 @@ Material:
     - _Mode: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.02
-    - _RainIntensity: 0
+    - _RainIntensity: 0.0000000030671365
     - _SmoothnessTextureChannel: 0
     - _SnowAmount: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _UVSec: 0
-    - _Wetness: 0
+    - _Wetness: 0.000000004682847
     - _ZWrite: 1
     m_Colors:
-    - _Color: {r: 0.36, g: 0.39, b: 0.26, a: 1}
+    - _Color: {r: 0.37619996, g: 0.38609996, b: 0.24309996, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _SkyTint: {r: 0.29999998, g: 0.29999998, b: 0.29999998, a: 1}
+    - _SkyTint: {r: 0.08500003, g: 0.13599983, b: 0.25499904, a: 0.84999734}
   m_BuildTextureStacks: []

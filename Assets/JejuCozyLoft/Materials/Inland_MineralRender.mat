@@ -45,16 +45,17 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AlpineSnow: 0
     - _Glazing: 0
     - _LavaStone: 0
     - _MineralFacade: 1
     - _Mountain: 0
-    - _RainIntensity: 0.23495293
+    - _RainIntensity: 0.0000000030671365
     - _ScannedField: 0
     - _SnowAmount: 0
-    - _Wetness: 0.28441533
+    - _Wetness: 0.000000004682847
     m_Colors:
-    - _Color: {r: 0.94, g: 0.94, b: 0.9, a: 1}
+    - _Color: {r: 0.9823, g: 0.9306, b: 0.8415, a: 1}
     - _Pane: {r: 0, g: 1, b: 0, a: 0}
-    - _SkyTint: {r: 0.57090384, g: 0.38561198, b: 0.301783, a: 0.9542447}
+    - _SkyTint: {r: 0.08500003, g: 0.13599983, b: 0.25499904, a: 0.84999734}
   m_BuildTextureStacks: []

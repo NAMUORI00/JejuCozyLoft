@@ -70,7 +70,7 @@ Material:
     - _GlossyReflections: 1
     - _Metallic: 0
     - _Mode: 0
-    - _Night: 0.4843172
+    - _Night: 1
     - _OcclusionStrength: 1
     - _Parallax: 0.02
     - _Shade: 0.63
@@ -80,6 +80,6 @@ Material:
     - _UVSec: 0
     - _ZWrite: 1
     m_Colors:
-    - _Color: {r: 0.21999997, g: 0.28999996, b: 0.31999996, a: 1}
-    - _EmissionColor: {r: 0.18461159, g: 0.14892064, b: 0.11807564, a: 1.2615314}
+    - _Color: {r: 0.22989993, g: 0.28709993, b: 0.2991999, a: 1}
+    - _EmissionColor: {r: 0.3322, g: 0.24360001, b: 0.16820002, a: 1.54}
   m_BuildTextureStacks: []

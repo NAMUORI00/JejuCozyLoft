@@ -27,6 +27,6 @@ Material:
     m_Floats:
     - _Shaft: 1
     m_Colors:
-    - _MistTint: {r: 0.56, g: 0.63, b: 0.69, a: 1}
-    - _Weather: {r: 0, g: 1, b: 0, a: 0}
+    - _MistTint: {r: 0.5094618, g: 0.45957014, b: 0.43496194, a: 0.90250003}
+    - _Weather: {r: 0.0014291275, g: -0.98991674, b: -0.14165053, a: 0}
   m_BuildTextureStacks: []

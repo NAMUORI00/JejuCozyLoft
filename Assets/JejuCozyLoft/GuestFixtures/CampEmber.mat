@@ -11,8 +11,7 @@ Material:
   m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords:
-  - _EMISSION
+  m_ValidKeywords: []
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -79,6 +78,6 @@ Material:
     - _UVSec: 0
     - _ZWrite: 1
     m_Colors:
-    - _Color: {r: 0.48, g: 0.118, b: 0.015, a: 1}
+    - _Color: {r: 0.5015999, g: 0.11681998, b: 0.014025, a: 1}
     - _EmissionColor: {r: 0.86, g: 0.12, b: 0.018, a: 1}
   m_BuildTextureStacks: []

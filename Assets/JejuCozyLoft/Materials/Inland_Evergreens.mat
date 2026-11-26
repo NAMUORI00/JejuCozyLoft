@@ -29,9 +29,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _RainIntensity: 0.97505915
+    - _RainIntensity: 0.0000000030671365
     - _SnowAmount: 0
-    - _Wetness: 1
+    - _Wetness: 0.000000004682847
     m_Colors:
-    - _SkyTint: {r: 0.20621946, g: 0.24921632, b: 0.30903783, a: 1.1362545}
+    - _SkyTint: {r: 0.08500003, g: 0.13599983, b: 0.25499904, a: 0.84999734}
   m_BuildTextureStacks: []

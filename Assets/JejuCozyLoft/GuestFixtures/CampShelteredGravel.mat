@@ -42,13 +42,13 @@ Material:
     m_Ints: []
     m_Floats:
     - _Meters: 2
-    - _RainIntensity: 0.23495293
+    - _RainIntensity: 0.0000000030671365
     - _Relief: 0.8
     - _SnowAmount: 0
     - _Vegetation: 0
-    - _Wetness: 0.28441533
+    - _Wetness: 0.000000004682847
     m_Colors:
-    - _Color: {r: 0.65, g: 0.66, b: 0.63, a: 1}
+    - _Color: {r: 0.67924994, g: 0.65339994, b: 0.58905, a: 1}
     - _DryFootprint: {r: 6.89, g: 3.07, b: 1.19, a: 1.14}
-    - _SkyTint: {r: 0.57090384, g: 0.38561198, b: 0.301783, a: 0.9542447}
+    - _SkyTint: {r: 0.08500003, g: 0.13599983, b: 0.25499904, a: 0.84999734}
   m_BuildTextureStacks: []
