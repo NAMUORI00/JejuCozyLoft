@@ -10,7 +10,7 @@ namespace JejuCozyLoft
     {
         public GameObject burning;
         public AudioSource crackle;
-        [UdonSynced] private bool lit = true;
+        [UdonSynced] private bool lit;
         private void Start() { ApplyFire(); }
 
         public override void Interact()

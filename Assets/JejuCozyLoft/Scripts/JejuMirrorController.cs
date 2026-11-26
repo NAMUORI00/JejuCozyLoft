@@ -74,6 +74,37 @@ namespace JejuCozyLoft
         public Renderer[] adjustableViews;
         public bool proximityMenu;
         public bool separateWallMenus;
+        // The main controller gates rendering locally. Menu objects retain their chosen mode
+        // while another eligible mirror is closer, including the linked living-room and attic pair.
+        public Renderer[] localReflectionSurfaces;
+        private Renderer renderedMirror;
+        private float nextMirrorChoice;
+        private void LateUpdate()
+        {
+            if (localReflectionSurfaces == null || localReflectionSurfaces.Length == 0 ||
+                Time.unscaledTime < nextMirrorChoice) return;
+            nextMirrorChoice = Time.unscaledTime + .09f;
+            var player = VRC.SDKBase.Networking.LocalPlayer;
+            if (!VRC.SDKBase.Utilities.IsValid(player)) return;
+            var head = player.GetTrackingData(VRC.SDKBase.VRCPlayerApi.TrackingDataType.Head).position;
+            Renderer nearest = null;
+            float closest = float.MaxValue;
+            for (int i = 0; i < localReflectionSurfaces.Length; i++)
+            {
+                var surface = localReflectionSurfaces[i];
+                if (!surface.gameObject.activeInHierarchy) continue;
+                var box = surface.bounds;
+                if (Vector3.Dot(head - box.center, surface.transform.forward) > .01f) continue;
+                float distance = (head - box.ClosestPoint(head)).sqrMagnitude;
+                if (distance >= closest) continue;
+                closest = distance;
+                nearest = surface;
+            }
+            if (nearest == renderedMirror) return;
+            if (renderedMirror != null) renderedMirror.enabled = false;
+            renderedMirror = nearest;
+            if (nearest != null) nearest.enabled = true;
+        }
         private int preferredMode = 2;
         private bool inRange;
         private void SelectPhysicalMode(int mode)

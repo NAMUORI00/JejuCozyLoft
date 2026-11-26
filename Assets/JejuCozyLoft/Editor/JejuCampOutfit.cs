@@ -34,7 +34,6 @@ namespace JejuCozyLoft.Editor
             var weather=original.Select(t=>t ? t.GetComponent<JejuTimeWeatherController>() : null).First(w=>w);
             weather.interiorLights=weather.interiorLights.Where(l=>l).Append(light).ToArray();
             weather.hanjiGlowMaterials=weather.hanjiGlowMaterials.Where(m=>m).Append(amber).Distinct().ToArray();
-            AddCampSeats(kit);
             WeatherproofCamp(kit,weather,fly,patch);
             Sync(weather);
         }
@@ -155,28 +154,6 @@ namespace JejuCozyLoft.Editor
             }
             for(int i=0;i<18;i++) CampTube(kit,Cable(i/18f),Cable((i+1)/18f),.0023f,trim);
             return foot+Vector3.up*.112f;
-        }
-
-        static void AddCampSeats(Transform kit)
-        {
-            foreach(float x in new[]{-.54f,.26f})
-            {
-                var seat=New(x<0?"Left floor cushion":"Right floor cushion",kit.TransformPoint(V(x,.118f,.30f)),kit);
-                var station=seat.gameObject.AddComponent<VRC.SDK3.Components.VRCStation>();
-                station.seated=true;
-                station.PlayerMobility=VRC.SDKBase.VRCStation.Mobility.Immobilize;
-                station.stationEnterPlayerLocation=New("Seat",seat.position,seat);
-                station.stationExitPlayerLocation=New("Exit",kit.TransformPoint(V(x,.02f,1.53f)),seat);
-                var box=seat.gameObject.AddComponent<BoxCollider>();
-                box.center=V(0,.065f,0);box.size=V(.61f,.17f,.52f);box.isTrigger=true;
-                var use=seat.gameObject.AddUdonSharpComponent<JejuCampFloorSeat>();
-                use.station=station;use.seatAnchor=station.stationEnterPlayerLocation;
-                use.eyeClearance=x<0?.68f:.75f;
-                Sync(use);
-                var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(use);
-                backing.InteractionText="방석에 앉아 불멍하기";backing.proximity=1.70f;
-                Record(backing);
-            }
         }
 
         static void WeatherproofCamp(Transform kit,JejuTimeWeatherController weather,Material fly,Material patch)

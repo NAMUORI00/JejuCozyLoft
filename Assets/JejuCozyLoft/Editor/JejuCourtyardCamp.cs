@@ -145,15 +145,9 @@ namespace JejuCozyLoft.Editor
             var webbing = Surface("TouringOchreWebbing",new Color(.71f,.47f,.19f),.20f);
             float sill = T("KitchenCourtInteriorSill").GetComponent<Renderer>().bounds.min.y;
             float height = Mathf.Min(1.19f, sill - CampGrade - .17f);
-            var collision = new List<CombineInstance>();
-
             void Panel(string name, int nx, int nz, Func<float,float,Vector3> map, Material material)
             {
                 CampPart(tent, name, CampSurface(nx, nz, map, true), material);
-            }
-            void Hull(int nx, int nz, Func<float,float,Vector3> map)
-            {
-                collision.Add(new CombineInstance { mesh = CampSurface(nx,nz,map,true), transform = Matrix4x4.identity });
             }
             // Sweep a continuous cross-section so curved poles, seams and hems turn smoothly.
             void Cord(string name, Func<float,Vector3> path, int steps, float radius, Material material)
@@ -386,15 +380,7 @@ namespace JejuCozyLoft.Editor
             }
             Detail(tent,"Bound groundsheet",V(0,.022f,-.098f),V(2.16f,.024f,1.74f),binding);
             Detail(tent,"Woven floor rug",V(0,.042f,-.11f),V(1.96f,.014f,1.54f),M("RidgeFlatweave"));
-            // An avatar capsule can walk through the whole front opening. Only the sewn sides and back stop movement.
-            foreach(int side in new[]{-1,1})
-                Hull(1,1,(u,v)=>V(side*1.09f,.98f*v-.04f,Mathf.Lerp(-.94f,.68f,u)));
-            Hull(1,1,(u,v)=>V(Mathf.Lerp(-1.09f,1.09f,u),.98f*v-.04f,-.94f));
             BakeDetailGroup(tent);
-            var colliderMesh = new Mesh();
-            colliderMesh.CombineMeshes(collision.ToArray(),true,false);
-            foreach (var piece in collision) UnityEngine.Object.DestroyImmediate(piece.mesh);
-            tent.gameObject.AddComponent<MeshCollider>().sharedMesh = SaveBlockMesh(colliderMesh,"CourtCanvasShelterCollision");
             tent.name = "CourtTouringDome";
             OutfitCamp(tent, fly, loadPatch);
         }
@@ -488,7 +474,7 @@ namespace JejuCozyLoft.Editor
             sound.clip=AssetDatabase.LoadAssetAtPath<AudioClip>(F+"CourtFireCrackle.wav");sound.loop=true;sound.playOnAwake=false;
             sound.spatialBlend=1;sound.volume=.42f;sound.minDistance=.7f;sound.maxDistance=4.1f;sound.rolloffMode=AudioRolloffMode.Linear;sound.dopplerLevel=0;
             var col=fire.gameObject.AddComponent<CapsuleCollider>();col.radius=.35f;col.height=.71f;col.center=V(0,.36f,0);
-            var toggle=fire.gameObject.AddUdonSharpComponent<JejuCourtyardFire>();toggle.burning=burning.gameObject;toggle.crackle=sound;toggle.InteractionText="장작불 끄기";Sync(toggle);
+            var toggle=fire.gameObject.AddUdonSharpComponent<JejuCourtyardFire>();toggle.burning=burning.gameObject;toggle.crackle=sound;burning.gameObject.SetActive(false);toggle.InteractionText="장작불 켜기";Sync(toggle);
             var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(toggle);backing.proximity=2.1f;Record(backing);
         }
 

@@ -52,6 +52,103 @@ namespace JejuCozyLoft.Editor
             return true;
         }
 
+        static bool FitRidgeCurtainReveals()
+        {
+            if (root.Find("RidgeWestTrackNorth")) return false;
+            var cloth = Object.Instantiate(T("RidgeEastCurtain0").GetComponent<MeshFilter>().sharedMesh);
+            var vertices = cloth.vertices;
+            var bounds = cloth.bounds;
+            // Finish both selvages on the track centreline so the two curtains can meet edge to edge.
+            for (int i = 0; i < vertices.Length; i++) {
+                var v = vertices[i];
+                float edge = Mathf.Min(v.x - bounds.min.x, bounds.max.x - v.x);
+                v.z *= Mathf.SmoothStep(0, 1, Mathf.Clamp01(edge / .072f));
+                vertices[i] = v;
+            }
+            cloth.vertices = vertices;
+            cloth.RecalculateNormals(); cloth.RecalculateBounds(); cloth.RecalculateTangents();
+            cloth = SaveBlockMesh(cloth, "RidgeFinishedHems");
+
+            // Solid joinery connects the fixed hems at each return; moving cloth stays inside each track.
+            var reveals = New("RidgeWindowReveals",Vector3.zero);
+            var walnut = M("Mat_WalnutVeneer");
+            foreach (int sx in new[]{-1,1}) foreach(int sz in new[]{-1,1}) {
+                float tip = sx < 0 ? -1.388f : 2.648f;
+                float side = sx < 0 ? -1.418f : 2.673f;
+                float outer = sx < 0 ? -1.53f : 2.79f;
+                var outline = new[]{V(tip,0,sz*1.62f),V(side,0,sz*1.563f),V(outer,0,sz*1.563f),
+                    V(outer,0,sz*1.80f),V(tip,0,sz*1.80f)};
+                for(int edge=0;edge<outline.Length;edge++) {
+                    var a=outline[edge];var b=outline[(edge+1)%outline.Length];
+                    CampPart(reveals,"Jamb",CampSurface(1,1,(u,v)=>
+                        Vector3.Lerp(a,b,u)+Vector3.up*Mathf.Lerp(5.65f,7.865f,v),true),walnut);
+                }
+            }
+            // The touchscreen belongs to the central cabinet, alongside the mirror and below the reading lamp.
+            Detail(reveals,"Media stile",V(-1.529f,6.743f,1.030f),V(.131f,2.316f,.220f),walnut);
+            BakeDetailGroup(reveals);
+            var console=T("RidgeMediaConsoleBacking");
+            console.position=V(-1.428f,6.536f,.774f);
+            console.localScale=V(.064f,.374f,.647f);Record(console);
+            var controls=T("HideoutTelevision").Find("ScreenUI");
+            controls.position=V(-1.394f,6.536f,.774f);controls.localScale*=.669f;Record(controls);
+            FitTouchSurface((RectTransform)controls.Find("Canvas"));
+
+            foreach (string end in new[]{"West", "East", "South", "North"}) {
+                bool lateral = end == "West" || end == "East";
+                bool west = end == "West";
+                var axis = lateral ? Vector3.forward : Vector3.right;
+                var inward = west ? Vector3.right : end == "East" ? Vector3.left :
+                    end == "North" ? Vector3.back : Vector3.forward;
+                // Coordinates of the usable track between the corner reveals. The west cabinet has
+                // its own solid backboard from z=-.92 to +.92, with a separate opening to each side.
+                var centre = lateral ? V(west ? -1.418f : 2.673f,7.836f,0) :
+                    V(.63f,7.836f,end == "South" ? -1.62f : 1.62f);
+                float half = lateral ? 1.563f : 2.018f;
+                var rail = T("Ridge"+end+"HandGrip").GetComponent<JejuRailGrip>().rail;
+                if (lateral) {
+                    var track = T("Ridge"+end+"Track");
+                    float left = -half, right = west ? -.940f : half;
+                    track.position = centre + axis * ((left + right) * .5f);
+                    var size = track.localScale; size.y = (right-left)*.5f; track.localScale = size; Record(track);
+                    if (west) SpringRod("RidgeWestTrackNorth",centre + axis*1.144f,centre + axis*half,.021f,M("Mat_MetalDark"));
+                }
+                for (int i=0; i<2; i++) {
+                    bool left = i == 0;
+                    float sign = left ? -1f : 1f;
+                    float inner = west ? (left ? -.940f : 1.144f) : 0f;
+                    float outer = sign * half;
+                    float width = Mathf.Abs(outer - inner);
+                    var leaf = left ? rail.slideLeafMid : rail.slideLeafLead;
+                    var filter = leaf.GetComponent<MeshFilter>();
+                    filter.sharedMesh = cloth; Record(filter);
+                    // Keep a fixed gathered jamb and a moving hem throughout the interpolation.
+                    var deployed = V(width / bounds.size.x, rail.midClosedLocalScale.y, lateral ? .34f : .66f);
+                    var gathered = deployed; gathered.x *= west ? .30f : .19f;
+                    var shut = centre + axis * ((inner+outer)*.5f - bounds.center.x*deployed.x);
+                    var open = centre + axis * (outer - sign*gathered.x*bounds.size.x*.5f - bounds.center.x*gathered.x);
+                    leaf.position = open; leaf.localScale = gathered; Record(leaf);
+                    if (left) {
+                        rail.midOpenLocalPos = leaf.localPosition; rail.midClosedLocalPos = leaf.parent.InverseTransformPoint(shut);
+                        rail.midOpenLocalScale = gathered; rail.midClosedLocalScale = deployed;
+                    } else {
+                        rail.leadOpenLocalPos = leaf.localPosition; rail.leadClosedLocalPos = leaf.parent.InverseTransformPoint(shut);
+                        rail.leadOpenLocalScale = gathered; rail.leadClosedLocalScale = deployed;
+                    }
+                    var grab = T("Ridge"+end+(left ? "ClothGrabLeft" : "HandGrip")).GetComponent<JejuRailGrip>();
+                    float hem = left ? bounds.max.x : bounds.min.x;
+                    var handInset = axis*(sign*.050f) + inward*.018f;
+                    var openGrip = open + axis*(hem*gathered.x) + handInset;
+                    var closedGrip = shut + axis*(hem*deployed.x) + handInset;
+                    openGrip.y = closedGrip.y = 6.61f;
+                    grab.openPoint = openGrip; grab.closedPoint = closedGrip;
+                    grab.transform.position = openGrip; Record(grab.transform); Sync(grab);
+                }
+                Sync(rail);
+            }
+            return true;
+        }
+
         static bool RestWindowCushions()
         {
             var nook=T("RidgeWindowNook");

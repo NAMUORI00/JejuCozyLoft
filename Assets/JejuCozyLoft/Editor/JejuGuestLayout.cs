@@ -42,12 +42,17 @@ public static partial class JejuGuestLayout
         changed |= FitServerSupplies();
         changed |= FitDeviceClocks();
         changed |= FitRidgeFabricGrabs();
+        changed |= FitRidgeCurtainReveals();
         changed |= RestWindowCushions();
         changed |= ClearHerbalShop();
         changed |= FitWeatherFronts();
         changed |= PlaceStylerKeepsake();
         changed |= FitCharacterPrintViewers();
         changed |= BindWorldPalette();
+        changed |= FitPersonalMirrorViews();
+        changed |= FinishCampsiteAndLid();
+        changed |= GradeNeighbourApproaches();
+        changed |= FitWorkbenchModels();
         changed |= FitFixtureNetworkIds();
         return changed;
     }

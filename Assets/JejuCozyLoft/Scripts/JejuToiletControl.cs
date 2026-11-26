@@ -30,7 +30,7 @@ namespace JejuCozyLoft
         {
             if (hinge != null)
             {
-                angle = Mathf.MoveTowards(angle, lidUp ? 98f : 0f, Time.deltaTime * 160f);
+                angle = Mathf.MoveTowards(angle, lidUp ? 79f : 0f, Time.deltaTime * 160f);
                 hinge.localRotation = Quaternion.Euler(angle,0,0);
                 InteractionText = lidUp ? "변기 뚜껑 닫기" : "변기 뚜껑 열기";
             }

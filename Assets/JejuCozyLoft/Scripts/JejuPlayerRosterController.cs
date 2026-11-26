@@ -138,8 +138,8 @@ namespace JejuCozyLoft
                     if(ids[i]<=0||now<nextPhoto[i])continue;
                     var member=VRCPlayerApi.GetPlayerById(ids[i]-1);
                     if(!Utilities.IsValid(member)||member.displayName!=names[i]||profileSnapshotCamera==null||portraitRenderTexture==null)continue;
+                    if (!CapturePlayerFaceToTarget(member,portraitRenderTexture)) {nextPhoto[i]=now+3f;continue;}
                     pending=i;pendingName=names[i];pendingSession=ids[i];
-                    CapturePlayerFaceToTarget(member,portraitRenderTexture,null);
                     VRCAsyncGPUReadback.Request(portraitRenderTexture,0,TextureFormat.RGBA32,(IUdonEventReceiver)this);
                     nextPhoto[i]=now+300f;break;
                 }
@@ -288,52 +288,42 @@ namespace JejuCozyLoft
             return plat + " · " + track;
         }
 
-        private void CapturePlayerFaceToTarget(VRCPlayerApi p, RenderTexture targetRt, RawImage targetImage)
+        private bool CapturePlayerFaceToTarget(VRCPlayerApi p, RenderTexture targetRt)
         {
-            if (!Utilities.IsValid(p) || profileSnapshotCamera == null || targetRt == null) return;
-
-            float eyeHeight = Mathf.Clamp(p.GetAvatarEyeHeightAsMeters(), 0.35f, 3.0f);
-            float avatarScale = Mathf.Clamp(eyeHeight / 1.55f, 0.32f, 1.90f);
-
-            // Prefer actual Humanoid Head bone position for exact face centering, fallback to TrackingData.Head
-            VRCPlayerApi.TrackingData trackHead = p.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
-            Vector3 boneHead = p.GetBonePosition(HumanBodyBones.Head);
-            bool hasBoneHead = (boneHead - p.GetPosition()).sqrMagnitude > 0.02f;
-            Vector3 faceCenter = hasBoneHead
-                ? Vector3.Lerp(boneHead + Vector3.up * (0.045f * avatarScale), trackHead.position, 0.35f)
-                : trackHead.position;
-
-            // Horizontal forward direction of the avatar's head so face is photographed straight-on
-            Vector3 faceFwd = trackHead.rotation * Vector3.forward;
-            faceFwd.y = 0f;
-            if (faceFwd.sqrMagnitude < 0.001f)
-            {
-                faceFwd = p.GetRotation() * Vector3.forward;
-                faceFwd.y = 0f;
-            }
-            if (faceFwd.sqrMagnitude < 0.001f) faceFwd = Vector3.forward;
-            faceFwd.Normalize();
-
-            // Place camera right in front of avatar face scaled cleanly to avatar height
-            float camDist = 0.54f * avatarScale;
-            Vector3 camPos = faceCenter + faceFwd * camDist + Vector3.up * (0.015f * avatarScale);
-            Vector3 lookTarget = faceCenter - Vector3.up * (0.025f * avatarScale);
-
-            // Critical VRChat Layer Mask:
-            // Local player's head mesh is hidden on PlayerLocal (Layer 10) and visible on MirrorReflection (Layer 18)!
-            // Remote player's head mesh is rendered on Player (Layer 9) — zero walls/furniture ever obstruct!
+            var head = p.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
+            Vector3 forward = head.rotation * Vector3.forward;
+            Vector3 up = head.rotation * Vector3.up;
+            // Keep the cached portrait while the visitor looks into a tabletop, rolls over,
+            // or before tracking is ready. A retry does not reset the regular five-minute interval.
+            if (Mathf.Abs(forward.y) > .66f || up.y < .66f) return false;
+            float eyeHeight = p.GetAvatarEyeHeightAsMeters();
+            if (eyeHeight <= 0f) return false;
+            float avatarScale = Mathf.Clamp(eyeHeight / 1.55f, .12f, 3.5f);
+            Vector3 center = head.position;
+            Vector3 left = p.GetBonePosition(HumanBodyBones.LeftEye);
+            Vector3 right = p.GetBonePosition(HumanBodyBones.RightEye);
+            float span = Vector3.Distance(left,right);
+            if (left != Vector3.zero && right != Vector3.zero && span > .02f*avatarScale &&
+                span < .18f*avatarScale && Vector3.Distance((left+right)*.5f,center) < .25f*avatarScale)
+                center = (left+right)*.5f;
+            else if (head.position == Vector3.zero && p.GetPosition().sqrMagnitude > .1f) return false;
+            Vector3 lookTarget = center - up * (.053f * avatarScale);
+            Vector3 camPos = lookTarget + forward * (.83f * avatarScale);
+            profileSnapshotCamera.fieldOfView = 37f;
+            profileSnapshotCamera.orthographic = false;
+            profileSnapshotCamera.aspect = 1f;
             profileSnapshotCamera.cullingMask = p.isLocal ? LAYER_LOCAL_MIRROR : LAYER_REMOTE_PLAYER;
             profileSnapshotCamera.nearClipPlane = Mathf.Max(0.02f, 0.04f * avatarScale);
             profileSnapshotCamera.farClipPlane = Mathf.Max(1.0f, 1.45f * avatarScale);
             profileSnapshotCamera.transform.position = camPos;
-            profileSnapshotCamera.transform.LookAt(lookTarget, Vector3.up);
+            profileSnapshotCamera.transform.LookAt(lookTarget, up);
             profileSnapshotCamera.targetTexture = targetRt;
 
             // Enable gentle studio portrait fill light strictly during the single Render() call
             if (profileFillLight != null)
             {
                 profileFillLight.transform.position = camPos + Vector3.up * (0.18f * avatarScale);
-                profileFillLight.transform.LookAt(lookTarget, Vector3.up);
+                profileFillLight.transform.LookAt(lookTarget, up);
                 profileFillLight.cullingMask = profileSnapshotCamera.cullingMask;
                 profileFillLight.enabled = true;
             }
@@ -345,11 +335,7 @@ namespace JejuCozyLoft
                 profileFillLight.enabled = false;
             }
 
-            if (targetImage != null)
-            {
-                targetImage.texture = targetRt;
-                targetImage.enabled = true;
-            }
+            return true;
         }
     }
 }
