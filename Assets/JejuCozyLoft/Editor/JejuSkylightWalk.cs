@@ -11,7 +11,7 @@ namespace JejuCozyLoft.Editor
         static bool FitSkylightWalk()
         {
             var access=T("KitchenSealedRooflight").GetComponent<JejuAtticAccess>();
-            if (access.roofLanding) return false;
+            if (access.roofLanding) return FitAtticPane(access);
             var walk=New("RooftopAccess",Vector3.zero);
             var trim=M("Mat_MetalDark");
             Rect Plan(float x0,float x1,float z0,float z1)=>Rect.MinMaxRect(x0,z0,x1,z1);
@@ -127,22 +127,69 @@ namespace JejuCozyLoft.Editor
             FixedPane(east,right,paneBounds.max.x);FixedPane(oldPane,paneBounds.min.x,left);
             var track=New("RoofWindowTrack",V((left+right)*.5f,(sill+head)*.5f,-1.872f),walk);
             var sash=New("RoofWindowSash",track.position,track);
-            float h=head-sill,w=right-left;
-            Detail(sash,"Glass",Vector3.zero,V(w-.044f,h-.056f,.011f),glass);
+            access.sash=sash;
+            return FitAtticPane(access);
+        }
+
+        static bool FitAtticPane(JejuAtticAccess access)
+        {
+            if (access.sillButton) return false;
+            var sash=access.sash;
+            var track=sash.parent;
+            var opening=access.windowBlocker;
+            var size=opening.size;
+            var trim=M("Mat_MetalDark");
+            var fixedLight=T("RidgePanorama-1");
+            var glass=fixedLight.GetComponent<Renderer>().sharedMaterial;
+            // The sliding leaf rides on the parallel track with a rebate on all four edges.
+            // The fixed glass behind the slide pocket remains continuous throughout travel.
+            float w=size.x+.056f,h=size.y+.048f;
+            var parts=New("RoofWindowSash",sash.position,track);
+            Detail(parts,"Glass",Vector3.zero,V(w-.042f,h-.044f,.012f),glass);
             foreach(float side in new[]{-1f,1f}){
-                Detail(sash,"Stile",V(side*(w-.026f)*.5f,0,0),V(.026f,h,.034f),trim);
-                Detail(sash,"Rail",V(0,side*(h-.028f)*.5f,0),V(w-.052f,.028f,.034f),trim);
+                Detail(parts,"Stile",V(side*(w-.032f)*.5f,0,0),V(.032f,h,.040f),trim);
+                Detail(parts,"Rail",V(0,side*(h-.032f)*.5f,0),V(w-.064f,.032f,.040f),trim);
             }
-            var knob=V(-.35f,-.39f,-.082f);
-            foreach(float y in new[]{-.083f,.083f})Detail(sash,"Handle foot",knob+V(0,y,.030f),V(.031f,.032f,.073f),trim);
-            Detail(sash,"Handle",knob,V(.033f,.204f,.037f),M("Mat_MetalBrass"));
-            BakeDetailGroup(sash);access.sash=sash;
-            var handle=New("Open attic window",sash.TransformPoint(knob),sash);
-            var hit=handle.gameObject.AddComponent<BoxCollider>();hit.isTrigger=true;hit.size=V(.25f,.41f,.17f);
-            var button=handle.gameObject.AddUdonSharpComponent<JejuAtticAccess>();
-            access.windowHandle=button;button.gateway=access;button.isWindowHandle=true;button.InteractionText="창문 열기";Sync(button);
-            var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(button);backing.proximity=1.65f;Record(backing);
-            access.southCurtain=T("RidgeSouthHandGrip").GetComponent<JejuRailGrip>().rail;
+            BakeDetailGroup(parts);
+            var mf=sash.GetComponent<MeshFilter>();
+            if(!mf)mf=sash.gameObject.AddComponent<MeshFilter>();
+            mf.sharedMesh=parts.GetComponent<MeshFilter>().sharedMesh;
+            var mr=sash.GetComponent<MeshRenderer>();
+            if(!mr)mr=sash.gameObject.AddComponent<MeshRenderer>();
+            mr.sharedMaterials=parts.GetComponent<MeshRenderer>().sharedMaterials;
+            Record(mf);Record(mr);Object.DestroyImmediate(parts.gameObject);
+
+            var fixedBounds=fixedLight.GetComponent<Renderer>().bounds;
+            float offset=fixedBounds.center.z-track.position.z;
+            var eastGlass=track.parent.Find("East fixed light").GetComponent<Renderer>().bounds;
+            access.sashTravel=eastGlass.max.x-.008f-(track.position.x+w*.5f);
+            float channelDepth=Mathf.Abs(offset)+fixedBounds.extents.z*2f+.056f;
+            var channels=New("Attic glazing channels",track.position,track);
+            foreach(float side in new[]{-1f,1f}){
+                Detail(channels,"Recessed track",V(access.sashTravel*.5f,side*(h*.5f+.001f),offset*.5f),
+                    V(w+access.sashTravel,.046f,channelDepth),trim);
+                Detail(channels,"Jamb seal",V(side*(size.x*.5f+.014f),0,offset*.5f),
+                    V(.024f,h,channelDepth),trim);
+            }
+            BakeDetailGroup(channels);
+            var button=access.windowHandle;
+            if(!button)button=New("Operable attic glass",sash.position,sash).gameObject.AddUdonSharpComponent<JejuAtticAccess>();
+            button.gameObject.name="Operable attic glass";
+            button.transform.localPosition=Vector3.zero;
+            var hit=button.GetComponent<BoxCollider>();
+            if(!hit)hit=button.gameObject.AddComponent<BoxCollider>();
+            // The use volume protrudes past the blocking glass and fixed light on both faces.
+            hit.isTrigger=true;
+            hit.size=V(w-.04f,h-.06f,Mathf.Max(.30f,channelDepth+.12f));
+            button.gateway=access;button.isWindowHandle=true;button.InteractionText="창문 열기";Sync(button);
+            access.windowHandle=button;
+            var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(button);backing.proximity=1.85f;Record(backing);
+            var step=New("Attic sill assist",opening.transform.position+V(0,-size.y*.5f,-.10f),track);
+            var stepHit=step.gameObject.AddComponent<BoxCollider>();stepHit.size=V(size.x-.12f,.12f,.20f);stepHit.isTrigger=true;
+            access.sillButton=step.gameObject.AddUdonSharpComponent<JejuAtticAccess>();
+            access.sillButton.gateway=access;access.sillButton.isSill=true;
+            access.sillButton.InteractionText="창턱 오르기";Sync(access.sillButton);
+            step.gameObject.SetActive(false);
             Sync(access);
             return true;
         }

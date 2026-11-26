@@ -1,0 +1,8 @@
+Oiiaioooooiai Cat by Zhuier
+https://sketchfab.com/Zhuier
+https://sketchfab.com/3d-models/oiiaioooooiai-cat-30d27bf7fb224849b76e208a6eccdb36
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The distributed geometry, UVs, painted texture and spin blend shape are from Zhuier's model. The source GLB was converted to FBX for Unity. Placement, timing, audio and lighting were created for JejuCozyLoft.
+Redistributed GLB source: https://github.com/abdullah-k18/OOIIAAOOIIAA/blob/main/models/cat.glb

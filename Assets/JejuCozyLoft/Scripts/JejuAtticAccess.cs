@@ -13,12 +13,13 @@ namespace JejuCozyLoft
         public Text readout;
         public Transform landing, kitchen;
         public BoxCollider roomBounds;
-        public float ridgeHeight, roofSlope;
+        public float ridgeHeight, roofSlope, sashTravel;
         public Transform roofLanding, sash, hatchPivot;
         public BoxCollider windowBlocker;
         public Bounds[] roofAreas;
         public Bounds kitchenAccess, roofJoin;
-        public JejuDoorController southCurtain;
+        public bool isSill;
+        public JejuAtticAccess sillButton;
         public bool isWindowHandle;
         public JejuAtticAccess windowHandle;
         private bool roomWatchScheduled, onRoof, passedJoin, crossedSill, opening, sliding;
@@ -82,7 +83,8 @@ namespace JejuCozyLoft
 
         public override void Interact()
         {
-            if (isWindowHandle && gateway != null) gateway.OpenWindow();
+            if (isSill && gateway != null) gateway.MountSill();
+            else if (isWindowHandle && gateway != null) gateway.OpenWindow();
             else OpenPad();
         }
         public void OpenPad()
@@ -147,31 +149,34 @@ namespace JejuCozyLoft
 
         public void OpenWindow()
         {
-            if (!onRoof || !passedJoin || !Utilities.IsValid(Networking.LocalPlayer)) return;
-            var feet = Networking.LocalPlayer.GetPosition();
-            var frame = new Bounds(windowBlocker.transform.position,windowBlocker.size);
-            if (feet.x < frame.min.x-.12f || feet.x > frame.max.x+.12f ||
-                feet.z >= frame.center.z || feet.z < frame.center.z-1.1f ||
-                Mathf.Abs(feet.y-frame.min.y) > 1.02f) return;
-            if (opening)
-            {
-                // A second use mounts the actual sill for players who prefer not to jump.
-                if (slide<1f || feet.y>=frame.min.y-.05f) return;
-                var player=Networking.LocalPlayer;
-                var sill=new Vector3(frame.center.x,frame.min.y+.027f,frame.center.z-.04f);
-                player.SetVelocity(Vector3.zero);
-                player.TeleportTo(sill,player.GetRotation(),VRC_SceneDescriptor.SpawnOrientation.AlignPlayerWithSpawnPoint,false);
-                return;
-            }
-            opening = true;
-            windowHandle.InteractionText = "창턱 오르기";
-            if (southCurtain != null && southCurtain.OpenFraction() < .98f)
-            {
-                Networking.SetOwner(Networking.LocalPlayer, southCurtain.gameObject);
-                southCurtain.DragTo(1f);
-                southCurtain.FinishDrag();
-            }
+            var player=Networking.LocalPlayer;
+            if (!Utilities.IsValid(player) || (!admitted && !(onRoof && passedJoin))) return;
+            var feet=player.GetPosition();
+            var frame=new Bounds(windowBlocker.transform.position,windowBlocker.size);
+            bool outside=feet.z<frame.center.z;
+            if ((outside && !onRoof) || (!outside && !admitted) ||
+                Mathf.Abs(feet.z-frame.center.z)>1.75f || feet.x<frame.min.x-.9f ||
+                feet.x>frame.max.x+1.95f || Mathf.Abs(feet.y-frame.min.y)>1.36f) return;
+            // Do not put the solid barrier back through a player standing astride the sill.
+            if(opening && Mathf.Abs(feet.z-frame.center.z)<.31f &&
+                Mathf.Abs(feet.x-frame.center.x)<frame.extents.x+.18f)return;
+            opening=!opening;
+            windowHandle.InteractionText=opening ? "창문 닫기" : "창문 열기";
+            if (sillButton!=null) sillButton.gameObject.SetActive(false);
             if (!sliding) SlideSash();
+        }
+
+        public void MountSill()
+        {
+            var player=Networking.LocalPlayer;
+            if(!Utilities.IsValid(player) || !onRoof || !passedJoin || !opening || slide<1f)return;
+            var frame=new Bounds(windowBlocker.transform.position,windowBlocker.size);
+            var feet=player.GetPosition();
+            if(Mathf.Abs(feet.x-frame.center.x)>frame.extents.x+.15f || feet.z>=frame.center.z ||
+                feet.z<frame.center.z-1.1f || feet.y>=frame.min.y-.05f || feet.y<frame.min.y-1.02f)return;
+            player.SetVelocity(Vector3.zero);
+            player.TeleportTo(new Vector3(frame.center.x,frame.min.y+.027f,frame.center.z-.04f),
+                player.GetRotation(),VRC_SceneDescriptor.SpawnOrientation.AlignPlayerWithSpawnPoint,false);
         }
 
         public void SlideSash()
@@ -179,8 +184,9 @@ namespace JejuCozyLoft
             if (sash == null) return;
             float target = opening ? 1f : 0f;
             slide = Mathf.MoveTowards(slide, target, 2.1f*Time.deltaTime);
-            sash.localPosition = Vector3.right*(1.075f*Mathf.SmoothStep(0f,1f,slide));
+            sash.localPosition = Vector3.right*(sashTravel*Mathf.SmoothStep(0f,1f,slide));
             windowBlocker.enabled = slide < 1f;
+            if (sillButton!=null) sillButton.gameObject.SetActive(onRoof && opening && slide>=1f);
             sliding = slide != target;
             if (sliding) SendCustomEventDelayedFrames(nameof(SlideSash),1);
         }
@@ -220,7 +226,7 @@ namespace JejuCozyLoft
                 {
                     admitted = true;
                     onRoof = false;
-                    CloseWindow();
+                    if(sillButton!=null)sillButton.gameObject.SetActive(false);
                 }
                 else
                 {
@@ -233,7 +239,22 @@ namespace JejuCozyLoft
                 }
                 lastFeet = feet;
             }
-            else if (admitted) RecoverOutsideRoom();
+            else if (admitted)
+            {
+                var frame=new Bounds(windowBlocker.transform.position,windowBlocker.size);
+                if(opening && !windowBlocker.enabled && lastFeet.z>=frame.center.z && feet.z<frame.center.z &&
+                    Vector3.Distance(lastFeet,feet)<1.5f)
+                {
+                    var through=Vector3.Lerp(lastFeet,feet,(lastFeet.z-frame.center.z)/(lastFeet.z-feet.z));
+                    if(Mathf.Abs(through.x-frame.center.x)<frame.extents.x && through.y>=frame.min.y-.18f && through.y<frame.max.y)
+                    {
+                        admitted=false;onRoof=true;passedJoin=true;crossedSill=false;
+                        if(sillButton!=null)sillButton.gameObject.SetActive(true);
+                    }
+                }
+                if(admitted)RecoverOutsideRoom();
+                lastFeet=feet;
+            }
             ScheduleRoomWatch();
         }
 
@@ -251,6 +272,7 @@ namespace JejuCozyLoft
         private void CloseWindow()
         {
             opening = false;
+            if(sillButton!=null)sillButton.gameObject.SetActive(false);
             if (windowHandle != null) windowHandle.InteractionText = "창문 열기";
             if (windowBlocker != null) windowBlocker.enabled = true;
             if (slide > 0f && !sliding) SlideSash();
@@ -274,7 +296,7 @@ namespace JejuCozyLoft
 
         public override void OnPlayerTriggerStay(VRCPlayerApi player)
         {
-            if (gateway != null && !isWindowHandle && Utilities.IsValid(player) && player.isLocal) gateway.CheckAdmission();
+            if (gateway != null && !isWindowHandle && !isSill && Utilities.IsValid(player) && player.isLocal) gateway.CheckAdmission();
         }
 
         public override void OnPlayerRespawn(VRCPlayerApi p)
