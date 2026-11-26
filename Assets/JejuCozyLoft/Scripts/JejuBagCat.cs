@@ -23,22 +23,23 @@ namespace JejuCozyLoft
         public GameObject dimmer;
         public Renderer glyphs;
         public Transform credit;
-        private float[] savedRanges;
-        private bool performanceLighting, restored;
+        private bool restored, ready;
+        private BoxCollider activeSpot;
+        private Material ascentInk;
+        private float nextProbe;
         private long readyAt;
         private int hiding, nextHiding;
         public Material projection;
-        private Material ink, litFur;
+
         private const string CooldownKey="cozy.oiia.ready";
         private const string HideKey="cozy.oiia.hide";
         private Vector3[] route;
         private bool running;
         private float started, facing;
         private int lastSample;
-        // The 64 bars on the rug follow the arrangement of LoafShuffle.
-        private const float Verse = 24f, Rise = 72f, Chorus = 104f, Bridge = 152f;
-        private const float SecondRise = 184f, Finale = 216f, Bow = 280f, LastBeat = 288f;
-        private const float BeatLength=60f/128f;
+        private const float Arrival = 8f, Loop = 6.25f, Ascent = 51.75f, End = 60f;
+        private const float HiddenScale = .085f;
+        private const float HiddenDepth = .027f;
 
         private long Now(){return Networking.GetNetworkDateTime().Ticks/10000000L;}
         public override void OnPlayerRestored(VRCPlayerApi player)
@@ -53,18 +54,41 @@ namespace JejuCozyLoft
 
         private void SetSite()
         {
-            for(int i=0;i<sites.Length;i++){
-                sites[i].GetComponent<BoxCollider>().enabled=i==hiding && !running;
-            }
-            idleCat.position=clues[hiding].transform.position;
-            idleCat.rotation=Quaternion.Euler(0,hiding==1?180f:15f,0);
+            for (int i = 0; i < sites.Length; i++) sites[i].GetComponent<BoxCollider>().enabled = false;
+            activeSpot = sites[hiding].GetComponent<BoxCollider>();
+            var pocket = clues[hiding].transform;
+            idleCat.position = hiding == 1 ? pocket.position + Vector3.forward*.031f - Vector3.up*.017f
+                                           : pocket.position - pocket.up*HiddenDepth;
+            idleCat.localScale = Vector3.one * HiddenScale;
+            idleCat.rotation = pocket.rotation;
             idleCat.gameObject.SetActive(!running);
+            nextProbe = 0f;
+        }
+
+        private bool WithinReach()
+        {
+            var player = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player)) return false;
+            Vector3 point = clues[hiding].transform.position;
+            if (player.IsUserInVR())
+            {
+                Vector3 left = player.GetTrackingData(VRCPlayerApi.TrackingDataType.LeftHand).position;
+                Vector3 right = player.GetTrackingData(VRCPlayerApi.TrackingDataType.RightHand).position;
+                return (left - point).sqrMagnitude <= .065f * .065f || (right - point).sqrMagnitude <= .065f * .065f;
+            }
+            var head = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
+            Vector3 offset = point - head.position;
+            // Desktop users can go prone beside the low carton. Require the gaze to land on the pocket.
+            float along = Vector3.Dot(offset, head.rotation * Vector3.forward);
+            return along > 0f && offset.sqrMagnitude <= .30f * .30f &&
+                offset.x * offset.x + offset.z * offset.z <= .16f * .16f &&
+                (offset - head.rotation * Vector3.forward * along).sqrMagnitude <= .035f * .035f;
         }
         public void RefreshReady()
         {
             if(director!=null || !restored)return;
             long left=readyAt-Now();
-            sites[hiding].InteractionText=left>0?"쉬는 중":"살펴보기";
+            ready = left <= 0;
             if(left>0)SendCustomEventDelayedSeconds(nameof(RefreshReady),(float)left+1f);
         }
         public override void Interact()
@@ -74,16 +98,13 @@ namespace JejuCozyLoft
         }
         public void BeginAt(int index)
         {
-            if(!restored || running || index!=hiding || Now()<readyAt)return;
+            if(!restored || running || index!=hiding || Now()<readyAt || !WithinReach())return;
             readyAt=Now()+600L;
             nextHiding=(hiding+Random.Range(1,sites.Length))%sites.Length;
             PlayerData.SetLong(CooldownKey,readyAt);
             PlayerData.SetInt(HideKey,nextHiding);
             route=hiding==0?marks:hiding==1?cartonMarks:terraceMarks;
-            if(savedRanges==null){
-                ink=glyphs.material;litFur=skin.material;
-                savedRanges=new float[houseLights.Length];
-            }
+            ready = false;
             actor.gameObject.SetActive(true);
             halo.gameObject.SetActive(false); credit.gameObject.SetActive(false);
             started=Time.unscaledTime; lastSample=0; running=true; facing=0f;SetSite();
@@ -91,7 +112,15 @@ namespace JejuCozyLoft
         }
         private void Update()
         {
-            if(!running)return;
+            if (!running)
+            {
+                if (restored && ready && (activeSpot.enabled || Time.unscaledTime >= nextProbe))
+                {
+                    activeSpot.enabled = WithinReach();
+                    nextProbe = Time.unscaledTime + .08f;
+                }
+                return;
+            }
             // Follow the music on an audible source. A virtualized source still gets a timed exit.
             int sample = score.timeSamples;
             if (score.isPlaying && sample > lastSample)
@@ -99,93 +128,23 @@ namespace JejuCozyLoft
                 started = Time.unscaledTime - sample / (float)score.clip.frequency;
                 lastSample = sample;
             }
-            float beat = (Time.unscaledTime - started) / BeatLength;
-            if (beat >= LastBeat) { EndShow(); return; }
-            Pose(beat);
+            float elapsed = Time.unscaledTime - started;
+            if (elapsed >= End) { EndShow(); return; }
+            Pose(elapsed);
         }
 
-        private void ChangeLights(bool dark)
+        private void Pose(float elapsed)
         {
-            if(dark==performanceLighting)return;
-            performanceLighting=dark;
-            // Other systems keep driving time, colour, intensity and enabled state as usual.
-            for(int i=0;i<houseLights.Length;i++){
-                var lamp=houseLights[i];if(lamp==null)continue;
-                if(dark){savedRanges[i]=lamp.range;lamp.range=.01f;}
-                else lamp.range=savedRanges[i];
-            }
-        }
-
-        private float IntensityAt(float beat)
-        {
-            if (beat < Rise) return Mathf.SmoothStep(.28f, .45f, Mathf.InverseLerp(Verse, Rise, beat));
-            if (beat < Chorus) return Mathf.SmoothStep(.45f, .85f, Mathf.InverseLerp(Rise, Chorus, beat));
-            if (beat < Bridge) return .85f;
-            if (beat < SecondRise) return Mathf.Lerp(.85f, .25f, Mathf.InverseLerp(Bridge, Bridge + 4f, beat));
-            if (beat < Finale) return Mathf.SmoothStep(.25f, 1f, Mathf.InverseLerp(SecondRise, Finale, beat));
-            return 1f;
-        }
-
-        private void StageLighting(float beat, float energy)
-        {
-            float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(21f, Verse, beat));
-            float tail = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Bow + 1f, LastBeat, beat));
-            float darkness = rise * tail;
-            if (dimmer.activeSelf != (darkness > .001f)) dimmer.SetActive(darkness > .001f);
-            if (dimmer.activeSelf) projection.SetFloat("_Strength", darkness);
-            ChangeLights(beat >= Verse - .2f && beat < LastBeat - 2f);
-            bool lit = beat >= Verse - .75f && beat < LastBeat - .25f;
-            if (halo.gameObject.activeSelf != lit) halo.gameObject.SetActive(lit);
-            if (!lit) return;
-
-            float pulse = .5f + .5f * Mathf.Cos(beat * 2f * Mathf.PI);
-            float fade = Mathf.Clamp01(beat - Verse + .75f) * tail;
-            float draw = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Verse - .75f, Verse + 12f, beat));
-            if (beat >= Bridge && beat < Finale)
-                draw = 1f - .78f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Bridge, Bridge + 8f, beat))
-                               * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(SecondRise, Finale, beat)));
-            litFur.SetColor("_EmissionColor", Color.white * (.66f + (.26f * energy + .14f * pulse) * fade));
-            ink.SetFloat("_Draw", draw);
-            ink.SetFloat("_Glow", fade * (.40f + .49f * energy + .27f * pulse));
-            halo.localScale = Vector3.one * (.85f + .31f * energy + .019f * pulse);
-            halo.rotation = Quaternion.Euler(0, (beat - Verse) * 13.5f + energy * 22f, 0);
-            float gold = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Finale - 4f, Finale + 4f, beat));
-            for (int i = 0; i < danceLights.Length; i++)
-            {
-                var lamp = danceLights[i];
-                Color baseColor = i == 0 ? new Color(.14f,.84f,1f) : new Color(1f,.24f,.68f);
-                Color peakColor = i == 0 ? new Color(.38f,.43f,1f) : new Color(1f,.68f,.25f);
-                lamp.color = Color.Lerp(baseColor, peakColor, gold);
-                lamp.intensity = fade * (1.35f + energy * 2.1f + pulse * .76f);
-                var aim = route[6] + new Vector3(.29f * Mathf.Cos(beat * .64f + i), .20f, .23f * Mathf.Sin(beat * .64f + i));
-                lamp.transform.rotation = Quaternion.LookRotation(aim - lamp.transform.position);
-            }
-            bool showCredit = beat >= Bow && beat < LastBeat - 1.25f;
-            if (credit.gameObject.activeSelf != showCredit) credit.gameObject.SetActive(showCredit);
-            if (showCredit) credit.rotation = Quaternion.Euler(0, facing + 180f, 0);
-        }
-
-        private int TurnsInBar(float beat, int bar)
-        {
-            if (beat < Rise) return bar % 4 == 2 ? 1 : 0;
-            if (beat < Chorus) return bar % 2;
-            if (beat < Bridge) return bar % 2 == 0 ? 2 : 1;
-            if (beat < SecondRise) return bar % 8 == 7 ? 1 : 0;
-            if (beat < Finale) return bar % 4 == 3 ? 2 : bar % 2;
-            return bar % 4 == 3 ? 1 : 2;
-        }
-
-        private void Pose(float beat)
-        {
-            Vector3 p=route[0];
-            float morph = 0f, energy = IntensityAt(beat);
-            float yaw=0f,roll=0f,lift=0f,scale=1f,squash=1f;
+            // The original clip contains a short call, a stare in silence, then a longer call.
+            float beat = elapsed * (22f / Arrival);
+            Vector3 p = route[0];
+            float morph = 0f, yaw = 0f, roll = 0f, lift = 0f, scale = 1f;
             if(beat<4f)
             {
                 float reveal=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1f,2.35f,beat));
                 float hop=Mathf.Clamp01((beat-2f)*.5f);
-                p=Vector3.Lerp(route[0],route[1],hop)+Vector3.up*(.25f*Mathf.Sin(Mathf.PI*hop));
-                scale=reveal;roll=9f*Mathf.Sin(beat*Mathf.PI);yaw=72f;
+                p=Vector3.Lerp(idleCat.position,route[1],hop)+Vector3.up*(.25f*Mathf.Sin(Mathf.PI*hop));
+                scale=Mathf.Lerp(HiddenScale,.24f,reveal) + .76f*hop;roll=9f*Mathf.Sin(beat*Mathf.PI);yaw=72f;
             }
             else if(beat<22f)
             {
@@ -220,43 +179,41 @@ namespace JejuCozyLoft
                         facing=Mathf.MoveTowardsAngle(facing,Mathf.Atan2(toward.x,toward.z)*Mathf.Rad2Deg,Time.deltaTime*200f);
                 }
                 yaw=facing;
-                if (beat >= Verse && beat < Bow)
+                float phase = Mathf.Repeat(elapsed - Arrival, Loop);
+                if (elapsed < Ascent)
                 {
-                    int bar = Mathf.FloorToInt((beat - Verse) / 4f);
-                    float phase = Mathf.Repeat(beat - Verse, 4f);
-                    float direction = bar % 2 == 0 ? 1f : -1f;
-                    int turns = TurnsInBar(beat, bar);
-                    // Every spun phrase returns to a front-facing still pose on the last beat.
-                    float spin = Mathf.SmoothStep(0, 1, Mathf.Clamp01(phase / 2.86f));
-                    yaw += direction * 360f * turns * spin;
-                    float move = Mathf.Min(Mathf.Clamp01(phase * 5f), Mathf.Clamp01((2.86f - phase) * 5f));
-                    float bounce = move * (.5f - .5f * Mathf.Cos(phase * 2f * Mathf.PI));
-                    float sway = move * Mathf.Sin(phase * Mathf.PI);
-                    morph = turns > 0 ? move : .35f * bounce;
-                    roll = direction * sway * (3.5f + 4f * energy);
-                    lift = bounce * (.014f + .045f * energy);
-                    squash = 1f - bounce * (.03f + .045f * energy);
-                    p += Quaternion.Euler(0, facing, 0) * Vector3.right * (direction * sway * (.028f + .040f * energy));
+                    float turn = 0f;
+                    if (phase >= 1.20f && phase < 2.79f) turn = (phase - 1.20f) / 1.59f * 3f;
+                    else if (phase >= 3.86f && phase < 6.13f) turn = (phase - 3.86f) / 2.27f * 5f;
+                    if (turn > 0f) { yaw += turn * 360f; morph = 1f; }
                 }
-                if (beat >= Bow)
+                else
                 {
-                    roll = 9f * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(Bow, Bow + 3f, beat));
-                    scale = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Bow + 3.5f, LastBeat, beat));
+                    float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Ascent, End, elapsed));
+                    lift = 2.65f * rise;
+                    if (!halo.gameObject.activeSelf) halo.gameObject.SetActive(true);
+                    if (ascentInk == null) ascentInk = glyphs.material;
+                    float glow = Mathf.Sin(Mathf.PI * rise);
+                    ascentInk.SetFloat("_Draw", Mathf.Clamp01(rise * 3f));
+                    ascentInk.SetFloat("_Glow", glow * .38f);
+                    for (int i = 0; i < danceLights.Length; i++) danceLights[i].intensity = glow * .65f;
+                    scale = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(End - 3f, End, elapsed));
+                    bool signature = elapsed >= End - 4.0f && elapsed < End - 1.3f;
+                    if (credit.gameObject.activeSelf != signature) credit.gameObject.SetActive(signature);
+                    if (signature) credit.rotation = Quaternion.Euler(0, facing + 180f, 0);
                 }
             }
             actor.position=p+Vector3.up*lift;
-            tabby.localScale=new Vector3(scale*(2f-squash),scale*squash,scale);
+            tabby.localScale=Vector3.one*scale;
             tabby.rotation=Quaternion.Euler(0,yaw,roll);
             skin.SetBlendShapeWeight(0,morph*100f);
-            StageLighting(beat, energy);
         }
 
         private void EndShow()
         {
-            running=false;score.Stop();if(litFur!=null)litFur.SetColor("_EmissionColor",Color.white*.17f);actor.gameObject.SetActive(false);
+            running=false;score.Stop();actor.gameObject.SetActive(false);
             halo.gameObject.SetActive(false);credit.gameObject.SetActive(false);
-            if(projection!=null)projection.SetFloat("_Strength",0);
-            dimmer.SetActive(false);ChangeLights(false);
+
             hiding=nextHiding;SetSite();RefreshReady();
         }
 

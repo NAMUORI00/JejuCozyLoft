@@ -133,7 +133,7 @@ namespace JejuCozyLoft.Editor
 
         static bool FitAtticPane(JejuAtticAccess access)
         {
-            if (access.sillButton) return false;
+            if (access.sillButton) return FitRooflightFace(access);
             var sash=access.sash;
             var track=sash.parent;
             var opening=access.windowBlocker;
@@ -191,6 +191,23 @@ namespace JejuCozyLoft.Editor
             access.sillButton.InteractionText="창턱 오르기";Sync(access.sillButton);
             step.gameObject.SetActive(false);
             Sync(access);
+            FitRooflightFace(access);
+            return true;
+        }
+        static bool FitRooflightFace(JejuAtticAccess access)
+        {
+            if (access.hatchPivot.Find("Rooflight glass touch")) return false;
+            var face = New("Rooflight glass touch",access.hatchPivot.position,access.hatchPivot);
+            face.localRotation = Quaternion.identity;
+            face.localPosition = V(0,0,.438f);
+            var hit = face.gameObject.AddComponent<BoxCollider>();
+            hit.isTrigger = true;
+            hit.size = V(1.18f,.065f,.81f);
+            var touch = face.gameObject.AddUdonSharpComponent<JejuAtticAccess>();
+            touch.gateway = access; touch.isHatchFace = true; touch.InteractionText = "채광창"; Sync(touch);
+            var udon = UdonSharpEditorUtility.GetBackingUdonBehaviour(touch);
+            udon.proximity = 2.65f; Record(udon);
+            access.windowHandle.InteractionText = "잡고 밀기"; Sync(access.windowHandle);
             return true;
         }
     }

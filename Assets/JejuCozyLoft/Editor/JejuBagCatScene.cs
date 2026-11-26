@@ -50,9 +50,124 @@ namespace JejuCozyLoft.Editor
             }
             var mesh=new Mesh();mesh.SetVertices(v);mesh.SetColors(c);mesh.SetTriangles(t,0);mesh.RecalculateBounds();return mesh;
         }
+        // Cut through both the printed face and its cardboard backing, preserving the print UVs.
+        static void CutCartonHandhold(MeshFilter filter, Vector3 center)
+        {
+            var mesh = Object.Instantiate(filter.sharedMesh);
+            var vertices = mesh.vertices.ToList(); var normals = mesh.normals.ToList(); var uv = mesh.uv.ToList();
+            Vector3 c = filter.transform.InverseTransformPoint(center);
+            Vector2 half = new Vector2(.028f,.015f);
+            var planes = new[] {Vector2.left,Vector2.right,Vector2.down,Vector2.up};
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                var result = new List<int>();var source = mesh.GetTriangles(sub);
+                for (int k=0; k<source.Length; k+=3)
+                {
+                    var inside = new List<int> {source[k],source[k+1],source[k+2]};
+                    if (inside.Any(j => Mathf.Abs(vertices[j].z-c.z)>.003f)) { result.AddRange(inside); continue; }
+                    foreach (Vector2 plane in planes)
+                    {
+                        var keep = new List<int>(); var rest = new List<int>();
+                        float limit = Mathf.Abs(plane.x)*half.x + Mathf.Abs(plane.y)*half.y;
+                        for(int j=0;j<inside.Count;j++)
+                        {
+                            int a=inside[j],b=inside[(j+1)%inside.Count];
+                            float d=Vector2.Dot(plane,(Vector2)(vertices[a]-c))-limit;
+                            float e=Vector2.Dot(plane,(Vector2)(vertices[b]-c))-limit;
+                            (d>0 ? keep : rest).Add(a);
+                            if((d>0)==(e>0))continue;
+                            float t=d/(d-e);int h=vertices.Count;
+                            vertices.Add(Vector3.Lerp(vertices[a],vertices[b],t));
+                            normals.Add(Vector3.Lerp(normals[a],normals[b],t));uv.Add(Vector2.Lerp(uv[a],uv[b],t));
+                            keep.Add(h);rest.Add(h);
+                        }
+                        for(int j=2;j<keep.Count;j++) result.AddRange(new[]{keep[0],keep[j-1],keep[j]});
+                        inside=rest;
+                    }
+                }
+                // Add intersections before assigning indices outside the original vertex range.
+                mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetUVs(0,uv);mesh.SetTriangles(result,sub,false);
+            }
+            mesh.RecalculateBounds();mesh.RecalculateTangents();
+            filter.sharedMesh=SaveBlockMesh(mesh,"CartonHandhold");Record(filter);
+        }
+
+        static void OpenCitrusRim(Transform rim)
+        {
+            var filter=rim.GetComponent<MeshFilter>();var b=filter.sharedMesh.bounds;
+            var rings=new List<Vector3[]>();
+            foreach(var section in new[]{new Vector2(.94f,-1),new Vector2(1,-.72f),new Vector2(1,.66f),
+                new Vector2(.97f,1),new Vector2(.86f,1),new Vector2(.83f,.66f),new Vector2(.83f,-1)})
+            {
+                var ring=new Vector3[40];
+                for(int j=0;j<ring.Length;j++){
+                    float a=2f*Mathf.PI*j/ring.Length;
+                    ring[j]=b.center+V(Mathf.Cos(a)*b.extents.x*section.x,b.extents.y*section.y,Mathf.Sin(a)*b.extents.z*section.x);
+                }
+                rings.Add(ring);
+            }
+            filter.sharedMesh=SaveBlockMesh(RingSurface(rings,false,false),"OpenCitrusPotRim");Record(filter);
+        }
+
+        static bool FitCatPockets(JejuBagCat show)
+        {
+            const float hitWidth = .045f;
+            var cartonMesh=T("YukgaejangCase24").GetComponent<MeshFilter>();
+            var fitted = AssetDatabase.LoadAssetAtPath<Mesh>(F+"Village_CartonHandhold.asset");
+            if (fitted && cartonMesh.sharedMesh == fitted) return false;
+            var bag = T("TiedHouseholdBag").GetComponentInChildren<MeshFilter>();
+            var bagBounds = bag.GetComponent<Renderer>().bounds;
+            var carton = T("YukgaejangCase24").GetComponent<Renderer>().bounds;
+            var soil = T("TangerineTree_Soil").GetComponent<Renderer>().bounds;
+
+            // Sample the actual plastic beside the knot, where the folds have different heights.
+            var bagProbe = bag.gameObject.AddComponent<MeshCollider>();
+            bagProbe.sharedMesh = bag.sharedMesh;
+            Vector3 above = bagBounds.center + V(.050f, bagBounds.extents.y + .06f, .060f);
+            Vector3 seam, normal;
+            try
+            {
+                Physics.SyncTransforms();
+                if (!bagProbe.Raycast(new Ray(above, Vector3.down), out var contact, bagBounds.size.y + .12f))
+                    throw new System.InvalidOperationException("Could not locate the bag fold.");
+                seam = contact.point;normal = contact.normal;
+            }
+            finally { Object.DestroyImmediate(bagProbe); }
+
+            Vector3 handhold=V(carton.center.x-.102f,carton.max.y-.034f,carton.min.z);
+            CutCartonHandhold(cartonMesh,handhold);
+            OpenCitrusRim(T("TangerineTree_PotRim"));
+            // Keep the soil above the pot body's cap, below the rolled rim.
+            var soilTransform=T("TangerineTree_Soil");
+            soilTransform.position+=Vector3.up*(T("TangerineTree_Pot").GetComponent<Renderer>().bounds.max.y+.006f-soil.max.y);
+            Record(soilTransform);soil=soilTransform.GetComponent<Renderer>().bounds;
+            var points = new[] { seam, handhold, V(soil.center.x+.114f, soil.max.y, soil.center.z+.117f) };
+            for (int i = 0; i < points.Length; i++)
+            {
+                var site = show.sites[i];
+                var hit = site.GetComponent<BoxCollider>();
+                var pocket = show.clues[i].transform;
+                pocket.position = points[i] + (i==1 ? Vector3.back*.003f : Vector3.up*.002f);
+                pocket.rotation = i==0 ? Quaternion.FromToRotation(Vector3.up,normal)*Quaternion.Euler(0,155,0)
+                    : Quaternion.Euler(0,i==1?180f:15f,0);
+                hit.center = hit.transform.InverseTransformPoint(pocket.position);
+                hit.size = V(hitWidth, .028f, hitWidth);
+                hit.enabled = false;
+                var udon = UdonSharpEditorUtility.GetBackingUdonBehaviour(site);
+                udon.proximity = .30f;
+                Record(udon); Record(hit); Record(pocket);
+            }
+            show.idleCat.localScale = Vector3.one * .085f;
+            show.idleCat.position = show.clues[0].transform.position - show.clues[0].transform.up * .027f;
+            show.idleCat.rotation=show.clues[0].transform.rotation;
+            Record(show.idleCat);
+            return true;
+        }
+
         static bool FitBagCat()
         {
-            if(root.Find("HouseholdBagSurprise"))return false;
+            var existing = root.Find("HouseholdBagSurprise");
+            if (existing) return FitCatPockets(existing.GetComponent<JejuBagCat>());
             var bag=T("TiedHouseholdBag");
             var bounds=bag.GetComponentInChildren<Renderer>().bounds;
             var secret=New("HouseholdBagSurprise",bounds.center);
@@ -152,6 +267,7 @@ namespace JejuCozyLoft.Editor
             show.InteractionText="살펴보기";Sync(show);
             var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(show);backing.proximity=2f;Record(backing);
             rig.gameObject.SetActive(false);ring.gameObject.SetActive(false);
+            FitCatPockets(show);
             return true;
         }
     }

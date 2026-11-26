@@ -2,6 +2,7 @@ using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
 using VRC.SDKBase;
+using VRC.Udon.Common;
 using VRC.SDK3.Persistence;
 
 namespace JejuCozyLoft
@@ -20,9 +21,12 @@ namespace JejuCozyLoft
         public Bounds kitchenAccess, roofJoin;
         public bool isSill;
         public JejuAtticAccess sillButton;
-        public bool isWindowHandle;
+        public bool isWindowHandle, isHatchFace;
+        private bool dragging, leftGrip;
+        private int lastPress = -10, lastTouch = -10;
+        private float firstPoint, firstSlide, dragDepth;
         public JejuAtticAccess windowHandle;
-        private bool roomWatchScheduled, onRoof, passedJoin, crossedSill, opening, sliding;
+        private bool roomWatchScheduled, onRoof, passedJoin, crossedSill, opening;
         private float slide;
         private Vector3 lastFeet;
         public JejuMirrorController roomMirror, windowWallMirror;
@@ -71,7 +75,7 @@ namespace JejuCozyLoft
                 visits += stamp;
                 PlayerData.SetString(PassKey, visits);
             }
-            if (verifiedLocally) RevealHatch();
+            if (verifiedLocally) { RevealHatch(); if (!onRoof) InteractionText = "지붕으로"; }
             if (verifiedLocally && keypad.activeSelf) EnterRoof();
         }
 
@@ -84,13 +88,22 @@ namespace JejuCozyLoft
         public override void Interact()
         {
             if (isSill && gateway != null) gateway.MountSill();
-            else if (isWindowHandle && gateway != null) gateway.OpenWindow();
+            else if (isWindowHandle && gateway != null)
+            {
+                lastTouch = Time.frameCount;
+                if (Time.frameCount - lastPress <= 1) BeginSashDrag();
+            }
+            else if (isHatchFace && gateway != null) gateway.OpenPad();
             else OpenPad();
         }
         public void OpenPad()
         {
             if (keypad == null || !Utilities.IsValid(Networking.LocalPlayer)) return;
-            if (!kitchenAccess.Contains(Networking.LocalPlayer.GetPosition())) return;
+            Vector3 feet = Networking.LocalPlayer.GetPosition();
+            if (onRoof && verifiedLocally && Mathf.Abs(feet.x-transform.position.x)<2.1f &&
+                Mathf.Abs(feet.z-transform.position.z)<1.7f && Mathf.Abs(feet.y-transform.position.y)<1.3f)
+            { ReturnToKitchen(); return; }
+            if (!kitchenAccess.Contains(feet)) return;
             if (verifiedLocally) { EnterRoof(); return; }
             var eyes = Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
             var place = new Vector3(7.12f, Mathf.Clamp(eyes.y-.10f,1.12f,3.55f), -.19f);
@@ -142,34 +155,89 @@ namespace JejuCozyLoft
                 !kitchenAccess.Contains(Networking.LocalPlayer.GetPosition())) return;
             LeaveRoom();
             onRoof = true;
+            InteractionText = "주방으로";
             lastFeet = roofLanding.position;
             MoveLocalPlayer(roofLanding);
             ScheduleRoomWatch();
         }
 
-        public void OpenWindow()
+        private bool CanReachSash()
         {
-            var player=Networking.LocalPlayer;
-            if (!Utilities.IsValid(player) || (!admitted && !(onRoof && passedJoin))) return;
-            var feet=player.GetPosition();
-            var frame=new Bounds(windowBlocker.transform.position,windowBlocker.size);
-            bool outside=feet.z<frame.center.z;
-            if ((outside && !onRoof) || (!outside && !admitted) ||
-                Mathf.Abs(feet.z-frame.center.z)>1.75f || feet.x<frame.min.x-.9f ||
-                feet.x>frame.max.x+1.95f || Mathf.Abs(feet.y-frame.min.y)>1.36f) return;
-            // Do not put the solid barrier back through a player standing astride the sill.
-            if(opening && Mathf.Abs(feet.z-frame.center.z)<.31f &&
-                Mathf.Abs(feet.x-frame.center.x)<frame.extents.x+.18f)return;
-            opening=!opening;
-            windowHandle.InteractionText=opening ? "창문 닫기" : "창문 열기";
-            if (sillButton!=null) sillButton.gameObject.SetActive(false);
-            if (!sliding) SlideSash();
+            var player = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player) || (!admitted && !(onRoof && passedJoin))) return false;
+            var feet = player.GetPosition();
+            var frame = new Bounds(windowBlocker.transform.position, windowBlocker.size);
+            bool outside = feet.z < frame.center.z;
+            return (outside ? onRoof : admitted) && Mathf.Abs(feet.z - frame.center.z) < 1.75f &&
+                feet.x >= frame.min.x - .9f && feet.x <= frame.max.x + sashTravel + .7f &&
+                Mathf.Abs(feet.y - frame.min.y) <= 1.36f;
+        }
+
+        public override void InputUse(bool pressed, UdonInputEventArgs args)
+        {
+            if (!isWindowHandle) return;
+            bool left = args.handType == HandType.LEFT;
+            if (pressed && !dragging)
+            {
+                leftGrip = left; lastPress = Time.frameCount;
+                if (Time.frameCount - lastTouch <= 1) BeginSashDrag();
+            }
+            else if (!pressed && left == leftGrip)
+            {
+                dragging = false; lastPress = -10; lastTouch = -10;
+            }
+        }
+
+        // A grab and a use on this pane may arrive in either order in one input frame.
+        private void BeginSashDrag()
+        {
+            if (dragging || gateway == null || !gateway.CanReachSash()) return;
+            var player = Networking.LocalPlayer;
+            var pose = player.GetTrackingData(player.IsUserInVR()
+                ? (leftGrip ? VRCPlayerApi.TrackingDataType.LeftHand : VRCPlayerApi.TrackingDataType.RightHand)
+                : VRCPlayerApi.TrackingDataType.Head);
+            var track = gateway.sash.parent;
+            Vector3 direction = track.InverseTransformDirection(pose.rotation * Vector3.forward);
+            Vector3 origin = track.InverseTransformPoint(pose.position);
+            // Keep the original reach when the wrist or desktop camera turns, even at a grazing angle.
+            dragDepth = Mathf.Abs(direction.z) > .06f ? Mathf.Clamp(-origin.z / direction.z, 0f, 2.2f) : 0f;
+            firstPoint = origin.x + direction.x * dragDepth;
+            firstSlide = gateway.slide;
+            dragging = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!dragging) return;
+            if (!gateway.CanReachSash()) { dragging = false; return; }
+            var player = Networking.LocalPlayer;
+            var pose = player.GetTrackingData(player.IsUserInVR()
+                ? (leftGrip ? VRCPlayerApi.TrackingDataType.LeftHand : VRCPlayerApi.TrackingDataType.RightHand)
+                : VRCPlayerApi.TrackingDataType.Head);
+            float point = gateway.sash.parent.InverseTransformPoint(pose.position + pose.rotation * Vector3.forward * dragDepth).x;
+            gateway.SetSashPosition(firstSlide + (point - firstPoint) / gateway.sashTravel);
+        }
+
+        private void SetSashPosition(float amount)
+        {
+            float next = Mathf.Clamp01(amount);
+            if (Mathf.Abs(slide-next)<.0001f) return;
+            var frame = new Bounds(windowBlocker.transform.position, windowBlocker.size);
+            var feet = Networking.LocalPlayer.GetPosition();
+            if (opening && next < .93f && Mathf.Abs(feet.z-frame.center.z)<.31f &&
+                Mathf.Abs(feet.x-frame.center.x)<frame.extents.x+.18f) return;
+            slide = next;
+            sash.localPosition = Vector3.right * (sashTravel * slide);
+            opening = slide >= .93f;
+            windowBlocker.enabled = !opening;
+            if (sillButton != null && sillButton.gameObject.activeSelf != (onRoof && opening))
+                sillButton.gameObject.SetActive(onRoof && opening);
         }
 
         public void MountSill()
         {
             var player=Networking.LocalPlayer;
-            if(!Utilities.IsValid(player) || !onRoof || !passedJoin || !opening || slide<1f)return;
+            if(!Utilities.IsValid(player) || !onRoof || !passedJoin || !opening)return;
             var frame=new Bounds(windowBlocker.transform.position,windowBlocker.size);
             var feet=player.GetPosition();
             if(Mathf.Abs(feet.x-frame.center.x)>frame.extents.x+.15f || feet.z>=frame.center.z ||
@@ -177,18 +245,6 @@ namespace JejuCozyLoft
             player.SetVelocity(Vector3.zero);
             player.TeleportTo(new Vector3(frame.center.x,frame.min.y+.027f,frame.center.z-.04f),
                 player.GetRotation(),VRC_SceneDescriptor.SpawnOrientation.AlignPlayerWithSpawnPoint,false);
-        }
-
-        public void SlideSash()
-        {
-            if (sash == null) return;
-            float target = opening ? 1f : 0f;
-            slide = Mathf.MoveTowards(slide, target, 2.1f*Time.deltaTime);
-            sash.localPosition = Vector3.right*(sashTravel*Mathf.SmoothStep(0f,1f,slide));
-            windowBlocker.enabled = slide < 1f;
-            if (sillButton!=null) sillButton.gameObject.SetActive(onRoof && opening && slide>=1f);
-            sliding = slide != target;
-            if (sliding) SendCustomEventDelayedFrames(nameof(SlideSash),1);
         }
 
         private void MoveLocalPlayer(Transform destination)
@@ -273,14 +329,16 @@ namespace JejuCozyLoft
         {
             opening = false;
             if(sillButton!=null)sillButton.gameObject.SetActive(false);
-            if (windowHandle != null) windowHandle.InteractionText = "창문 열기";
+            if (windowHandle != null) windowHandle.dragging = false;
             if (windowBlocker != null) windowBlocker.enabled = true;
-            if (slide > 0f && !sliding) SlideSash();
+            slide = 0f;
+            if (sash != null) sash.localPosition = Vector3.zero;
         }
 
         public void LeaveRoom()
         {
             admitted=false; onRoof=false; passedJoin=false; crossedSill=false;
+            InteractionText = verifiedLocally ? "지붕으로" : "채광창 살펴보기";
             CloseWindow();
             if (windowWallMirror != null) windowWallMirror.SuspendViews();
             if (roomMirror != null && roomMirror.sharedTVMirror == null) roomMirror.SuspendViews();
@@ -296,7 +354,7 @@ namespace JejuCozyLoft
 
         public override void OnPlayerTriggerStay(VRCPlayerApi player)
         {
-            if (gateway != null && !isWindowHandle && !isSill && Utilities.IsValid(player) && player.isLocal) gateway.CheckAdmission();
+            if (gateway != null && !isWindowHandle && !isSill && !isHatchFace && Utilities.IsValid(player) && player.isLocal) gateway.CheckAdmission();
         }
 
         public override void OnPlayerRespawn(VRCPlayerApi p)
