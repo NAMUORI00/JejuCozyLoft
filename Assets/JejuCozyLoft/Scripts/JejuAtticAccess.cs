@@ -14,7 +14,16 @@ namespace JejuCozyLoft
         public Transform landing, kitchen;
         public BoxCollider roomBounds;
         public float ridgeHeight, roofSlope;
-        private bool roomWatchScheduled;
+        public Transform roofLanding, sash, hatchPivot;
+        public BoxCollider windowBlocker;
+        public Bounds[] roofAreas;
+        public Bounds kitchenAccess, roofJoin;
+        public JejuDoorController southCurtain;
+        public bool isWindowHandle;
+        public JejuAtticAccess windowHandle;
+        private bool roomWatchScheduled, onRoof, passedJoin, crossedSill, opening, sliding;
+        private float slide;
+        private Vector3 lastFeet;
         public JejuMirrorController roomMirror, windowWallMirror;
         // A separate instance on the room trigger forwards local boundary events to the skylight.
         public JejuAtticAccess gateway;
@@ -61,14 +70,26 @@ namespace JejuCozyLoft
                 visits += stamp;
                 PlayerData.SetString(PassKey, visits);
             }
-            if (verifiedLocally && keypad.activeSelf) EnterRoom();
+            if (verifiedLocally) RevealHatch();
+            if (verifiedLocally && keypad.activeSelf) EnterRoof();
         }
 
-        public override void Interact() { OpenPad(); }
+        private void RevealHatch()
+        {
+            if (hatchPivot != null)
+                hatchPivot.localRotation = Quaternion.Euler(-64f,0f,0f);
+        }
+
+        public override void Interact()
+        {
+            if (isWindowHandle && gateway != null) gateway.OpenWindow();
+            else OpenPad();
+        }
         public void OpenPad()
         {
             if (keypad == null || !Utilities.IsValid(Networking.LocalPlayer)) return;
-            if (verifiedLocally) { EnterRoom(); return; }
+            if (!kitchenAccess.Contains(Networking.LocalPlayer.GetPosition())) return;
+            if (verifiedLocally) { EnterRoof(); return; }
             var eyes = Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
             var place = new Vector3(7.12f, Mathf.Clamp(eyes.y-.10f,1.12f,3.55f), -.19f);
             Vector3 away=place-eyes;
@@ -96,10 +117,11 @@ namespace JejuCozyLoft
         public void Digit9(){Digit("9");}
         public void Confirm()
         {
-            if(keypad==null || !keypad.activeSelf)return;
+            if(keypad==null || !keypad.activeSelf || !kitchenAccess.Contains(Networking.LocalPlayer.GetPosition()))return;
             if (!MatchesCode(digits)) { digits=""; readout.text="다시 입력해 주세요"; return; }
             verifiedLocally = true;
-            EnterRoom();
+            RevealHatch();
+            EnterRoof();
             RestoreVisit();
         }
 
@@ -111,11 +133,56 @@ namespace JejuCozyLoft
             return a==67058 && b==263005;
         }
 
-        private void EnterRoom()
+        private void EnterRoof()
         {
-            admitted=true;ClosePad();
-            MoveLocalPlayer(landing);
+            ClosePad();
+            if (!verifiedLocally || roofLanding == null || !Utilities.IsValid(Networking.LocalPlayer) ||
+                !kitchenAccess.Contains(Networking.LocalPlayer.GetPosition())) return;
+            LeaveRoom();
+            onRoof = true;
+            lastFeet = roofLanding.position;
+            MoveLocalPlayer(roofLanding);
             ScheduleRoomWatch();
+        }
+
+        public void OpenWindow()
+        {
+            if (!onRoof || !passedJoin || !Utilities.IsValid(Networking.LocalPlayer)) return;
+            var feet = Networking.LocalPlayer.GetPosition();
+            var frame = new Bounds(windowBlocker.transform.position,windowBlocker.size);
+            if (feet.x < frame.min.x-.12f || feet.x > frame.max.x+.12f ||
+                feet.z >= frame.center.z || feet.z < frame.center.z-1.1f ||
+                Mathf.Abs(feet.y-frame.min.y) > 1.02f) return;
+            if (opening)
+            {
+                // A second use mounts the actual sill for players who prefer not to jump.
+                if (slide<1f || feet.y>=frame.min.y-.05f) return;
+                var player=Networking.LocalPlayer;
+                var sill=new Vector3(frame.center.x,frame.min.y+.027f,frame.center.z-.04f);
+                player.SetVelocity(Vector3.zero);
+                player.TeleportTo(sill,player.GetRotation(),VRC_SceneDescriptor.SpawnOrientation.AlignPlayerWithSpawnPoint,false);
+                return;
+            }
+            opening = true;
+            windowHandle.InteractionText = "창턱 오르기";
+            if (southCurtain != null && southCurtain.OpenFraction() < .98f)
+            {
+                Networking.SetOwner(Networking.LocalPlayer, southCurtain.gameObject);
+                southCurtain.DragTo(1f);
+                southCurtain.FinishDrag();
+            }
+            if (!sliding) SlideSash();
+        }
+
+        public void SlideSash()
+        {
+            if (sash == null) return;
+            float target = opening ? 1f : 0f;
+            slide = Mathf.MoveTowards(slide, target, 2.1f*Time.deltaTime);
+            sash.localPosition = Vector3.right*(1.075f*Mathf.SmoothStep(0f,1f,slide));
+            windowBlocker.enabled = slide < 1f;
+            sliding = slide != target;
+            if (sliding) SendCustomEventDelayedFrames(nameof(SlideSash),1);
         }
 
         private void MoveLocalPlayer(Transform destination)
@@ -128,43 +195,91 @@ namespace JejuCozyLoft
 
         private void ScheduleRoomWatch()
         {
-            if(roomWatchScheduled || !admitted)return;
-            roomWatchScheduled=true;
-            SendCustomEventDelayedSeconds(nameof(WatchRoom),.20f);
+            if (roomWatchScheduled || (!onRoof && !admitted)) return;
+            roomWatchScheduled = true;
+            SendCustomEventDelayedSeconds(nameof(WatchRoom),.08f);
         }
 
         public void WatchRoom()
         {
-            roomWatchScheduled=false;
-            if(!admitted)return;
-            RecoverOutsideRoom();
+            roomWatchScheduled = false;
+            if (!Utilities.IsValid(Networking.LocalPlayer)) return;
+            Vector3 feet = Networking.LocalPlayer.GetPosition();
+            if (onRoof)
+            {
+                // Test the actual crossing, even if a frame straddles the threshold.
+                Vector3 frame = windowBlocker.transform.position;
+                if (passedJoin && opening && !windowBlocker.enabled && !crossedSill &&
+                    lastFeet.z <= frame.z && feet.z > frame.z && Vector3.Distance(lastFeet,feet)<1.5f)
+                {
+                    var through = Vector3.Lerp(lastFeet, feet, (frame.z-lastFeet.z)/(feet.z-lastFeet.z));
+                    crossedSill = Mathf.Abs(through.x-frame.x)<windowBlocker.size.x*.5f &&
+                        through.y >= frame.y-windowBlocker.size.y*.5f-.18f && through.y < frame.y+windowBlocker.size.y*.5f;
+                }
+                if (crossedSill && feet.z > frame.z+.38f && roomBounds.bounds.Contains(feet))
+                {
+                    admitted = true;
+                    onRoof = false;
+                    CloseWindow();
+                }
+                else
+                {
+                    bool inWalk = false;
+                    for (int i=0;i<roofAreas.Length;i++)
+                        if (roofAreas[i].Contains(feet)) inWalk = true;
+                    if (roofJoin.Contains(feet)) passedJoin = true;
+                    bool inRoom=roomBounds.bounds.Contains(feet);
+                    if ((!inWalk && !inRoom) || (inRoom && !crossedSill)) { ReturnToKitchen(); return; }
+                }
+                lastFeet = feet;
+            }
+            else if (admitted) RecoverOutsideRoom();
             ScheduleRoomWatch();
         }
 
         public void RecoverOutsideRoom()
         {
-            if(!admitted || roomBounds==null || !Utilities.IsValid(Networking.LocalPlayer))return;
-            var feet=Networking.LocalPlayer.GetPosition();
-            var box=roomBounds.bounds;
-            float roofAtFeet=ridgeHeight-Mathf.Abs(feet.x-box.center.x)*roofSlope;
-            if(feet.x<box.min.x-.08f || feet.x>box.max.x+.08f ||
-               feet.z<box.min.z-.08f || feet.z>box.max.z+.08f ||
-               feet.y<box.min.y-.11f || feet.y>roofAtFeet+.025f)
-                MoveLocalPlayer(landing);
+            if (!admitted || roomBounds == null || !Utilities.IsValid(Networking.LocalPlayer)) return;
+            var feet = Networking.LocalPlayer.GetPosition();
+            var box = roomBounds.bounds;
+            float roofAtFeet = ridgeHeight-Mathf.Abs(feet.x-box.center.x)*roofSlope;
+            if (feet.x<box.min.x-.08f || feet.x>box.max.x+.08f ||
+                feet.z<box.min.z-.08f || feet.z>box.max.z+.08f ||
+                feet.y<box.min.y-.12f || feet.y>roofAtFeet+.025f) ReturnToKitchen();
         }
 
-        public void LeaveRoom(){admitted=false;if(windowWallMirror!=null)windowWallMirror.SuspendViews();if(roomMirror!=null && roomMirror.sharedTVMirror==null)roomMirror.SuspendViews();}
-        public void ReturnToKitchen(){LeaveRoom();ClosePad();MoveLocalPlayer(kitchen);}
-        public override void OnPlayerTriggerEnter(VRCPlayerApi p){if(gateway!=null&&p!=null&&p.isLocal&&!gateway.admitted)gateway.ReturnToKitchen();}
-        public override void OnPlayerTriggerExit(VRCPlayerApi p)
+        private void CloseWindow()
         {
-            if(gateway!=null && p!=null && p.isLocal && gateway.admitted)
-                SendCustomEventDelayedFrames(nameof(CheckRoomDeparture),2);
+            opening = false;
+            if (windowHandle != null) windowHandle.InteractionText = "창문 열기";
+            if (windowBlocker != null) windowBlocker.enabled = true;
+            if (slide > 0f && !sliding) SlideSash();
         }
-        public void CheckRoomDeparture()
+
+        public void LeaveRoom()
         {
-            if(gateway!=null)gateway.RecoverOutsideRoom();
+            admitted=false; onRoof=false; passedJoin=false; crossedSill=false;
+            CloseWindow();
+            if (windowWallMirror != null) windowWallMirror.SuspendViews();
+            if (roomMirror != null && roomMirror.sharedTVMirror == null) roomMirror.SuspendViews();
         }
-        public override void OnPlayerRespawn(VRCPlayerApi p){if(p!=null&&p.isLocal&&keypad!=null){ClosePad();LeaveRoom();}}
+
+        public void ReturnToKitchen() { LeaveRoom(); ClosePad(); MoveLocalPlayer(kitchen); }
+
+        public void CheckAdmission()
+        {
+            if (admitted || onRoof || !Utilities.IsValid(Networking.LocalPlayer)) return;
+            if (roomBounds.bounds.Contains(Networking.LocalPlayer.GetPosition())) ReturnToKitchen();
+        }
+
+        public override void OnPlayerTriggerStay(VRCPlayerApi player)
+        {
+            if (gateway != null && !isWindowHandle && Utilities.IsValid(player) && player.isLocal) gateway.CheckAdmission();
+        }
+
+        public override void OnPlayerRespawn(VRCPlayerApi p)
+        {
+            if (keypad != null && Utilities.IsValid(p) && p.isLocal) { ClosePad(); LeaveRoom(); }
+        }
     }
 }

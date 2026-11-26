@@ -65,6 +65,8 @@ public static partial class JejuGuestLayout
         changed |= FitHearthEffects();
         changed |= PlaceGlazingControls();
         changed |= BalanceConnectedRoomLights();
+        changed |= FitSkylightWalk();
+        changed |= FitEntryUmbrellas();
         changed |= BindWorldPalette();
         changed |= FitFixtureNetworkIds();
         return changed;

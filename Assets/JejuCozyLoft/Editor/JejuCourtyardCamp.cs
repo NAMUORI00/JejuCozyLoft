@@ -81,6 +81,11 @@ namespace JejuCozyLoft.Editor
                 CreateCampShelter();
                 changed = true;
             }
+            else if (!oldDome.GetComponent<MeshFilter>().sharedMesh.name.EndsWith("SleevedTouringDome"))
+            {
+                CreateCampShelter(oldDome);
+                changed = true;
+            }
             if (!root.Find("CourtyardLookingGlass"))
             {
                 PlaceCampMirror();
@@ -122,27 +127,33 @@ namespace JejuCozyLoft.Editor
 
         // Dimensions and construction are based on the Coleman Touring Dome/LX (2000038142).
         // Its open vestibule is shortened to keep the courtyard path clear.
-        static void CreateCampShelter()
+        static void CreateCampShelter(Transform installed = null)
         {
-            // Retain the original baked mesh asset IDs for existing scenes.
-            var tent = New("CourtCanvasShelter", V(6.89f, CampGrade, 3.12f));
-            var fly = Surface("TouringOliveFly", new Color(.50f,.54f,.35f), .27f, 0, "TouringRipstop");
-            fly.mainTextureScale = new Vector2(11, 8);
-            var lining = Surface("TouringIvoryLiner", new Color(.84f,.80f,.67f), .18f, 0, "TouringRipstop");
-            lining.mainTextureScale = new Vector2(10, 8);
-            var net = Surface("TouringInsectMesh", Color.white, .09f, 0, "TouringDoorMesh");
-            net.mainTextureScale = new Vector2(17, 8);
-            net.SetOverrideTag("RenderType","Transparent");
-            net.SetFloat("_Mode", 2);
-            net.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);
-            net.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
-            net.SetInt("_ZWrite",0);
-            net.EnableKeyword("_ALPHABLEND_ON");
-            net.renderQueue = (int)RenderQueue.Transparent;
-            var binding = Surface("CampBoundEdges",new Color(.196f,.219f,.17f),.16f);
-            var loadPatch = Surface("TouringLoadPatch",new Color(.36f,.39f,.26f),.22f,0,"TouringRipstop");
-            var hardware = M("SpringSatinAlloy");
-            var webbing = Surface("TouringOchreWebbing",new Color(.71f,.47f,.19f),.20f);
+            // Replace only the fabric assembly when updating a furnished tent.
+            var tent = New("SleevedTouringDome", V(6.89f, CampGrade, 3.12f));
+            // The installed fabric may have weather shaders and authored material overrides.
+            Material Fabric(string id,Color color,float gloss,string texture=null)
+                =>installed?M(id):Surface(id,color,gloss,0,texture);
+            var fly=Fabric("TouringOliveFly",new Color(.50f,.54f,.35f),.27f,"TouringRipstop");
+            var lining=Fabric("TouringIvoryLiner",new Color(.84f,.80f,.67f),.18f,"TouringRipstop");
+            var net=Fabric("TouringInsectMesh",Color.white,.09f,"TouringDoorMesh");
+            if(!installed)
+            {
+                fly.mainTextureScale=new Vector2(11,8);
+                lining.mainTextureScale=new Vector2(10,8);
+                net.mainTextureScale=new Vector2(17,8);
+                net.SetOverrideTag("RenderType","Transparent");
+                net.SetFloat("_Mode",2);
+                net.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);
+                net.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
+                net.SetInt("_ZWrite",0);
+                net.EnableKeyword("_ALPHABLEND_ON");
+                net.renderQueue=(int)RenderQueue.Transparent;
+            }
+            var binding=Fabric("CampBoundEdges",new Color(.196f,.219f,.17f),.16f);
+            var loadPatch=Fabric("TouringLoadPatch",new Color(.36f,.39f,.26f),.22f,"TouringRipstop");
+            var hardware=M("SpringSatinAlloy");
+            var webbing=Fabric("TouringOchreWebbing",new Color(.71f,.47f,.19f),.20f);
             float sill = T("KitchenCourtInteriorSill").GetComponent<Renderer>().bounds.min.y;
             float height = Mathf.Min(1.19f, sill - CampGrade - .17f);
             void Panel(string name, int nx, int nz, Func<float,float,Vector3> map, Material material)
@@ -352,18 +363,26 @@ namespace JejuCozyLoft.Editor
             foreach(int side in new[]{-1,1})
             {
                 int sign=side;
+                Vector3 Outside(float u,float v)
+                {
+                    const float delta=.002f;
+                    var across=Inner(Mathf.Min(1,u+delta),v)-Inner(Mathf.Max(0,u-delta),v);
+                    var along=Inner(u,Mathf.Min(1,v+delta))-Inner(u,Mathf.Max(0,v-delta));
+                    return Vector3.Cross(along,across).normalized;
+                }
                 Vector3 Pole(float t)
                 {
                     float u=sign<0?t:1-t;
                     var p=Inner(u,t);
-                    float lift=.035f*Mathf.Sin(t*Mathf.PI);
-                    return p+V(sign*.015f*(1-2*t),lift,0);
+                    float crown=sign>0 ? .019f*Mathf.Exp(-100f*(t-.5f)*(t-.5f)) : 0f;
+                    return p+Outside(u,t)*(.027f+crown);
                 }
                 Cord("Segmented arch pole",Pole,48,.006f,hardware);
                 foreach(float t in new[]{.14f,.31f,.68f,.86f})
                 {
                     var p=Pole(t);
-                    CampTube(tent,p,p-Vector3.up*.033f,.005f,binding);
+                    float u=sign<0?t:1-t;
+                    CampTube(tent,p,Inner(u,t)+Outside(u,t)*.0055f,.004f,binding);
                     Cord("Pole ferrule",u=>Pole(t+.012f*u),3,.0073f,binding);
                 }
             }
@@ -381,6 +400,16 @@ namespace JejuCozyLoft.Editor
             Detail(tent,"Bound groundsheet",V(0,.022f,-.098f),V(2.16f,.024f,1.74f),binding);
             Detail(tent,"Woven floor rug",V(0,.042f,-.11f),V(1.96f,.014f,1.54f),M("RidgeFlatweave"));
             BakeDetailGroup(tent);
+            if(installed)
+            {
+                var filter=installed.GetComponent<MeshFilter>();
+                var renderer=installed.GetComponent<MeshRenderer>();
+                filter.sharedMesh=tent.GetComponent<MeshFilter>().sharedMesh;
+                renderer.sharedMaterials=tent.GetComponent<MeshRenderer>().sharedMaterials;
+                Record(filter);Record(renderer);
+                UnityEngine.Object.DestroyImmediate(tent.gameObject);
+                return;
+            }
             tent.name = "CourtTouringDome";
             OutfitCamp(tent, fly, loadPatch);
         }
