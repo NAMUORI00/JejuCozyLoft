@@ -104,7 +104,7 @@ namespace JejuCozyLoft.Editor
                 loftChanged=FurnishRidgeStudio()||loftChanged;
                 var card=(RectTransform)T("HideoutMirrorMenu");var mount=V(-1.407f,6.035f,.62f);
                 if(Vector3.Distance(card.anchoredPosition3D,mount)>.001f){card.anchoredPosition3D=mount;Record(card);return true;}
-                var settingsSlider=T("RoomBrightness").GetComponent<Slider>();
+                var settingsSlider=T("Spawn_ControlPanel_Canvas").Find("RoomBrightness").GetComponent<Slider>();
                 var prefs=original.Select(t=>t?t.GetComponent<JejuComfortPanelController>():null).First(c=>c);
                 return AddBrightnessWheel(settingsSlider,prefs)||loftChanged;
             }

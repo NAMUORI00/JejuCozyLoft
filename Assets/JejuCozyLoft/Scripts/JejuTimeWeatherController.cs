@@ -96,6 +96,7 @@ namespace JejuCozyLoft
         private float frontWeight, frontPhase;
         public GameObject harborBankRoot,hillBankRoot,showerBankRoot;
         public Material summitMaterial;
+        public Renderer summitTerrain;
         public Material harborMist, hillCloud, showerShaft;
         public ParticleSystem driftSnow;
         public AudioSource drizzleDrops, snowWhisper, offshoreRumble;
@@ -272,6 +273,11 @@ namespace JejuCozyLoft
 
         private void Start()
         {
+            if(summitTerrain!=null && summitMaterial!=null)
+            {
+                var land=summitTerrain.bounds;
+                summitMaterial.SetVector("_SummitRange",new Vector4(land.min.y,land.max.y,0,0));
+            }
             UpdateRealClocks();
             CacheParticleBaseRates();
             double nowSec = GetSyncedSeconds();
@@ -503,6 +509,11 @@ namespace JejuCozyLoft
             return u < .32f ? Mathf.Lerp(.13f,.33f,u/.32f) :
                  (u < .67f ? Mathf.Lerp(.34f,.65f,(u-.32f)/.35f) : Mathf.Lerp(.70f,1f,(u-.67f)/.33f));
         }
+        private float AirMass(double seconds)
+        {
+            return .62f*Mathf.Sin(PhaseRadians(seconds+41.0,1933.0)) + .38f*Mathf.Sin(PhaseRadians(seconds+503.0,3119.0));
+        }
+
         private void EvaluateWeatherField(
             double serverSec,
             out float rainTarget, out float snowTarget,
@@ -514,9 +525,7 @@ namespace JejuCozyLoft
                 0.34f * Mathf.Sin(PhaseRadians(serverSec + 113.0, 739.0)) +
                 0.18f * Mathf.Sin(PhaseRadians(serverSec + 271.0, 1291.0));
 
-            float coldFront =
-                0.62f * Mathf.Sin(PhaseRadians(serverSec + 41.0, 1933.0)) +
-                0.38f * Mathf.Sin(PhaseRadians(serverSec + 503.0, 3119.0));
+            float coldFront = AirMass(serverSec);
 
             float g1 = PhaseRadians(serverSec, 19.0);
             float g2 = PhaseRadians(serverSec + 7.0, 43.0);
@@ -930,7 +939,9 @@ namespace JejuCozyLoft
             float fogBank=currentFront==SeaFog?frontWeight:0f;
             float lowDeck=currentFront==Drizzle?frontWeight:0f;
             float passingShower=currentFront==SunShower?frontWeight:0f;
-            float alpineSnow=currentFront==SummitSnow?frontWeight:0f;
+            float rime = weatherOverride==0 ? .48f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.16f,-.71f,AirMass(serverSec))) : 0;
+            float alpineFront = currentFront==SummitSnow || currentFront==SnowDrift ? frontWeight : 0;
+            float alpineSnow = Mathf.Max(Mathf.Max(rime, alpineFront), Mathf.Max(_smoothSnow, _snowAccumulation));
             float offshore=currentFront==OffshoreStorm?frontWeight:0f;
             float blowing=currentFront==SnowDrift?frontWeight*FrontWind(currentFront,frontPhase):0f;
             sunBreak=Mathf.Max(sunBreak,passingShower*solarWeight*.86f);

@@ -11,7 +11,7 @@ namespace JejuCozyLoft.Editor
         static bool FitCharacterPrintViewers()
         {
             var names = new[] { "ConsolePictureFrame", "AmberAvatarPortraitFrame", "SageAvatarPortraitFrame",
-                                "KitchenPictureFrame", "ComputerDeskPicture", "StylerKeepsake" };
+                                "KitchenPictureFrame", "ComputerDeskPicture", "StylerKeepsake", "AtticReadingDeskPrint" };
             const string viewLabel = "보기";
             bool changed = false;
             foreach (string name in names) {

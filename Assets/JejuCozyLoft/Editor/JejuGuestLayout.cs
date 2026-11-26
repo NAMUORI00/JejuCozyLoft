@@ -47,12 +47,21 @@ public static partial class JejuGuestLayout
         changed |= ClearHerbalShop();
         changed |= FitWeatherFronts();
         changed |= PlaceStylerKeepsake();
+        changed |= FitReadingDeskPrint();
         changed |= FitCharacterPrintViewers();
-        changed |= BindWorldPalette();
+        changed |= FitConsoleFrameContact();
+        changed |= BindSummitTerrain();
         changed |= FitPersonalMirrorViews();
         changed |= FinishCampsiteAndLid();
         changed |= GradeNeighbourApproaches();
         changed |= FitWorkbenchModels();
+        changed |= FitRidgeControlStation();
+        changed |= FitLoftRailSockets();
+        changed |= FitControllerLanyards();
+        changed |= FitAeronSuspension();
+        changed |= FitPantryAppliances();
+        changed |= FitHandShowerCradle();
+        changed |= BindWorldPalette();
         changed |= FitFixtureNetworkIds();
         return changed;
     }

@@ -35,10 +35,30 @@ namespace JejuCozyLoft
         private bool effectsOn = true, musicOn = true;
         private bool movieLoaded;
         private bool loadingVideo;
-        public Slider brightnessSlider;
+        public Slider brightnessSlider, upstairsBrightness;
+        public Text[] downstairsReadouts, upstairsReadouts;
+        private float nextPanelUpdate;
+
+        public void ApplyUpstairsBrightness()
+        {
+            if (upstairsBrightness == null || brightnessSlider == null) return;
+            brightnessSlider.SetValueWithoutNotify(upstairsBrightness.value);
+            ApplyBrightnessSlider();
+        }
+
+        private void RefreshUpstairsMenu()
+        {
+            if (upstairsBrightness == null || Time.unscaledTime < nextPanelUpdate) return;
+            nextPanelUpdate = Time.unscaledTime + .25f;
+            upstairsBrightness.SetValueWithoutNotify(brightnessSlider.value);
+            for (int i=0; i<upstairsReadouts.Length; i++)
+                if (upstairsReadouts[i].text != downstairsReadouts[i].text)
+                    upstairsReadouts[i].text = downstairsReadouts[i].text;
+        }
 
         private void Update()
         {
+            RefreshUpstairsMenu();
             bool ready=videoPlayer!=null && videoPlayer.VideoPlayerHandle!=null;
             SetMediaState(ready && videoPlayer.IsLoading,
                 ready && videoPlayer.IsPlaying && !videoPlayer.Paused && !videoPlayer.Stopped);

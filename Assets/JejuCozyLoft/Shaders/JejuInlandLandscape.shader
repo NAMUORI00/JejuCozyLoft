@@ -11,6 +11,7 @@ Shader "Jeju/InlandLandscape"
         _FieldGround ("Measured field ground", 2D) = "gray" {}
         _ScannedField ("Field scan weight", Range(0,1)) = 0
         _ForestCanopy ("Mountain forest canopy", 2D) = "white" {}
+        _SummitRange ("Mountain foot and crest", Vector) = (-0.26,49.458,0,0)
         _AlpineSnow ("Snow above the island snowline", Range(0,1)) = 0
         _Mountain ("Distant mountain", Range(0,1)) = 0
         _Glazing ("Window glazing", Range(0,1)) = 0
@@ -36,6 +37,7 @@ Shader "Jeju/InlandLandscape"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
             float _AlpineSnow;
+            float4 _SummitRange;
             sampler2D _MainTex; float4 _MainTex_ST, _Color, _SkyTint;
             float4 _Pane;
             sampler2D _ForestCanopy, _FieldGround; float _ScannedField, _MineralFacade; sampler2D _FacadeGrain;
@@ -113,7 +115,7 @@ Shader "Jeju/InlandLandscape"
                     forest += (leaf-luma)*float3(.11,.12,.10);
                     float3 crownColor=float3(.025,.061,.035)+leaf*float3(.66,.75,.51)+luma*.18;
                     forest=lerp(forest,crownColor,.61);
-                    float altitude=saturate((i.world.y+.26)/58.2);
+                    float altitude=saturate((i.world.y-_SummitRange.x)/max(1,_SummitRange.y-_SummitRange.x));
                     float exposure=smoothstep(.78,.98,altitude + (1-n.y)*.20 + (glades.g-.20)*.17);
                     float rockGrain=tex2D(_MainTex,forestUV*.14).r;
                     float3 scrub=lerp(float3(.149,.184,.132),float3(.30,.281,.220),saturate((1-n.y)*1.65+.32*rockGrain));
@@ -133,12 +135,19 @@ Shader "Jeju/InlandLandscape"
                     col=lerp(col,blueRidge,aerial*day);
                     float moonContour=saturate(n.y*.48+altitude*.39);
                     col=lerp(lerp(float3(.007,.012,.021),float3(.020,.028,.043),moonContour),col,smoothstep(.05,.74,day));
-                    float frost=smoothstep(.922,.995,altitude+.021*(rockGrain-.5))*(.12+.74*_SnowAmount)*smoothstep(.17,.8,n.y);
-                    col=lerp(col,lerp(float3(.025,.034,.045),float3(.66,.73,.78),day),frost*day);
-                    float snowlineAltitude=lerp(.96,.62,_AlpineSnow);
-                    float alpine=smoothstep(snowlineAltitude-.04,snowlineAltitude+.07,altitude+.045*(rockGrain-.5))*smoothstep(.18,.77,n.y);
-                    snow=max(snow,alpine*_AlpineSnow);
-                    snow*=smoothstep(.36,.91,altitude)*(.65+.35*luma);
+                    // The exposed basalt ribs stay dark. Snow gathers first on the crater rim,
+                    // then in sheltered upper gullies as the front strengthens.
+                    float cover=saturate(_AlpineSnow);
+                    float band=lerp(.967,.858,cover);
+                    float flutes=sin(coords.x*.30+sin(coords.y*.19)*1.6)*.5+.5;
+                    float shelter=.040*(flutes-.5)+.033*(rockGrain-.45)+.020*n.z;
+                    float rim=smoothstep(band-.018,band+.040,altitude+shelter);
+                    float ledges=smoothstep(.36,.91,n.y)*lerp(.68,1,flutes);
+                    float3 powder=lerp(float3(.035,.048,.069),float3(.81,.85,.88),day);
+                    powder*=lerp(.70,1.05,saturate(.28+.48*n.y+.28*sunFacing));
+                    powder=lerp(powder,_SkyTint.rgb*lerp(.28,.72,day),air*.64);
+                    col=lerp(col,powder,rim*ledges*sqrt(cover));
+                    snow=0; // Lowland accumulation belongs to the village surfaces.
                 }
                 col=lerp(col,lerp(float3(.15,.21,.27),float3(.78,.85,.88),day),snow*.85*lerp(.035,1,day));
 
@@ -166,4 +175,3 @@ Shader "Jeju/InlandLandscape"
     }
     Fallback "Diffuse"
 }
-

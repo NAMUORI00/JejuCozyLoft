@@ -8,6 +8,17 @@ namespace JejuCozyLoft.Editor
 {
     public static partial class JejuGuestLayout
     {
+        static bool BindSummitTerrain()
+        {
+            var weather=T("JejuSystems").GetComponent<JejuTimeWeatherController>();
+            var terrain=T("Inland_Hallasan").GetComponent<Renderer>();
+            if(weather.summitTerrain==terrain && weather.summitMaterial==terrain.sharedMaterial) return false;
+            weather.summitTerrain=terrain;
+            weather.summitMaterial=terrain.sharedMaterial;
+            Sync(weather);
+            return true;
+        }
+
         static bool FitWeatherFronts()
         {
             if(root.Find("Coastal weather fronts")) return false;

@@ -50,7 +50,7 @@ namespace JejuCozyLoft
         public GameObject videoControls;
         public void ShowVideo()
         {
-            if (televisionFeed != null && televisionFeed.activeSelf) SetMirrorOff();
+            if ((televisionFeed != null && televisionFeed.activeSelf) || HasWideView()) SetMirrorOff();
         }
 
         private void Start()
@@ -214,6 +214,7 @@ namespace JejuCozyLoft
             else
             {
                 mirrorLQ.SetActive(false); mirrorHQ.SetActive(false); mirrorCutout.SetActive(false);
+                if (videoControls != null) videoControls.SetActive(true);
                 UpdateLabels("거울 · 꺼짐");
             }
         }
@@ -227,6 +228,7 @@ namespace JejuCozyLoft
             if(sharedTVMirror!=null && view!=null){
                 var companion=view==tvWideLQ?sharedTVMirror.mirrorLQ:view==tvWideHQ?sharedTVMirror.mirrorHQ:sharedTVMirror.mirrorCutout;
                 companion.SetActive(true);sharedTVMirror.UpdateLabels(label);
+                if (sharedTVMirror.videoControls != null) sharedTVMirror.videoControls.SetActive(false);
             }
         }
         public void SetTVWideLQ(){ SelectTVMirror(tvWideLQ,"TV 앞 거울 · LQ"); }

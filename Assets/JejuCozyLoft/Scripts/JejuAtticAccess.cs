@@ -2,10 +2,11 @@ using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
 using VRC.SDKBase;
+using VRC.SDK3.Persistence;
 
 namespace JejuCozyLoft
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class JejuAtticAccess : UdonSharpBehaviour
     {
         public GameObject keypad;
@@ -19,11 +20,55 @@ namespace JejuCozyLoft
         public JejuAtticAccess gateway;
         [System.NonSerialized] public bool admitted;
         private string digits = "";
+        // The owner issues an instance stamp. Only the local player's own passes are persisted.
+        [UdonSynced] private string instanceStamp = "";
+        private const string PassKey = "cozy.skylight.visits";
+        private bool verifiedLocally, dataReady;
+        private string visits = "";
+
+        private void Start() { EnsureInstanceStamp(); }
+
+        public override void OnOwnershipTransferred(VRCPlayerApi player) { EnsureInstanceStamp(); }
+
+        private void EnsureInstanceStamp()
+        {
+            if (keypad == null || !Networking.IsOwner(gameObject) || instanceStamp != "") return;
+            instanceStamp = Networking.GetNetworkDateTime().Ticks.ToString() + "-" + Random.Range(100000, 999999).ToString();
+            RequestSerialization();
+            RestoreVisit();
+        }
+
+        public override void OnPlayerRestored(VRCPlayerApi player)
+        {
+            if (keypad == null || !Utilities.IsValid(player) || !player.isLocal) return;
+            string saved;
+            visits = PlayerData.TryGetString(player, PassKey, out saved) ? saved : "";
+            dataReady = true;
+            RestoreVisit();
+        }
+
+        public override void OnDeserialization() { RestoreVisit(); }
+
+        private void RestoreVisit()
+        {
+            if (!dataReady || string.IsNullOrEmpty(instanceStamp)) return;
+            string stamp = "|" + instanceStamp + "|";
+            if (visits.Contains(stamp)) verifiedLocally = true;
+            else if (verifiedLocally)
+            {
+                // Keep one compact value for the player's recent instances.
+                if (visits.Length > 2400) visits = visits.Substring(visits.IndexOf("|", 1200));
+                visits += stamp;
+                PlayerData.SetString(PassKey, visits);
+            }
+            if (verifiedLocally && keypad.activeSelf) EnterRoom();
+        }
 
         public override void Interact() { OpenPad(); }
         public void OpenPad()
         {
             if (keypad == null || !Utilities.IsValid(Networking.LocalPlayer)) return;
+            if (verifiedLocally) { EnterRoom(); return; }
             var eyes = Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
             var place = new Vector3(7.12f, Mathf.Clamp(eyes.y-.10f,1.12f,3.55f), -.19f);
             Vector3 away=place-eyes;
@@ -52,9 +97,22 @@ namespace JejuCozyLoft
         public void Confirm()
         {
             if(keypad==null || !keypad.activeSelf)return;
+            if (!MatchesCode(digits)) { digits=""; readout.text="다시 입력해 주세요"; return; }
+            verifiedLocally = true;
+            EnterRoom();
+            RestoreVisit();
+        }
+
+        private bool MatchesCode(string value)
+        {
+            if (value == null || value.Length != 11) return false;
             int a=0,b=0;
-            for(int i=0;i<digits.Length;i++){int d="0123456789".IndexOf(digits.Substring(i,1))+1;a=(a*31+d)%1000003;b=(b*47+d)%1000033;}
-            if(digits.Length!=11 || a!=67058 || b!=263005){digits="";readout.text="다시 입력해 주세요";return;}
+            for(int i=0;i<value.Length;i++){int d="0123456789".IndexOf(value.Substring(i,1))+1;if(d==0)return false;a=(a*31+d)%1000003;b=(b*47+d)%1000033;}
+            return a==67058 && b==263005;
+        }
+
+        private void EnterRoom()
+        {
             admitted=true;ClosePad();
             MoveLocalPlayer(landing);
             ScheduleRoomWatch();
