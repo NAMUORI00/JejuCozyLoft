@@ -46,6 +46,7 @@ public static partial class JejuGuestLayout
         changed |= ClearHerbalShop();
         changed |= FitWeatherFronts();
         changed |= PlaceStylerKeepsake();
+        changed |= FitCharacterPrintViewers();
         changed |= BindWorldPalette();
         changed |= FitFixtureNetworkIds();
         return changed;

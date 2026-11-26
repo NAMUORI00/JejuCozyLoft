@@ -377,7 +377,7 @@ namespace JejuCozyLoft.Editor
                 "JejuDoorController",
                 "JejuBathFixtureController",
                 "JejuWashTowerController",
-                "JejuPlayerRosterController", "JejuToiletControl", "JejuEntryMonitor", "JejuRailGrip", "JejuSnackPickup", "JejuRoomAcoustics"
+                "JejuPlayerRosterController", "JejuToiletControl", "JejuEntryMonitor", "JejuRailGrip", "JejuSnackPickup", "JejuRoomAcoustics", "JejuCharacterPrint"
             };
 
             bool changed = false;

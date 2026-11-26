@@ -19,8 +19,8 @@ namespace JejuCozyLoft.Editor
             for (int i=0; i<prints.Length; i++) {
                 var path = F + prints[i] + ".png";
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                if (importer.maxTextureSize != 512) {
-                    importer.maxTextureSize = 512; importer.SaveAndReimport();
+                if (importer.maxTextureSize != 1024) {
+                    importer.maxTextureSize = 1024; importer.SaveAndReimport();
                 }
                 var position = V(top.min.x + (i == 0 ? .102f : .281f), top.max.y, i == 0 ? 2.508f : 2.493f);
                 changed |= FitStandingPicture(prints[i]+"Frame", prints[i], prints[i]+"Print", position,
