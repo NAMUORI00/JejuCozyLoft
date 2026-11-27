@@ -133,7 +133,7 @@ namespace JejuCozyLoft.Editor
 
         static bool FitAtticPane(JejuAtticAccess access)
         {
-            if (access.sillButton) return FitRooflightFace(access);
+            if (access.sillButton) return FitRooflightFace(access) | FitBedsideWindow(access);
             var sash=access.sash;
             var track=sash.parent;
             var opening=access.windowBlocker;
@@ -192,8 +192,44 @@ namespace JejuCozyLoft.Editor
             step.gameObject.SetActive(false);
             Sync(access);
             FitRooflightFace(access);
+            FitBedsideWindow(access);
             return true;
         }
+        static bool FitBedsideWindow(JejuAtticAccess access)
+        {
+            var track=access.sash.parent;
+            var pillow=T("HideoutPillowNorthPercale").GetComponent<Renderer>().bounds;
+            float x=pillow.center.x;
+            var grip=access.windowHandle.GetComponent<BoxCollider>();
+            var use=UdonSharpEditorUtility.GetBackingUdonBehaviour(access.windowHandle);
+            if(Mathf.Abs(track.position.x-x)<.001f && grip.size.x < .12f && Mathf.Approximately(use.proximity,.55f)) return false;
+            var walk=track.parent;
+            float half=access.windowBlocker.size.x*.5f;
+            float left=x-half,right=x+half;
+            void Shift(Transform t){var p=t.position;p.x=x;t.position=p;Record(t);}
+            void Jamb(string name,bool west)
+            {
+                var c=walk.Find(name).GetComponent<BoxCollider>();
+                float a=west ? c.bounds.min.x : right, b=west ? left : c.bounds.max.x;
+                var p=c.transform.position;p.x=(a+b)*.5f;c.transform.position=p;
+                var size=c.size;size.x=b-a;c.size=size;Record(c.transform);Record(c);
+            }
+            void Glazing(Transform t,bool west)
+            {
+                var glass=t.GetComponent<Renderer>().bounds;
+                float a=west ? glass.min.x : right,b=west ? left : glass.max.x;
+                var p=t.position;p.x=(a+b)*.5f;t.position=p;
+                var scale=t.localScale;scale.x*= (b-a)/glass.size.x;t.localScale=scale;Record(t);
+            }
+            Jamb("West jamb",true);Jamb("East jamb",false);
+            Glazing(T("RidgePanorama-1"),true);Glazing(walk.Find("East fixed light"),false);
+            Shift(walk.Find("Window sill"));Shift(walk.Find("Window lintel"));Shift(access.windowBlocker.transform);Shift(track);
+            // The two jambs still seal the wall. Only the moving stile accepts a nearby hand or pointer.
+            grip.center=V(-half,0,.032f);grip.size=V(.095f,access.windowBlocker.size.y-.16f,.25f);
+            grip.enabled=false;use.proximity=.55f;Record(grip);Record(use);
+            return true;
+        }
+
         static bool FitRooflightFace(JejuAtticAccess access)
         {
             if (access.hatchPivot.Find("Rooflight glass touch")) return false;

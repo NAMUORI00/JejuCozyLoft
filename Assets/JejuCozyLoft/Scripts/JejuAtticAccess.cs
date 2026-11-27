@@ -25,6 +25,8 @@ namespace JejuCozyLoft
         private bool dragging, leftGrip;
         private int lastPress = -10, lastTouch = -10;
         private float firstPoint, firstSlide, dragDepth;
+        private BoxCollider sashGrip;
+        private const float WristReach = .065f, DesktopReach = .45f;
         public JejuAtticAccess windowHandle;
         private bool roomWatchScheduled, onRoof, passedJoin, crossedSill, opening;
         private float slide;
@@ -40,7 +42,11 @@ namespace JejuCozyLoft
         private bool verifiedLocally, dataReady;
         private string visits = "";
 
-        private void Start() { EnsureInstanceStamp(); }
+        private void Start()
+        {
+            if (isWindowHandle) { sashGrip=GetComponent<BoxCollider>(); sashGrip.enabled=false; }
+            EnsureInstanceStamp();
+        }
 
         public override void OnOwnershipTransferred(VRCPlayerApi player) { EnsureInstanceStamp(); }
 
@@ -196,6 +202,14 @@ namespace JejuCozyLoft
             var pose = player.GetTrackingData(player.IsUserInVR()
                 ? (leftGrip ? VRCPlayerApi.TrackingDataType.LeftHand : VRCPlayerApi.TrackingDataType.RightHand)
                 : VRCPlayerApi.TrackingDataType.Head);
+            if (!NearGrip(pose.position, player.IsUserInVR() ? WristReach : DesktopReach)) return;
+            if (!player.IsUserInVR())
+            {
+                float distance;
+                var localBounds = new Bounds(sashGrip.center,sashGrip.size);
+                var ray = new Ray(transform.InverseTransformPoint(pose.position),transform.InverseTransformDirection(pose.rotation * Vector3.forward));
+                if (!localBounds.IntersectRay(ray,out distance) || distance > DesktopReach) return;
+            }
             var track = gateway.sash.parent;
             Vector3 direction = track.InverseTransformDirection(pose.rotation * Vector3.forward);
             Vector3 origin = track.InverseTransformPoint(pose.position);
@@ -206,14 +220,36 @@ namespace JejuCozyLoft
             dragging = true;
         }
 
+        private bool NearGrip(Vector3 point,float reach)
+        {
+            var bounds = new Bounds(sashGrip.center,sashGrip.size);
+            return bounds.SqrDistance(transform.InverseTransformPoint(point)) <= reach*reach;
+        }
+
         private void LateUpdate()
         {
-            if (!dragging) return;
+            if (!isWindowHandle || sashGrip == null) return;
+            if (!dragging)
+            {
+                var local = Networking.LocalPlayer;
+                bool near = false;
+                if (Utilities.IsValid(local) && gateway.CanReachSash())
+                {
+                    if (local.IsUserInVR())
+                        near = NearGrip(local.GetTrackingData(VRCPlayerApi.TrackingDataType.LeftHand).position,WristReach)
+                            || NearGrip(local.GetTrackingData(VRCPlayerApi.TrackingDataType.RightHand).position,WristReach);
+                    else near = NearGrip(local.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position,DesktopReach);
+                }
+                if (sashGrip.enabled != near) sashGrip.enabled = near;
+                return;
+            }
             if (!gateway.CanReachSash()) { dragging = false; return; }
             var player = Networking.LocalPlayer;
             var pose = player.GetTrackingData(player.IsUserInVR()
                 ? (leftGrip ? VRCPlayerApi.TrackingDataType.LeftHand : VRCPlayerApi.TrackingDataType.RightHand)
                 : VRCPlayerApi.TrackingDataType.Head);
+            if (Mathf.Abs(transform.InverseTransformPoint(pose.position).z - sashGrip.center.z) > (player.IsUserInVR() ? .30f : .73f))
+            { dragging=false; return; }
             float point = gateway.sash.parent.InverseTransformPoint(pose.position + pose.rotation * Vector3.forward * dragDepth).x;
             gateway.SetSashPosition(firstSlide + (point - firstPoint) / gateway.sashTravel);
         }

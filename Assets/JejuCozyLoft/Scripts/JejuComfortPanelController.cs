@@ -73,8 +73,10 @@ namespace JejuCozyLoft
         }
         public void ToggleWorldEffects() { effectsOn = !effectsOn; ApplySoundSwitches(); }
         public void ToggleWorldMusic() { musicOn = !musicOn; ApplySoundSwitches(); }
-        private void ApplySoundSwitches()
+        [System.NonSerialized] public int soundRevision;
+        public void ApplySoundSwitches()
         {
+            soundRevision++;
             if (worldEffects != null)
                 for (int i = 0; i < worldEffects.Length; i++)
                     if (worldEffects[i] != null) worldEffects[i].mute = !effectsOn;

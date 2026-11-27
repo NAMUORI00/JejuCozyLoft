@@ -5,6 +5,8 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using VRC.SDK3.Components;
+using VRC.SDK3.Video.Components.AVPro;
+using VRC.SDKBase;
 
 namespace JejuCozyLoft.Editor
 {
@@ -48,7 +50,20 @@ namespace JejuCozyLoft.Editor
                 float a=j*Mathf.PI/12f;var col=palette[j%3];col.a=.7f;
                 Quad(Rad(a,.72f,.016f),Rad(a+.022f,.76f,.016f),Rad(a,.80f,.016f),Rad(a-.022f,.76f,.016f),col,col);
             }
-            var mesh=new Mesh();mesh.SetVertices(v);mesh.SetColors(c);mesh.SetTriangles(t,0);mesh.RecalculateBounds();return mesh;
+            var uv = Enumerable.Repeat(Vector2.zero,v.Count).ToList();
+            for (int j=0;j<48;j++)
+            {
+                float angle = j * Mathf.PI / 24f;
+                Color col = Color.HSVToRGB((j % 16)/16f, .70f, 1f);
+                col.a = .84f;
+                Vector3 left=Rad(angle-.034f,.85f,.018f), right=Rad(angle+.034f,.85f,.018f);
+                Quad(left,right,right+Vector3.up*.56f,left+Vector3.up*.56f,col,col);
+                int band = j%16<8 ? j%16 : 15-j%16;
+                uv.Add(new Vector2(band+1,0)); uv.Add(new Vector2(band+1,0));
+                uv.Add(new Vector2(band+1,1)); uv.Add(new Vector2(band+1,1));
+            }
+            var mesh=new Mesh();mesh.SetVertices(v);mesh.SetColors(c);mesh.SetUVs(0,uv);
+            mesh.SetTriangles(t,0);mesh.RecalculateBounds();mesh.bounds=new Bounds(Vector3.up*.45f,new Vector3(2.6f,1.25f,2.6f));return mesh;
         }
         // Cut through both the printed face and its cardboard backing, preserving the print UVs.
         static void CutCartonHandhold(MeshFilter filter, Vector3 center)
@@ -167,7 +182,11 @@ namespace JejuCozyLoft.Editor
         static bool FitBagCat()
         {
             var existing = root.Find("HouseholdBagSurprise");
-            if (existing) return FitCatPockets(existing.GetComponent<JejuBagCat>());
+            if (existing)
+            {
+                var current = existing.GetComponent<JejuBagCat>();
+                return FitCatPockets(current) | FitConcert(current);
+            }
             var bag=T("TiedHouseholdBag");
             var bounds=bag.GetComponentInChildren<Renderer>().bounds;
             var secret=New("HouseholdBagSurprise",bounds.center);
@@ -268,6 +287,61 @@ namespace JejuCozyLoft.Editor
             var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(show);backing.proximity=2f;Record(backing);
             rig.gameObject.SetActive(false);ring.gameObject.SetActive(false);
             FitCatPockets(show);
+            FitConcert(show);
+            return true;
+        }
+
+        static bool FitConcert(JejuBagCat show)
+        {
+            if (show.concert) return false;
+            var host=show.gameObject;
+            show.concert=host.AddComponent<VRCAVProVideoPlayer>();
+            var playerConfig=new SerializedObject(show.concert);
+            playerConfig.FindProperty("maximumResolution").intValue=360;
+            playerConfig.FindProperty("autoPlay").boolValue=false;playerConfig.FindProperty("loop").boolValue=false;
+            playerConfig.ApplyModifiedPropertiesWithoutUndo();
+            show.concert.EnableAutomaticResync=false;
+            var spk=host.AddComponent<VRCAVProVideoSpeaker>();
+            var speakerConfig=new SerializedObject(spk);
+            speakerConfig.FindProperty("videoPlayer").objectReferenceValue=show.concert;
+            speakerConfig.ApplyModifiedPropertiesWithoutUndo();
+            var original=show.score;
+            var spatial=original.GetComponent<VRCSpatialAudioSource>();
+            if(spatial) Object.DestroyImmediate(spatial);
+            Object.DestroyImmediate(original);
+            show.score=host.GetComponent<AudioSource>();
+            if(!show.score)show.score=host.AddComponent<AudioSource>();
+            show.score.playOnAwake=false;show.score.spatialBlend=0;show.score.priority=0;show.score.volume=.72f;
+            var localAudio=host.GetComponent<VRCSpatialAudioSource>();
+            if(!localAudio)localAudio=host.AddComponent<VRCSpatialAudioSource>();
+            localAudio.EnableSpatialization=false;
+            show.musicVideo=new VRCUrl("https://www.youtube.com/watch?v=IxX_QHay02M");
+            var objects=host.scene.GetRootGameObjects();
+            show.worldSounds=objects.SelectMany(o=>o.GetComponentsInChildren<AudioSource>(true)).Where(a=>a!=show.score).ToArray();
+            show.comfort=objects.SelectMany(o=>o.GetComponentsInChildren<JejuComfortPanelController>(true)).First(p=>p.videoPlayer);
+            show.halo.GetComponent<MeshFilter>().sharedMesh=SaveBlockMesh(CatFootlightMesh(),"LoafFootlights");
+
+            // Bake the spin silhouette once. The four unskinned performers share one mesh and material.
+            var mesh=new Mesh();
+            float originalWeight=show.skin.GetBlendShapeWeight(0);
+            show.skin.SetBlendShapeWeight(0,100f);
+            show.skin.BakeMesh(mesh);show.skin.SetBlendShapeWeight(0,originalWeight);
+            Matrix4x4 toPivot=show.tabby.worldToLocalMatrix*show.skin.transform.localToWorldMatrix;
+            var vertices=mesh.vertices;var normals=mesh.normals;
+            for(int i=0;i<vertices.Length;i++){vertices[i]=toPivot.MultiplyPoint3x4(vertices[i]);normals[i]=toPivot.inverse.transpose.MultiplyVector(normals[i]).normalized;}
+            mesh.vertices=vertices;mesh.normals=normals;mesh.RecalculateBounds();
+            var shared=SaveBlockMesh(mesh,"ConcertCatDouble");
+            var orbit=New("Cat chorus",show.halo.position,show.transform);
+            show.doubles=new Transform[4];
+            for(int j=0;j<show.doubles.Length;j++)
+            {
+                var copy=New("Orbit "+(j+1),orbit.position,orbit);show.doubles[j]=copy;
+                copy.gameObject.layer=show.skin.gameObject.layer;
+                copy.gameObject.AddComponent<MeshFilter>().sharedMesh=shared;
+                var render=copy.gameObject.AddComponent<MeshRenderer>();render.sharedMaterial=show.skin.sharedMaterial;
+                render.shadowCastingMode=ShadowCastingMode.Off;copy.gameObject.SetActive(false);
+            }
+            Record(show.score);Record(spk);Record(show.concert);Sync(show);
             return true;
         }
     }

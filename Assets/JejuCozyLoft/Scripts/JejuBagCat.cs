@@ -1,5 +1,7 @@
 using UdonSharp;
 using UnityEngine;
+using VRC.SDK3.Components.Video;
+using VRC.SDK3.Video.Components.AVPro;
 using VRC.SDKBase;
 using VRC.SDK3.Persistence;
 
@@ -38,9 +40,23 @@ namespace JejuCozyLoft
         private const string HideKey="cozy.oiia.hide";
         private Vector3[] route;
         private bool running;
-        private float started, facing;
-        private int lastSample;
-        private const float Arrival = 8f, Loop = 6.25f, Ascent = 51.75f, End = 60f;
+        private float facing;
+        public VRCAVProVideoPlayer concert;
+        public VRCUrl musicVideo;
+        public Transform[] doubles;
+        public AudioSource[] worldSounds;
+        public JejuComfortPanelController comfort;
+        private bool loading, retryPending, retried;
+        private float deadline, lastTime, lastProgress, spectrumTime;
+        private bool[] mutedBefore;
+        private int menuAudioRevision;
+        private bool tvWasMuted;
+        private VRCPlayerApi[] listeners = new VRCPlayerApi[100];
+        private float[] voiceDistances = new float[100];
+        private float[] spectrum = new float[512];
+        private float[] bands = new float[8];
+        private bool hasSpectrum;
+        private const float Arrival = 8f, BeatSeconds = .40f, Ascent = 121.2f, End = 134f;
         private const float HiddenScale = .085f;
         private const float HiddenDepth = .027f;
 
@@ -101,7 +117,25 @@ namespace JejuCozyLoft
         }
         public void BeginAt(int index)
         {
-            if(!restored || running || index!=hiding || Now()<readyAt || !WithinReach())return;
+            if (!restored || running || loading || relighting || index != hiding || Now() < readyAt || !WithinReach()) return;
+            loading = true;
+            ready = false;
+            activeSpot.enabled = false;
+            retried = false;
+            deadline = Time.unscaledTime + 35f;
+            concert.LoadURL(musicVideo);
+        }
+
+        public override void OnVideoReady()
+        {
+            if (loading) concert.Play();
+        }
+
+        public override void OnVideoStart()
+        {
+            if (!loading) return;
+            loading = false;
+            retryPending = false;
             readyAt=Now()+600L;
             nextHiding=(hiding+Random.Range(1,sites.Length))%sites.Length;
             PlayerData.SetLong(CooldownKey,readyAt);
@@ -110,12 +144,58 @@ namespace JejuCozyLoft
             ready = false;
             actor.gameObject.SetActive(true);
             halo.gameObject.SetActive(false); credit.gameObject.SetActive(false);
-            started=Time.unscaledTime; lastSample=0; running=true; facing=0f;SetSite();
+            running = true; facing = 0f; lastTime = 0f; lastProgress = Time.unscaledTime;
+            hasSpectrum = false; spectrumTime = -1f;
+            for (int i = 0; i < bands.Length; i++) bands[i] = 0f;
+            SetSite();
+            SetAudioFocus(true);
             BeginLighting();
-            Pose(0f);score.Play();
+            Pose(0f);
+        }
+
+        public override void OnVideoEnd()
+        {
+            if (running) EndShow();
+            else if (loading) CancelLoad();
+        }
+
+        public override void OnVideoError(VideoError error)
+        {
+            if (!loading && !running) return;
+            if (loading && !retried && error == VideoError.RateLimited)
+            {
+                retried = true;
+                retryPending = true;
+                deadline = Time.unscaledTime + 6f;
+                return;
+            }
+            if (running) EndShow();
+            else CancelLoad();
+        }
+
+        private void CancelLoad()
+        {
+            loading = false;
+            retryPending = false;
+            concert.Stop();
+            RefreshReady();
         }
         private void Update()
         {
+            if (loading)
+            {
+                if (Time.unscaledTime >= deadline)
+                {
+                    if (retryPending)
+                    {
+                        retryPending = false;
+                        deadline = Time.unscaledTime + 35f;
+                        concert.LoadURL(musicVideo);
+                    }
+                    else CancelLoad();
+                }
+                return;
+            }
             if (relighting)
             {
                 float fade = Mathf.Clamp01((Time.unscaledTime - relightStarted) / 1.2f);
@@ -131,21 +211,21 @@ namespace JejuCozyLoft
                 }
                 return;
             }
-            // Follow the music on an audible source. A virtualized source still gets a timed exit.
-            int sample = score.timeSamples;
-            if (score.isPlaying && sample > lastSample)
-            {
-                started = Time.unscaledTime - sample / (float)score.clip.frequency;
-                lastSample = sample;
-            }
-            float elapsed = Time.unscaledTime - started;
+            float elapsed = concert.GetTime();
             if (elapsed >= End) { EndShow(); return; }
+            if (elapsed > lastTime)
+            {
+                lastTime = elapsed;
+                lastProgress = Time.unscaledTime;
+            }
+            else if (Time.unscaledTime - lastProgress > 25f) { EndShow(); return; }
+            ReadSpectrum(elapsed);
             Pose(elapsed);
         }
 
         private void Pose(float elapsed)
         {
-            // The original clip contains a short call, a stare in silence, then a longer call.
+            // Keep the emergence and walk within the opening eight seconds.
             float beat = elapsed * (22f / Arrival);
             Vector3 p = route[0];
             float morph = 0f, yaw = 0f, roll = 0f, lift = 0f, scale = 1f;
@@ -189,15 +269,12 @@ namespace JejuCozyLoft
                         facing=Mathf.MoveTowardsAngle(facing,Mathf.Atan2(toward.x,toward.z)*Mathf.Rad2Deg,Time.deltaTime*200f);
                 }
                 yaw=facing;
-                float phase = Mathf.Repeat(elapsed - Arrival, Loop);
-                if (elapsed < Ascent)
-                {
-                    float turn = 0f;
-                    if (phase >= 1.20f && phase < 2.79f) turn = (phase - 1.20f) / 1.59f * 3f;
-                    else if (phase >= 3.86f && phase < 6.13f) turn = (phase - 3.86f) / 2.27f * 5f;
-                    if (turn > 0f) { yaw += turn * 360f; morph = 1f; }
-                }
-                else
+                float beats = (elapsed - Arrival) / BeatSeconds;
+                float build = BuildUp(elapsed);
+                // Turn on the beat during the dance and keep the same phase as the cat lifts off.
+                yaw += beats * 180f + Mathf.Sin(beats * Mathf.PI * 2f) * (11f + 13f * bands[0]);
+                morph = Mathf.Lerp(.35f, 1f, Mathf.Max(build, bands[2]));
+                if (elapsed >= Ascent)
                 {
                     float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Ascent, End, elapsed));
                     lift = 2.65f * rise;
@@ -232,9 +309,9 @@ namespace JejuCozyLoft
             darkness = amount;
             // The room switches and weather system keep control of enabled state and intensity.
             for (int i = 0; i < houseLights.Length; i++)
-                houseLights[i].range = Mathf.Lerp(roomRanges[i], .01f, amount);
-            projection.SetFloat("_Strength", amount * .88f);
-            if (dimmer.activeSelf != (amount > 0f)) dimmer.SetActive(amount > 0f);
+                if (houseLights[i] != null) houseLights[i].range = Mathf.Lerp(roomRanges[i], .01f, amount);
+            if (projection != null) projection.SetFloat("_Strength", amount * .88f);
+            if (dimmer != null && dimmer.activeSelf != (amount > 0f)) dimmer.SetActive(amount > 0f);
         }
 
         private void UpdateLighting(float elapsed)
@@ -244,15 +321,32 @@ namespace JejuCozyLoft
             if (entrance <= 0f) return;
             if (!halo.gameObject.activeSelf) halo.gameObject.SetActive(true);
 
-            // One revolution per pair of original calls. Keep sweeping through the silent stare.
-            float angle = (elapsed - Arrival) * (360f / Loop);
+            float beats = (elapsed - Arrival) / BeatSeconds;
+            float build = BuildUp(elapsed);
+            float angle = beats * 22.5f + build * 120f;
             float wave = Mathf.Sin(angle * Mathf.Deg2Rad);
             float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Ascent, End, elapsed));
             float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(End - 1.5f, End, elapsed));
             float level = entrance * fade;
             halo.localRotation = Quaternion.Euler(0f, angle, 0f);
             stageInk.SetFloat("_Draw", entrance);
-            stageInk.SetFloat("_Glow", level * (.62f + .16f * wave + .35f * rise));
+            stageInk.SetFloat("_Glow", level * (.30f + .46f * build + .8f * bands[0]));
+            stageInk.SetVector("_BandsLow", new Vector4(bands[0],bands[1],bands[2],bands[3]));
+            stageInk.SetVector("_BandsHigh", new Vector4(bands[4],bands[5],bands[6],bands[7]));
+            stageInk.SetFloat("_Spread", .55f + .48f * build + .30f * bands[0]);
+            for (int j = 0; j < doubles.Length; j++)
+            {
+                float reveal = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(43f + j * 17f, 48f + j * 17f, elapsed));
+                float orbit = reveal * (1f - rise);
+                Transform copy = doubles[j];
+                if (copy.gameObject.activeSelf != (orbit > .015f)) copy.gameObject.SetActive(orbit > .015f);
+                if (orbit <= .015f) continue;
+                float azimuth = (angle + j * 90f) * Mathf.Deg2Rad;
+                float radius = orbit * (.47f + .34f * build + .065f * bands[0]);
+                copy.localPosition = new Vector3(Mathf.Cos(azimuth)*radius, .075f + .09f*bands[1] + .32f*rise, Mathf.Sin(azimuth)*radius);
+                copy.localRotation = Quaternion.Euler(0f, beats * 180f + j * 90f, 0f);
+                copy.localScale = Vector3.one * orbit * (.30f + .19f * build);
+            }
 
             for (int i = 0; i < danceLights.Length; i++)
             {
@@ -261,24 +355,128 @@ namespace JejuCozyLoft
                 Vector3 aim = halo.position + halo.right * (.47f * side * (1f - rise));
                 aim.y += .22f + 2.65f * rise;
                 lamp.transform.rotation = Quaternion.LookRotation(aim - lamp.transform.position);
-                lamp.intensity = level * (3.2f + side * wave * .85f);
+                float hit = i == 0 ? bands[0] : Mathf.Max(bands[2], bands[5]);
+                lamp.spotAngle = 21f + build * 17f + hit * 37f;
+                lamp.intensity = level * (1.5f + 1.4f * build + hit * (2.6f + 2f * build));
+
                 Color color = i == 0 ? new Color(.18f,.82f,1f) : new Color(1f,.19f,.63f);
                 lamp.color = Color.Lerp(color, new Color(1f,.69f,.32f), rise * .73f);
             }
+        }
+
+        private float BuildUp(float elapsed)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Arrival, Ascent, elapsed));
+        }
+
+        private void ReadSpectrum(float elapsed)
+        {
+            if (Time.unscaledTime < spectrumTime) return;
+            spectrumTime = Time.unscaledTime + 1f / 40f;
+            score.GetSpectrumData(spectrum, 0, FFTWindow.BlackmanHarris);
+            int low = 1;
+            float sum = 0f;
+            for (int band = 0; band < bands.Length; band++)
+            {
+                int high = 2 << band;
+                float peak = 0f;
+                for (int bin = low; bin < high; bin++) peak = Mathf.Max(peak, spectrum[bin]);
+                sum += peak;
+                bands[band] = Mathf.Max(Mathf.Clamp01(Mathf.Sqrt(peak) * (3.7f + band * .8f)), bands[band] * .65f);
+                low = high;
+            }
+            if (sum > .0001f) hasSpectrum = true;
+            // Some platform decoders do not expose PCM. Keep those clients on the media clock.
+            if (!hasSpectrum)
+                for (int i = 0; i < bands.Length; i++)
+                {
+                    float phase = Mathf.Repeat(elapsed / BeatSeconds * (i < 3 ? 1f : .5f) - i * .065f, 1f);
+                    bands[i] = Mathf.Exp(-phase * (5f + .4f*i)) * (.5f + .45f * BuildUp(elapsed));
+                }
+        }
+
+        private void SetAudioFocus(bool active)
+        {
+            if (active)
+            {
+                menuAudioRevision = comfort.soundRevision;
+                tvWasMuted = comfort.videoPlayer != null && comfort.videoPlayer.Mute;
+                if (mutedBefore == null) mutedBefore = new bool[worldSounds.Length];
+                for (int i = 0; i < worldSounds.Length; i++)
+                    if (worldSounds[i] != null) { mutedBefore[i] = worldSounds[i].mute; worldSounds[i].mute = true; }
+                VRCPlayerApi[] players = new VRCPlayerApi[VRCPlayerApi.GetPlayerCount()];
+                VRCPlayerApi.GetPlayers(players);
+                for (int i = 0; i < players.Length; i++) QuietPlayer(players[i]);
+            }
+            else
+            {
+                for (int i = 0; i < worldSounds.Length; i++)
+                    if (worldSounds[i] != null) worldSounds[i].mute = mutedBefore[i];
+                // Apply the current menu and TV choices, including changes made during the show.
+                if (comfort != null && menuAudioRevision != comfort.soundRevision) comfort.ApplySoundSwitches();
+                if (comfort != null && comfort.videoPlayer != null && tvWasMuted != comfort.videoPlayer.Mute)
+                    comfort.videoPlayer.UpdateAudio();
+                for (int i = 0; i < listeners.Length; i++)
+                {
+                    VRCPlayerApi person = listeners[i];
+                    if (Utilities.IsValid(person))
+                    {
+                        if (!person.isLocal) person.SetVoiceDistanceFar(voiceDistances[i]);
+                        person.SetAvatarAudioFarRadius(40f);
+                    }
+                    listeners[i] = null;
+                }
+            }
+        }
+
+        private void QuietPlayer(VRCPlayerApi person)
+        {
+            if (!Utilities.IsValid(person)) return;
+            for (int i = 0; i < listeners.Length; i++)
+                if (Utilities.IsValid(listeners[i]) && listeners[i].playerId == person.playerId) return;
+            for (int i = 0; i < listeners.Length; i++)
+            {
+                if (Utilities.IsValid(listeners[i])) continue;
+                listeners[i] = person;
+                if (!person.isLocal)
+                {
+                    voiceDistances[i] = person.GetVoiceDistanceFar();
+                    person.SetVoiceDistanceFar(0f);
+                }
+                // This world uses the SDK default avatar far radius outside of the performance.
+                person.SetAvatarAudioFarRadius(0f);
+                return;
+            }
+        }
+
+        public override void OnPlayerJoined(VRCPlayerApi player)
+        {
+            if (running) QuietPlayer(player);
+        }
+
+        private void LateUpdate()
+        {
+            if (!running) return;
+            for (int i = 0; i < worldSounds.Length; i++)
+                if (worldSounds[i] != null && !worldSounds[i].mute) worldSounds[i].mute = true;
         }
 
         private void RestoreLighting()
         {
             if (!lightingActive) return;
             SetDarkness(0f);
-            halo.gameObject.SetActive(false);
+            if (halo != null) halo.gameObject.SetActive(false);
             lightingActive = false;
             relighting = false;
         }
 
         private void EndShow()
         {
-            running=false;score.Stop();actor.gameObject.SetActive(false);
+            running = false;
+            concert.Stop();
+            SetAudioFocus(false);
+            actor.gameObject.SetActive(false);
+            for (int i=0; i<doubles.Length; i++) doubles[i].gameObject.SetActive(false);
             halo.gameObject.SetActive(false);credit.gameObject.SetActive(false);
 
             relightStarted = Time.unscaledTime;
@@ -290,12 +488,14 @@ namespace JejuCozyLoft
         {
             if (!player.isLocal) return;
             if (running) EndShow();
+            if (loading) CancelLoad();
             RestoreLighting();
         }
 
         private void OnDisable()
         {
             if (running) EndShow();
+            if (loading) CancelLoad();
             RestoreLighting();
         }
     }

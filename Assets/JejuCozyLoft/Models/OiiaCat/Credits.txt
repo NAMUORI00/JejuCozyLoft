@@ -7,9 +7,11 @@ https://creativecommons.org/licenses/by/4.0/
 The distributed geometry, UVs, painted texture and spin blend shape are from Zhuier's model. The source GLB was converted to FBX for Unity. Placement, timing and lighting were created for JejuCozyLoft.
 Redistributed GLB source: https://github.com/abdullah-k18/OOIIAAOOIIAA/blob/main/models/cat.glb
 
-Spinning-cat vocal loop used for the local performance:
+Music for the personal concert: W&W - OIIA OIIA (Spinning Cat), Rave Culture.
+The dedicated local player streams the official video: https://www.youtube.com/watch?v=IxX_QHay02M
+
+Credits for the older bundled spinning-cat vocal clip:
 https://github.com/baysaI/oiia-cat/blob/d89a0052b38041d78d6c1f6c13872966d4227b9d/sound/oiia.mp3
-The short clip is repeated with silence around the entrance and ascent.
 
 MIT License
 
