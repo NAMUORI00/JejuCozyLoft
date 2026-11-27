@@ -74,13 +74,14 @@ namespace JejuCozyLoft
         public void ToggleWorldEffects() { effectsOn = !effectsOn; ApplySoundSwitches(); }
         public void ToggleWorldMusic() { musicOn = !musicOn; ApplySoundSwitches(); }
         [System.NonSerialized] public int soundRevision;
+        [System.NonSerialized] public bool concertSilence;
         public void ApplySoundSwitches()
         {
             soundRevision++;
             if (worldEffects != null)
                 for (int i = 0; i < worldEffects.Length; i++)
-                    if (worldEffects[i] != null) worldEffects[i].mute = !effectsOn;
-            if (bgmSource != null) bgmSource.mute = !musicOn || movieLoaded || loadingVideo;
+                    if (worldEffects[i] != null) worldEffects[i].mute = concertSilence || !effectsOn;
+            if (bgmSource != null) bgmSource.mute = concertSilence || !musicOn || movieLoaded || loadingVideo;
             if (effectsLabel != null) effectsLabel.text = effectsOn ? "효과음 켜짐" : "효과음 꺼짐";
             if (musicLabel != null) musicLabel.text = musicOn ? "BGM 켜짐" : "BGM 꺼짐";
             if (movieQuietLabel != null) movieQuietLabel.text = "영상 로딩·재생 중에는 BGM만 음소거";

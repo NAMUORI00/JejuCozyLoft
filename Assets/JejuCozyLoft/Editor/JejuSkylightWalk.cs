@@ -199,10 +199,17 @@ namespace JejuCozyLoft.Editor
         {
             var track=access.sash.parent;
             var pillow=T("HideoutPillowNorthPercale").GetComponent<Renderer>().bounds;
-            float x=pillow.center.x;
+            // The structural posts of the south panorama divide the bedside glazing into four
+            // real bays. Choose the bay under the pillow and park behind the adjacent fixed pane.
+            float[] posts = { -1.53f, -.47f, .63f, 1.72f, 2.79f };
+            int bay = 0;
+            while (bay < posts.Length - 3 && posts[bay + 1] <= pillow.center.x) bay++;
+            float x = (posts[bay] + posts[bay + 1]) * .5f;
+            float travel = (posts[bay + 2] - posts[bay]) * .5f;
             var grip=access.windowHandle.GetComponent<BoxCollider>();
             var use=UdonSharpEditorUtility.GetBackingUdonBehaviour(access.windowHandle);
-            if(Mathf.Abs(track.position.x-x)<.001f && grip.size.x < .12f && Mathf.Approximately(use.proximity,.55f)) return false;
+            if (Mathf.Abs(track.position.x-x)<.001f && Mathf.Abs(access.sashTravel-travel)<.001f &&
+                track.Find("Bedside double track") && grip.size.x < .12f) return false;
             var walk=track.parent;
             float half=access.windowBlocker.size.x*.5f;
             float left=x-half,right=x+half;
@@ -224,8 +231,39 @@ namespace JejuCozyLoft.Editor
             Jamb("West jamb",true);Jamb("East jamb",false);
             Glazing(T("RidgePanorama-1"),true);Glazing(walk.Find("East fixed light"),false);
             Shift(walk.Find("Window sill"));Shift(walk.Find("Window lintel"));Shift(access.windowBlocker.transform);Shift(track);
+            var sash = access.sash;
+            var leaf = sash.GetComponent<MeshFilter>().sharedMesh.bounds;
+            float stileWidth = .032f;
+            var leafScale = sash.localScale;
+            leafScale.x = (posts[bay+1]-posts[bay]) / (leaf.size.x-stileWidth);
+            var fixedPane = T("RidgePanorama-1").GetComponent<Renderer>().bounds;
+            // Seat the top and bottom rails inside the timber head and sill.
+            leafScale.y = fixedPane.size.y / (leaf.size.y - .026f);
+            sash.localScale = leafScale;
+            var trackPosition = track.position;
+            trackPosition.y = fixedPane.center.y;
+            track.position = trackPosition;
+            Record(sash); Record(track);
+            access.sashTravel = travel;
+            var oldChannels = track.Find("Attic glazing channels");
+            if (oldChannels) { oldChannels.gameObject.SetActive(false); Record(oldChannels.gameObject); }
+            var channels = New("Bedside double track",track.position,track);
+            var trim = M("Mat_MetalDark");
+            var pocketOffset = fixedPane.center.z - track.position.z;
+            float run = posts[bay+2] - posts[bay] + stileWidth;
+            foreach (float side in new[] {-1f,1f})
+            {
+                float railY = side * (fixedPane.extents.y + .003f);
+                float runCenter = (posts[bay] + posts[bay+2])*.5f - x;
+                Detail(channels,"Track bed",V(runCenter,railY,pocketOffset*.5f),
+                    V(run,.022f,Mathf.Abs(pocketOffset)+.054f),trim);
+                Detail(channels,"Track lip",V(runCenter,railY-side*.009f,-.0235f),
+                    V(run,.030f,.006f),trim);
+            }
+            BakeDetailGroup(channels);
+            Sync(access);
             // The two jambs still seal the wall. Only the moving stile accepts a nearby hand or pointer.
-            grip.center=V(-half,0,.032f);grip.size=V(.095f,access.windowBlocker.size.y-.16f,.25f);
+            grip.center=V(-(leaf.size.x-stileWidth)*.5f,0,.032f);grip.size=V(.095f,access.windowBlocker.size.y-.16f,.25f);
             grip.enabled=false;use.proximity=.55f;Record(grip);Record(use);
             return true;
         }

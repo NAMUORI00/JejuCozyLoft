@@ -293,7 +293,7 @@ namespace JejuCozyLoft.Editor
 
         static bool FitConcert(JejuBagCat show)
         {
-            if (show.concert) return false;
+            if (show.concert) return FitConcertAudioGates(show);
             var host=show.gameObject;
             show.concert=host.AddComponent<VRCAVProVideoPlayer>();
             var playerConfig=new SerializedObject(show.concert);
@@ -342,6 +342,44 @@ namespace JejuCozyLoft.Editor
                 render.shadowCastingMode=ShadowCastingMode.Off;copy.gameObject.SetActive(false);
             }
             Record(show.score);Record(spk);Record(show.concert);Sync(show);
+            FitConcertAudioGates(show);
+            return true;
+        }
+
+        static bool FitConcertAudioGates(JejuBagCat show)
+        {
+            if (show.mediaSilencers != null && show.mediaSilencers.Length > 0) return false;
+            // The shared television can change its AudioSource.mute mid-frame. Keep its transport
+            // running behind a silent dry/wet mix while the finder listens to the private player.
+            var sources = new HashSet<AudioSource>();
+            var controller = new SerializedObject(show.comfort.videoPlayer);
+            var outputs = controller.FindProperty("_audioSources");
+            for (int i = 0; i < outputs.arraySize; i++)
+            {
+                var output = outputs.GetArrayElementAtIndex(i).objectReferenceValue as AudioSource;
+                if (output) sources.Add(output);
+            }
+            foreach (var source in show.worldSounds)
+                if (source && source.GetComponent<Yamadev.YamaStream.YamaPlayerAudioSource>()) sources.Add(source);
+            if (sources.Count == 0) throw new System.InvalidOperationException("Missing television speakers");
+            show.mediaSilencers = sources.OrderBy(source => source.name).Select(source =>
+            {
+                var gate = source.gameObject.AddComponent<AudioEchoFilter>();
+                gate.delay = 10f;
+                gate.decayRatio = 0f;
+                gate.dryMix = 0f;
+                gate.wetMix = 0f;
+                gate.enabled = false;
+                Record(gate);
+                return gate;
+            }).ToArray();
+            foreach (var site in show.sites)
+            {
+                var backing = UdonSharpEditorUtility.GetBackingUdonBehaviour(site);
+                backing.SyncMethod = VRC.SDKBase.Networking.SyncType.Manual;
+                Record(backing);
+            }
+            Sync(show);
             return true;
         }
     }
