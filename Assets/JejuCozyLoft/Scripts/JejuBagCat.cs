@@ -25,7 +25,10 @@ namespace JejuCozyLoft
         public Transform credit;
         private bool restored, ready;
         private BoxCollider activeSpot;
-        private Material ascentInk;
+        private Material stageInk;
+        private float[] roomRanges;
+        private float darkness, relightStarted;
+        private bool lightingActive, relighting;
         private float nextProbe;
         private long readyAt;
         private int hiding, nextHiding;
@@ -108,10 +111,17 @@ namespace JejuCozyLoft
             actor.gameObject.SetActive(true);
             halo.gameObject.SetActive(false); credit.gameObject.SetActive(false);
             started=Time.unscaledTime; lastSample=0; running=true; facing=0f;SetSite();
+            BeginLighting();
             Pose(0f);score.Play();
         }
         private void Update()
         {
+            if (relighting)
+            {
+                float fade = Mathf.Clamp01((Time.unscaledTime - relightStarted) / 1.2f);
+                if (fade >= 1f) RestoreLighting();
+                else SetDarkness(1f - Mathf.SmoothStep(0f, 1f, fade));
+            }
             if (!running)
             {
                 if (restored && ready && (activeSpot.enabled || Time.unscaledTime >= nextProbe))
@@ -191,12 +201,6 @@ namespace JejuCozyLoft
                 {
                     float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Ascent, End, elapsed));
                     lift = 2.65f * rise;
-                    if (!halo.gameObject.activeSelf) halo.gameObject.SetActive(true);
-                    if (ascentInk == null) ascentInk = glyphs.material;
-                    float glow = Mathf.Sin(Mathf.PI * rise);
-                    ascentInk.SetFloat("_Draw", Mathf.Clamp01(rise * 3f));
-                    ascentInk.SetFloat("_Glow", glow * .38f);
-                    for (int i = 0; i < danceLights.Length; i++) danceLights[i].intensity = glow * .65f;
                     scale = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(End - 3f, End, elapsed));
                     bool signature = elapsed >= End - 4.0f && elapsed < End - 1.3f;
                     if (credit.gameObject.activeSelf != signature) credit.gameObject.SetActive(signature);
@@ -207,6 +211,69 @@ namespace JejuCozyLoft
             tabby.localScale=Vector3.one*scale;
             tabby.rotation=Quaternion.Euler(0,yaw,roll);
             skin.SetBlendShapeWeight(0,morph*100f);
+            UpdateLighting(elapsed);
+        }
+
+        private void BeginLighting()
+        {
+            if (lightingActive) RestoreLighting();
+            if (roomRanges == null) roomRanges = new float[houseLights.Length];
+            for (int i = 0; i < houseLights.Length; i++)
+                roomRanges[i] = houseLights[i].range;
+            if (stageInk == null) stageInk = glyphs.material;
+            darkness = -1f;
+            lightingActive = true;
+            SetDarkness(0f);
+        }
+
+        private void SetDarkness(float amount)
+        {
+            if (darkness == amount) return;
+            darkness = amount;
+            // The room switches and weather system keep control of enabled state and intensity.
+            for (int i = 0; i < houseLights.Length; i++)
+                houseLights[i].range = Mathf.Lerp(roomRanges[i], .01f, amount);
+            projection.SetFloat("_Strength", amount * .88f);
+            if (dimmer.activeSelf != (amount > 0f)) dimmer.SetActive(amount > 0f);
+        }
+
+        private void UpdateLighting(float elapsed)
+        {
+            SetDarkness(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 2.5f)));
+            float entrance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.25f, Arrival, elapsed));
+            if (entrance <= 0f) return;
+            if (!halo.gameObject.activeSelf) halo.gameObject.SetActive(true);
+
+            // One revolution per pair of original calls. Keep sweeping through the silent stare.
+            float angle = (elapsed - Arrival) * (360f / Loop);
+            float wave = Mathf.Sin(angle * Mathf.Deg2Rad);
+            float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Ascent, End, elapsed));
+            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(End - 1.5f, End, elapsed));
+            float level = entrance * fade;
+            halo.localRotation = Quaternion.Euler(0f, angle, 0f);
+            stageInk.SetFloat("_Draw", entrance);
+            stageInk.SetFloat("_Glow", level * (.62f + .16f * wave + .35f * rise));
+
+            for (int i = 0; i < danceLights.Length; i++)
+            {
+                Light lamp = danceLights[i];
+                float side = i == 0 ? 1f : -1f;
+                Vector3 aim = halo.position + halo.right * (.47f * side * (1f - rise));
+                aim.y += .22f + 2.65f * rise;
+                lamp.transform.rotation = Quaternion.LookRotation(aim - lamp.transform.position);
+                lamp.intensity = level * (3.2f + side * wave * .85f);
+                Color color = i == 0 ? new Color(.18f,.82f,1f) : new Color(1f,.19f,.63f);
+                lamp.color = Color.Lerp(color, new Color(1f,.69f,.32f), rise * .73f);
+            }
+        }
+
+        private void RestoreLighting()
+        {
+            if (!lightingActive) return;
+            SetDarkness(0f);
+            halo.gameObject.SetActive(false);
+            lightingActive = false;
+            relighting = false;
         }
 
         private void EndShow()
@@ -214,12 +281,22 @@ namespace JejuCozyLoft
             running=false;score.Stop();actor.gameObject.SetActive(false);
             halo.gameObject.SetActive(false);credit.gameObject.SetActive(false);
 
+            relightStarted = Time.unscaledTime;
+            relighting = true;
             hiding=nextHiding;SetSite();RefreshReady();
         }
 
         public override void OnPlayerRespawn(VRCPlayerApi player)
         {
-            if(player.isLocal && running)EndShow();
+            if (!player.isLocal) return;
+            if (running) EndShow();
+            RestoreLighting();
+        }
+
+        private void OnDisable()
+        {
+            if (running) EndShow();
+            RestoreLighting();
         }
     }
 }
