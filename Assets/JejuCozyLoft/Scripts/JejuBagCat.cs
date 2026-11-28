@@ -26,14 +26,12 @@ namespace JejuCozyLoft
         public GameObject dimmer;
         public Renderer glyphs;
         public Transform credit;
-        private const int Hidden = 0, Approaching = 1, Performing = 2;
-        [UdonSynced] private int phase, sequence, hiding, performerId, phaseStart;
-        private int appliedSequence = -1, appliedPhase = -1;
-        private bool initialized, localPerformer, decoderReady, playRequested, audioFocused;
-        private float nextReport;
-        private bool finishing;
-        private int receivedLevels, lastSampleStamp;
-        private float lastReport, reportedTime;
+        [UdonSynced] private bool showActive;
+        [UdonSynced] private int sequence, hiding, walkStarted;
+        private int appliedSequence = -1;
+        private bool initialized, activeLocally, audioFocused, scoreWasMuted;
+        private float nextReport, lastReport;
+        private int receivedLevels;
         public AudioEchoFilter[] mediaSilencers;
         private BoxCollider activeSpot;
         private Material stageInk;
@@ -44,15 +42,16 @@ namespace JejuCozyLoft
         public Material projection;
 
         private Vector3[] route;
-        private bool running;
         private float facing;
         public VRCAVProVideoPlayer concert;
         public VRCUrl musicVideo;
         public Transform[] doubles;
         public AudioSource[] worldSounds;
         public JejuComfortPanelController comfort;
-        private bool loading, retryPending, retried;
-        private float deadline, lastTime, lastProgress, spectrumTime;
+        private bool loading, decoderReady, playRequested, playing, retryPending;
+        private int loadAttempts;
+        private float deadline, nextSeek, lastTime, lastProgress, spectrumTime;
+        private const float SeekTolerance = .28f;
         private bool[] mutedBefore;
         private int menuAudioRevision;
         private bool tvWasMuted;
@@ -90,45 +89,38 @@ namespace JejuCozyLoft
 
         private void ApplyInstanceState()
         {
-            if (appliedSequence == sequence && appliedPhase == phase) return;
-            bool newShow = appliedSequence != sequence;
-            appliedSequence = sequence;
-            appliedPhase = phase;
-            if (phase == Hidden)
+            if (!showActive)
             {
                 StopLocalShow();
+                appliedSequence = sequence;
                 SetSite();
                 return;
             }
-            if (newShow || !actor.gameObject.activeSelf)
+            if (appliedSequence == sequence) return;
+            StopLocalShow();
+            appliedSequence = sequence;
+            SetSite();
+            float age = Age(walkStarted);
+            if (age >= Arrival + End) return;
+            activeLocally = true;
+            route = hiding == 0 ? marks : hiding == 1 ? cartonMarks : terraceMarks;
+            actor.gameObject.SetActive(true);
+            BeginLighting();
+            nextReport = 0f;
+            lastReport = -100f;
+            hasSpectrum = false;
+            spectrumTime = -1f;
+            for (int i = 0; i < bands.Length; i++) bands[i] = 0f;
+            loadAttempts = 0;
+            scoreWasMuted = score.mute;
+            score.mute = true;
+            if (age < Arrival) PoseApproach(age);
+            else
             {
-                StopLocalShow();
-                localPerformer = Networking.LocalPlayer.playerId == performerId;
-                SetSite();
-                route = hiding == 0 ? marks : hiding == 1 ? cartonMarks : terraceMarks;
-                actor.gameObject.SetActive(true);
-                credit.gameObject.SetActive(false);
-                BeginLighting();
-                finishing = false;
-                nextReport = 0f;
-                lastReport = -100f;
-                hasSpectrum = false;
-                spectrumTime = -1f;
-                for (int i = 0; i < bands.Length; i++) bands[i] = 0f;
-                if (localPerformer && phase == Approaching)
-                {
-                    loading = true;
-                    retried = false;
-                    deadline = Time.unscaledTime + 35f;
-                    concert.LoadURL(musicVideo);
-                }
+                SetAudioFocus(true);
+                PoseConcert(age - Arrival);
             }
-            if (phase == Approaching) PoseApproach(Age(phaseStart));
-            if (phase == Performing)
-            {
-                running = true;
-                PoseConcert(Mathf.Min(Age(phaseStart), End));
-            }
+            LoadMusic();
         }
 
         private void SetSite()
@@ -140,7 +132,7 @@ namespace JejuCozyLoft
                                            : pocket.position - pocket.up*HiddenDepth;
             idleCat.localScale = Vector3.one * HiddenScale;
             idleCat.rotation = pocket.rotation;
-            idleCat.gameObject.SetActive(phase == Hidden);
+            idleCat.gameObject.SetActive(!showActive);
             nextProbe = 0f;
         }
 
@@ -170,7 +162,7 @@ namespace JejuCozyLoft
         }
         public void BeginAt(int index)
         {
-            if (!initialized || phase != Hidden || index != hiding || !WithinReach()) return;
+            if (!initialized || showActive || index != hiding || !WithinReach()) return;
             SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(RequestShow), index, sequence);
         }
 
@@ -179,122 +171,133 @@ namespace JejuCozyLoft
         {
             var sender = NetworkCalling.CallingPlayer;
             if (director != null || !Networking.IsOwner(gameObject) || !Utilities.IsValid(sender) ||
-                phase != Hidden || ticket != sequence || site != hiding) return;
+                showActive || ticket != sequence || site != hiding) return;
             sequence++;
-            performerId = sender.playerId;
-            phaseStart = Networking.GetServerTimeInMilliseconds();
-            phase = Approaching;
+            walkStarted = Networking.GetServerTimeInMilliseconds();
+            showActive = true;
             Publish();
         }
 
-        private bool FromPerformer(int ticket)
+        private void LoadMusic()
         {
-            var sender = NetworkCalling.CallingPlayer;
-            return director == null && Utilities.IsValid(sender) && sender.playerId == performerId && ticket == sequence;
-        }
-
-        [NetworkCallable]
-        public void ReportStarted(int ticket, int stamp)
-        {
-            if (!Networking.IsOwner(gameObject) || !FromPerformer(ticket) || phase != Approaching) return;
-            phase = Performing;
-            phaseStart = stamp;
-            Publish();
-        }
-
-        [NetworkCallable]
-        public void ReportFinished(int ticket)
-        {
-            if (Networking.IsOwner(gameObject) && phase != Hidden && FromPerformer(ticket)) ReturnToPocket();
-        }
-
-        private void ReturnToPocket()
-        {
-            if (phase == Performing) hiding = (hiding + Random.Range(1, sites.Length)) % sites.Length;
-            phase = Hidden;
-            performerId = 0;
-            Publish();
+            retryPending = false;
+            loading = true;
+            loadAttempts++;
+            deadline = Time.unscaledTime + 30f;
+            concert.LoadURL(musicVideo);
         }
 
         public override void OnVideoReady()
         {
-            if (!loading || finishing) return;
+            if (!activeLocally || !loading) return;
             decoderReady = true;
-            TryStartMusic();
+            TryStartMusic(Age(walkStarted) - Arrival);
         }
 
-        private void TryStartMusic()
+        private void TryStartMusic(float elapsed)
         {
-            if (!loading || !decoderReady || playRequested || finishing || Age(phaseStart) < Arrival) return;
-            PoseApproach(Arrival);
+            if (!loading || !decoderReady || playRequested || elapsed < 0f || elapsed >= End) return;
+            if (!audioFocused)
+            {
+                PoseApproach(Arrival);
+                SetAudioFocus(true);
+            }
             playRequested = true;
-            SetAudioFocus(true);
+            deadline = Time.unscaledTime + 12f;
             concert.Play();
         }
 
         public override void OnVideoStart()
         {
-            if (!loading || !playRequested || finishing) return;
+            if (!activeLocally || !loading || !playRequested) return;
             loading = false;
-            running = true;
-            lastTime = 0f;
+            playing = true;
+            lastTime = -1f;
             lastProgress = Time.unscaledTime;
-            SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(ReportStarted), sequence, Networking.GetServerTimeInMilliseconds());
+            nextSeek = 0f;
+            AlignMusic(Age(walkStarted) - Arrival);
         }
 
-        private void FinishPlayback()
+        private void AlignMusic(float elapsed)
         {
-            if (finishing || !localPerformer) return;
-            finishing = true;
+            if (elapsed < 0f || elapsed >= End) return;
+            float playhead = concert.GetTime();
+            if (Mathf.Abs(playhead - elapsed) <= SeekTolerance)
+            {
+                score.mute = scoreWasMuted;
+            }
+            else
+            {
+                // A slow decoder must never emit the opening bars over a later scene.
+                score.mute = true;
+                if (Time.unscaledTime >= nextSeek)
+                {
+                    concert.SetTime(elapsed);
+                    nextSeek = Time.unscaledTime + 1f;
+                }
+            }
+            if (Mathf.Abs(playhead - elapsed) <= SeekTolerance && playhead > lastTime + .01f)
+            {
+                lastProgress = Time.unscaledTime;
+                lastTime = playhead;
+            }
+        }
+
+        private void StopDecoder()
+        {
+            bool wasBusy = loading || playing;
             loading = false;
-            running = false;
-            SetAudioFocus(false);
-            concert.Stop();
-            SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(ReportFinished), sequence);
+            playing = false;
+            playRequested = false;
+            decoderReady = false;
+            retryPending = false;
+            if (wasBusy) concert.Stop();
+        }
+
+        private void HandleMediaFailure(bool transient)
+        {
+            if (!activeLocally || (!loading && !playing)) return;
+            score.mute = true;
+            StopDecoder();
+            if (transient && loadAttempts < 4)
+            {
+                // URL resolution is rate-limited per user across all their video players.
+                retryPending = true;
+                deadline = Time.unscaledTime + 6f * loadAttempts;
+            }
         }
 
         public override void OnVideoEnd()
         {
-            if (localPerformer && (running || loading)) FinishPlayback();
+            HandleMediaFailure(Age(walkStarted) < Arrival + End - 2f);
         }
 
         public override void OnVideoError(VideoError error)
         {
-            if (finishing || (!loading && !running)) return;
-            if (loading && !retried && error == VideoError.RateLimited)
-            {
-                retried = true;
-                retryPending = true;
-                decoderReady = false;
-                playRequested = false;
-                SetAudioFocus(false);
-                deadline = Time.unscaledTime + 6f;
-                return;
-            }
-            FinishPlayback();
+            HandleMediaFailure(error != VideoError.AccessDenied && error != VideoError.InvalidURL);
         }
 
         [NetworkCallable(maxEventsPerSecond: 6)]
-        public void ReceiveMeter(int ticket, int millis, int stamp, int levels)
+        public void ReceiveMeter(int ticket, int levels)
         {
-            if (!FromPerformer(ticket) || phase != Performing || localPerformer) return;
+            var sender = NetworkCalling.CallingPlayer;
+            if (!activeLocally || ticket != sequence || !Utilities.IsValid(sender) ||
+                !Networking.IsOwner(sender, gameObject)) return;
             lastReport = Time.unscaledTime;
-            lastSampleStamp = stamp;
-            reportedTime = Mathf.Clamp(millis * .001f, 0f, End);
             receivedLevels = levels;
         }
 
         private void Update()
         {
             if (!initialized || director != null) return;
-            if (phase == Hidden)
+            if (relighting && !activeLocally)
             {
-                if (relighting)
-                {
-                    float fade = (Time.unscaledTime - relightStarted) / 1.2f;
-                    if (fade >= 1f) RestoreLighting();
-                    else SetDarkness(1f - Mathf.SmoothStep(0f, 1f, fade));
-                }
+                float fade = (Time.unscaledTime - relightStarted) / 1.2f;
+                if (fade >= 1f) RestoreLighting();
+                else SetDarkness(1f - Mathf.SmoothStep(0f, 1f, fade));
+            }
+            if (!showActive)
+            {
                 if (activeSpot.enabled || Time.unscaledTime >= nextProbe)
                 {
                     activeSpot.enabled = WithinReach();
@@ -302,59 +305,55 @@ namespace JejuCozyLoft
                 }
                 return;
             }
-            float age = Age(phaseStart);
-            if (Networking.IsOwner(gameObject) && (!Utilities.IsValid(VRCPlayerApi.GetPlayerById(performerId)) ||
-                age > (phase == Approaching ? 85f : End + 32f)))
+            float age = Age(walkStarted);
+            float elapsed = age - Arrival;
+            if (elapsed >= End)
             {
-                ReturnToPocket();
+                StopLocalShow();
+                if (Networking.IsOwner(gameObject))
+                {
+                    hiding = (hiding + Random.Range(1, sites.Length)) % sites.Length;
+                    showActive = false;
+                    Publish();
+                }
                 return;
             }
-            if (finishing) return;
-            if (phase == Approaching && !running)
+            if (!activeLocally) return;
+            if (elapsed < 0f) PoseApproach(age);
+            else if (!audioFocused)
             {
-                PoseApproach(age);
-                if (!loading) return;
-                if (Time.unscaledTime >= deadline)
-                {
-                    if (retryPending)
-                    {
-                        retryPending = false;
-                        deadline = Time.unscaledTime + 35f;
-                        concert.LoadURL(musicVideo);
-                    }
-                    else FinishPlayback();
-                    return;
-                }
-                TryStartMusic();
-                return;
+                PoseApproach(Arrival);
+                SetAudioFocus(true);
             }
 
-            float elapsed = age;
-            if (localPerformer)
+            if (retryPending && Time.unscaledTime >= deadline) LoadMusic();
+            if (loading)
             {
-                elapsed = concert.GetTime();
-                if (elapsed >= End || (elapsed <= lastTime && Time.unscaledTime - lastProgress > 25f))
-                {
-                    FinishPlayback();
-                    return;
-                }
-                if (elapsed > lastTime) { lastTime = elapsed; lastProgress = Time.unscaledTime; }
-                ReadSpectrum(elapsed);
-                if (phase == Performing && Time.unscaledTime >= nextReport)
-                {
-                    int levels = 0;
-                    for (int i = 0; i < bands.Length; i++) levels |= Mathf.RoundToInt(bands[i] * 15f) << (4 * i);
-                    SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(ReceiveMeter), sequence, Mathf.RoundToInt(elapsed * 1000f), Networking.GetServerTimeInMilliseconds(), levels);
-                    nextReport = Time.unscaledTime + .25f;
-                }
+                if ((!decoderReady || playRequested) && Time.unscaledTime >= deadline) HandleMediaFailure(true);
+                else TryStartMusic(elapsed);
             }
-            else if (Time.unscaledTime - lastReport < 1.5f)
+            if (elapsed < 0f) return;
+            if (playing)
             {
-                elapsed = reportedTime + Mathf.Min(.5f, Age(lastSampleStamp));
+                AlignMusic(elapsed);
+                if (Time.unscaledTime - lastProgress > 12f) HandleMediaFailure(true);
+            }
+
+            bool owner = Networking.IsOwner(gameObject);
+            if (!owner && Time.unscaledTime - lastReport < 1.5f)
+            {
                 for (int i = 0; i < bands.Length; i++) bands[i] = ((receivedLevels >> (4 * i)) & 15) / 15f;
             }
+            else if (playing && !score.mute) ReadSpectrum(elapsed);
             else BeatEnvelope(elapsed);
-            PoseConcert(Mathf.Clamp(elapsed, 0f, End));
+            if (owner && Time.unscaledTime >= nextReport)
+            {
+                int levels = 0;
+                for (int i = 0; i < bands.Length; i++) levels |= Mathf.RoundToInt(bands[i] * 15f) << (4 * i);
+                SendCustomNetworkEvent(NetworkEventTarget.Others, nameof(ReceiveMeter), sequence, levels);
+                nextReport = Time.unscaledTime + .25f;
+            }
+            PoseConcert(elapsed);
         }
 
         private void PoseApproach(float elapsed)
@@ -626,15 +625,10 @@ namespace JejuCozyLoft
 
         private void StopLocalShow()
         {
-            bool stopDecoder = localPerformer && (loading || running || playRequested);
-            localPerformer = false;
-            running = false;
-            loading = false;
-            finishing = false;
-            decoderReady = false;
-            playRequested = false;
-            retryPending = false;
-            if (stopDecoder) concert.Stop();
+            if (!activeLocally) return;
+            activeLocally = false;
+            StopDecoder();
+            score.mute = scoreWasMuted;
             SetAudioFocus(false);
             actor.gameObject.SetActive(false);
             for (int i = 0; i < doubles.Length; i++) doubles[i].gameObject.SetActive(false);
@@ -645,11 +639,6 @@ namespace JejuCozyLoft
                 relightStarted = Time.unscaledTime - (1f - darkness) * 1.2f;
                 relighting = true;
             }
-        }
-
-        public override void OnPlayerRespawn(VRCPlayerApi player)
-        {
-            if (player.isLocal && localPerformer && phase != Hidden) FinishPlayback();
         }
 
         private void OnDisable()
@@ -664,7 +653,6 @@ namespace JejuCozyLoft
         {
             if (!initialized || director != null) return;
             ApplyInstanceState();
-            if (localPerformer && phase == Performing && !playRequested) FinishPlayback();
         }
     }
 }

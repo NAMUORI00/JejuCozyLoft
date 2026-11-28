@@ -350,7 +350,7 @@ namespace JejuCozyLoft.Editor
         {
             if (show.mediaSilencers != null && show.mediaSilencers.Length > 0) return false;
             // The shared television can change its AudioSource.mute mid-frame. Keep its transport
-            // running behind a silent dry/wet mix while the finder listens to the private player.
+            // running behind a silent dry/wet mix while the concert plays for each listener.
             var sources = new HashSet<AudioSource>();
             var controller = new SerializedObject(show.comfort.videoPlayer);
             var outputs = controller.FindProperty("_audioSources");
