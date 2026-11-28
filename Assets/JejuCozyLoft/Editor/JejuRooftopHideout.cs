@@ -178,7 +178,7 @@ namespace JejuCozyLoft.Editor
             var rooflight=T("KitchenSealedRooflight");
             var access=rooflight.gameObject.AddUdonSharpComponent<JejuAtticAccess>();access.roomMirror=mirror;
             var hit=rooflight.GetComponent<BoxCollider>();if(!hit)hit=rooflight.gameObject.AddComponent<BoxCollider>();
-            hit.enabled=true;access.InteractionText="채광창 살펴보기";
+            hit.enabled=true;access.InteractionText="지붕으로";
             access.landing=New("HideoutLanding",V(1.60f,5.27f,.63f));access.landing.rotation=Quaternion.Euler(0,215,0);
             access.kitchen=New("HideoutKitchenReturn",V(6.79f,.038f,.12f));
             var font=menu.Find("MirrorTitle").GetComponent<Text>().font;
@@ -187,18 +187,9 @@ namespace JejuCozyLoft.Editor
                 rt.sizeDelta=size;rt.localScale=Vector3.one*scale;var box=rt.GetComponent<BoxCollider>();if(!box)box=rt.gameObject.AddComponent<BoxCollider>();box.size=V(size.x,size.y,2);box.isTrigger=true;
                 var img=rt.GetComponent<Image>();if(!img)img=rt.gameObject.AddComponent<Image>();img.color=new Color(.10f,.13f,.14f,.99f);return rt;
             }
-            var pad=Panel("SkylightNumberPad",new Vector2(270,351),.0018f);access.keypad=pad.gameObject;
-            access.readout=JejuWorldBuilder.MakeLabel(pad,font,"EntryDisplay","비밀번호 입력",new Vector2(0,137),new Vector2(252,46),21,FontStyle.Bold,Color.white);
-            var digitColor=new Color(.20f,.29f,.30f);var special=new Color(.31f,.35f,.27f);
-            for(int i=0;i<12;i++){
-                string value=i==9?"지움":i==10?"0":i==11?"열기":(i+1).ToString();
-                string method=i==9?"Backspace":i==11?"Confirm":"Digit"+value;
-                JejuWorldBuilder.MakeUdonButton(pad,font,value,new Vector2((i%3-1)*81,78-i/3*51),new Vector2(72,44),i==9||i==11?special:digitColor,access,method);
-            }
-            JejuWorldBuilder.MakeUdonButton(pad,font,"닫기",new Vector2(0,-134),new Vector2(234,38),digitColor,access,"ClosePad");pad.gameObject.SetActive(false);
             var back=Panel("HideoutReturnPanel",new Vector2(196,62),.00135f);
             back.SetPositionAndRotation(V(-1.418f,5.72f,.62f),Quaternion.LookRotation(Vector3.left));
-            JejuWorldBuilder.MakeUdonButton(back,font,"주방으로",Vector2.zero,new Vector2(184,53),digitColor,access,"ReturnToKitchen");
+            JejuWorldBuilder.MakeUdonButton(back,font,"주방으로",Vector2.zero,new Vector2(184,53),new Color(.20f,.29f,.30f),access,"ReturnToKitchen");
             Sync(access);
             var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(access);backing.proximity=2.65f;Record(backing);
             var boundary=New("RidgeRoomBoundary",V(.63f,6.48f,0)).gameObject;

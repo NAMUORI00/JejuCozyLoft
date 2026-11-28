@@ -1,17 +1,16 @@
 using UdonSharp;
 using UnityEngine;
-using UnityEngine.UI;
 using VRC.SDKBase;
 using VRC.Udon.Common;
-using VRC.SDK3.Persistence;
 
 namespace JejuCozyLoft
 {
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class JejuAtticAccess : UdonSharpBehaviour
     {
-        public GameObject keypad;
-        public Text readout;
+        // Older scenes contain an inactive number pad.
+        [HideInInspector] public GameObject keypad;
+        [HideInInspector] public UnityEngine.UI.Text readout;
         public Transform landing, kitchen;
         public BoxCollider roomBounds;
         public float ridgeHeight, roofSlope, sashTravel;
@@ -35,60 +34,20 @@ namespace JejuCozyLoft
         // A separate instance on the room trigger forwards local boundary events to the skylight.
         public JejuAtticAccess gateway;
         [System.NonSerialized] public bool admitted;
-        private string digits = "";
-        // The owner issues an instance stamp. Only the local player's own passes are persisted.
-        [UdonSynced] private string instanceStamp = "";
-        private const string PassKey = "cozy.skylight.visits";
-        private bool verifiedLocally, dataReady;
-        private string visits = "";
+        private const float HatchOpenSeconds = 1.15f, HatchCloseSeconds = .85f;
+        private const int HatchIdle = 0, HatchOpening = 1, HatchOpen = 2, HatchClosing = 3;
+        private int hatchPhase;
+        private float hatchFraction, hatchHoldUntil;
+        private bool descending;
 
         private void Start()
         {
             if (isWindowHandle) { sashGrip=GetComponent<BoxCollider>(); sashGrip.enabled=false; }
-            EnsureInstanceStamp();
-        }
-
-        public override void OnOwnershipTransferred(VRCPlayerApi player) { EnsureInstanceStamp(); }
-
-        private void EnsureInstanceStamp()
-        {
-            if (keypad == null || !Networking.IsOwner(gameObject) || instanceStamp != "") return;
-            instanceStamp = Networking.GetNetworkDateTime().Ticks.ToString() + "-" + Random.Range(100000, 999999).ToString();
-            RequestSerialization();
-            RestoreVisit();
-        }
-
-        public override void OnPlayerRestored(VRCPlayerApi player)
-        {
-            if (keypad == null || !Utilities.IsValid(player) || !player.isLocal) return;
-            string saved;
-            visits = PlayerData.TryGetString(player, PassKey, out saved) ? saved : "";
-            dataReady = true;
-            RestoreVisit();
-        }
-
-        public override void OnDeserialization() { RestoreVisit(); }
-
-        private void RestoreVisit()
-        {
-            if (!dataReady || string.IsNullOrEmpty(instanceStamp)) return;
-            string stamp = "|" + instanceStamp + "|";
-            if (visits.Contains(stamp)) verifiedLocally = true;
-            else if (verifiedLocally)
-            {
-                // Keep one compact value for the player's recent instances.
-                if (visits.Length > 2400) visits = visits.Substring(visits.IndexOf("|", 1200));
-                visits += stamp;
-                PlayerData.SetString(PassKey, visits);
-            }
-            if (verifiedLocally) { RevealHatch(); if (!onRoof) InteractionText = "지붕으로"; }
-            if (verifiedLocally && keypad.activeSelf) EnterRoof();
-        }
-
-        private void RevealHatch()
-        {
             if (hatchPivot != null)
-                hatchPivot.localRotation = Quaternion.Euler(-64f,0f,0f);
+            {
+                if (keypad != null) keypad.SetActive(false);
+                InteractionText = "지붕으로";
+            }
         }
 
         public override void Interact()
@@ -99,72 +58,79 @@ namespace JejuCozyLoft
                 lastTouch = Time.frameCount;
                 if (Time.frameCount - lastPress <= 1) BeginSashDrag();
             }
-            else if (isHatchFace && gateway != null) gateway.OpenPad();
-            else OpenPad();
-        }
-        public void OpenPad()
-        {
-            if (keypad == null || !Utilities.IsValid(Networking.LocalPlayer)) return;
-            Vector3 feet = Networking.LocalPlayer.GetPosition();
-            if (onRoof && verifiedLocally && Mathf.Abs(feet.x-transform.position.x)<2.1f &&
-                Mathf.Abs(feet.z-transform.position.z)<1.7f && Mathf.Abs(feet.y-transform.position.y)<1.3f)
-            { ReturnToKitchen(); return; }
-            if (!kitchenAccess.Contains(feet)) return;
-            if (verifiedLocally) { EnterRoof(); return; }
-            var eyes = Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
-            var place = new Vector3(7.12f, Mathf.Clamp(eyes.y-.10f,1.12f,3.55f), -.19f);
-            Vector3 away=place-eyes;
-            away.y=0;
-            keypad.transform.SetPositionAndRotation(place,Quaternion.LookRotation(away.sqrMagnitude>.005f?away:Vector3.forward));
-            digits=""; readout.text="비밀번호 입력"; keypad.SetActive(true);
-        }
-        public void ClosePad() { digits=""; if(keypad!=null)keypad.SetActive(false); }
-        private void Digit(string digit)
-        {
-            if(!keypad.activeSelf || digits.Length>=11)return;
-            digits+=digit; Mask();
-        }
-        private void Mask(){string dots=""; for(int i=0;i<digits.Length;i++)dots+="●";readout.text=digits.Length>0?dots:"비밀번호 입력";}
-        public void Backspace(){if(digits.Length>0)digits=digits.Substring(0,digits.Length-1);Mask();}
-        public void Digit0(){Digit("0");}
-        public void Digit1(){Digit("1");}
-        public void Digit2(){Digit("2");}
-        public void Digit3(){Digit("3");}
-        public void Digit4(){Digit("4");}
-        public void Digit5(){Digit("5");}
-        public void Digit6(){Digit("6");}
-        public void Digit7(){Digit("7");}
-        public void Digit8(){Digit("8");}
-        public void Digit9(){Digit("9");}
-        public void Confirm()
-        {
-            if(keypad==null || !keypad.activeSelf || !kitchenAccess.Contains(Networking.LocalPlayer.GetPosition()))return;
-            if (!MatchesCode(digits)) { digits=""; readout.text="다시 입력해 주세요"; return; }
-            verifiedLocally = true;
-            RevealHatch();
-            EnterRoof();
-            RestoreVisit();
+            else if (isHatchFace && gateway != null) gateway.UseHatch();
+            else UseHatch();
         }
 
-        private bool MatchesCode(string value)
+        public void UseHatch()
         {
-            if (value == null || value.Length != 11) return false;
-            int a=0,b=0;
-            for(int i=0;i<value.Length;i++){int d="0123456789".IndexOf(value.Substring(i,1))+1;if(d==0)return false;a=(a*31+d)%1000003;b=(b*47+d)%1000033;}
-            return a==67058 && b==263005;
+            if (hatchPivot == null || admitted) return;
+            StartHatchTrip(onRoof);
         }
 
-        private void EnterRoof()
+        // The upstairs return panel and both faces of the kitchen hatch use the same hinge.
+        public void ReturnToKitchen()
         {
-            ClosePad();
-            if (!verifiedLocally || roofLanding == null || !Utilities.IsValid(Networking.LocalPlayer) ||
-                !kitchenAccess.Contains(Networking.LocalPlayer.GetPosition())) return;
-            LeaveRoom();
-            onRoof = true;
-            InteractionText = "주방으로";
-            lastFeet = roofLanding.position;
-            MoveLocalPlayer(roofLanding);
-            ScheduleRoomWatch();
+            if (admitted || onRoof) StartHatchTrip(true);
+        }
+
+        private bool AtDeparture(bool toKitchen)
+        {
+            var player = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player)) return false;
+            var feet = player.GetPosition();
+            if (!toKitchen) return !onRoof && !admitted && kitchenAccess.Contains(feet);
+            if (admitted) return roomBounds != null && roomBounds.bounds.Contains(feet);
+            var delta = feet - transform.position;
+            return onRoof && Mathf.Abs(delta.x)<2.1f && Mathf.Abs(delta.z)<1.7f && Mathf.Abs(delta.y)<1.3f;
+        }
+
+        private void StartHatchTrip(bool toKitchen)
+        {
+            if (hatchPhase != HatchIdle || hatchPivot == null || kitchen == null || roofLanding == null ||
+                !AtDeparture(toKitchen)) return;
+            descending = toKitchen;
+            hatchPhase = HatchOpening;
+        }
+
+        private void UpdateHatch()
+        {
+            if (hatchPhase == HatchOpening || hatchPhase == HatchOpen)
+            {
+                if (!AtDeparture(descending)) { hatchPhase = HatchClosing; hatchHoldUntil = 0f; }
+            }
+            if (hatchPhase == HatchOpening)
+            {
+                hatchFraction = Mathf.MoveTowards(hatchFraction, 1f, Time.deltaTime / HatchOpenSeconds);
+                if (hatchFraction >= 1f)
+                {
+                    hatchPhase = HatchOpen;
+                    hatchHoldUntil = Time.time + .12f;
+                }
+            }
+            else if (hatchPhase == HatchOpen)
+            {
+                if (Time.time < hatchHoldUntil) return;
+                hatchPhase = HatchClosing;
+                hatchHoldUntil = Time.time + .35f;
+                LeaveRoom();
+                if (descending) MoveLocalPlayer(kitchen);
+                else
+                {
+                    onRoof = true;
+                    InteractionText = "주방으로";
+                    lastFeet = roofLanding.position;
+                    MoveLocalPlayer(roofLanding);
+                    ScheduleRoomWatch();
+                }
+            }
+            else if (hatchPhase == HatchClosing)
+            {
+                if (Time.time < hatchHoldUntil) return;
+                hatchFraction = Mathf.MoveTowards(hatchFraction, 0f, Time.deltaTime / HatchCloseSeconds);
+                if (hatchFraction <= 0f) hatchPhase = HatchIdle;
+            }
+            hatchPivot.localRotation = Quaternion.Euler(-64f * Mathf.SmoothStep(0f, 1f, hatchFraction), 0f, 0f);
         }
 
         private bool CanReachSash()
@@ -228,6 +194,7 @@ namespace JejuCozyLoft
 
         private void LateUpdate()
         {
+            if (hatchPhase != HatchIdle) UpdateHatch();
             if (!isWindowHandle || sashGrip == null) return;
             if (!dragging)
             {
@@ -327,7 +294,7 @@ namespace JejuCozyLoft
                         if (roofAreas[i].Contains(feet)) inWalk = true;
                     if (roofJoin.Contains(feet)) passedJoin = true;
                     bool inRoom=roomBounds.bounds.Contains(feet);
-                    if ((!inWalk && !inRoom) || (inRoom && !crossedSill)) { ReturnToKitchen(); return; }
+                    if ((!inWalk && !inRoom) || (inRoom && !crossedSill)) { RecoverToKitchen(); return; }
                 }
                 lastFeet = feet;
             }
@@ -358,7 +325,7 @@ namespace JejuCozyLoft
             float roofAtFeet = ridgeHeight-Mathf.Abs(feet.x-box.center.x)*roofSlope;
             if (feet.x<box.min.x-.08f || feet.x>box.max.x+.08f ||
                 feet.z<box.min.z-.08f || feet.z>box.max.z+.08f ||
-                feet.y<box.min.y-.12f || feet.y>roofAtFeet+.025f) ReturnToKitchen();
+                feet.y<box.min.y-.12f || feet.y>roofAtFeet+.025f) RecoverToKitchen();
         }
 
         private void CloseWindow()
@@ -374,18 +341,30 @@ namespace JejuCozyLoft
         public void LeaveRoom()
         {
             admitted=false; onRoof=false; passedJoin=false; crossedSill=false;
-            InteractionText = verifiedLocally ? "지붕으로" : "채광창 살펴보기";
+            InteractionText = "지붕으로";
             CloseWindow();
             if (windowWallMirror != null) windowWallMirror.SuspendViews();
             if (roomMirror != null && roomMirror.sharedTVMirror == null) roomMirror.SuspendViews();
         }
 
-        public void ReturnToKitchen() { LeaveRoom(); ClosePad(); MoveLocalPlayer(kitchen); }
+        private void ResetHatch()
+        {
+            hatchPhase = HatchIdle;
+            hatchFraction = 0f;
+            hatchPivot.localRotation = Quaternion.identity;
+        }
+
+        private void RecoverToKitchen()
+        {
+            ResetHatch();
+            LeaveRoom();
+            MoveLocalPlayer(kitchen);
+        }
 
         public void CheckAdmission()
         {
             if (admitted || onRoof || !Utilities.IsValid(Networking.LocalPlayer)) return;
-            if (roomBounds.bounds.Contains(Networking.LocalPlayer.GetPosition())) ReturnToKitchen();
+            if (roomBounds.bounds.Contains(Networking.LocalPlayer.GetPosition())) RecoverToKitchen();
         }
 
         public override void OnPlayerTriggerStay(VRCPlayerApi player)
@@ -395,7 +374,7 @@ namespace JejuCozyLoft
 
         public override void OnPlayerRespawn(VRCPlayerApi p)
         {
-            if (keypad != null && Utilities.IsValid(p) && p.isLocal) { ClosePad(); LeaveRoom(); }
+            if (hatchPivot != null && Utilities.IsValid(p) && p.isLocal) { ResetHatch(); LeaveRoom(); }
         }
     }
 }
