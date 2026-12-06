@@ -1,8 +1,33 @@
-# JejuCozyLoft — 하이디테일 퓨전 복층 원룸 VRChat 월드 (PC)
+# JejuCozyLoft · 제주 코지 로프트
 
-넓고 여유로운 동선(`8.22m` 와이드 평면)의 현대 한국·제주 퓨전 복층 원룸에 실제 한국식 이중 현관·입실자 프로필 현황판, 카페형 개방식 통유리 테라스 창문과 풍경 거울, 메이커 작업실(커스텀 Quest 3 + V자 Quest Pro 컨트롤러 충전 독 + Bambu Lab X1C 3D 프린터 + 미개봉 택배 박스), 1.7m 성인용 욕조·해바라기 샤워기 욕실, 그리고 글로벌 동기화 24시간 하늘·비·눈 날씨 시스템을 결합한 **PC 전용 고디테일 VRChat 월드**입니다.
+![눈 내리는 밤, 처마 아래 베란다에서 본 제주 마을](docs/gallery/snowy-veranda.png)
 
----
+눈이 내리는 밤, 베란다에 서면 처마 끝 너머로 맞은편 집의 창과 마을 지붕이 보입니다. 이중 현관으로 들어와 메이커 작업대를 둘러본 뒤, 옥상 은신처 창가에 올라가면 같은 동네를 조금 더 높은 곳에서 볼 수 있습니다.
+
+| 돌담 안쪽 | 베란다 건너편 |
+| --- | --- |
+| ![현무암 돌담과 돔 텐트가 놓인 마당](docs/gallery/basalt-courtyard.jpg) | ![동백한약방의 간판과 열린 가게 앞](docs/gallery/herbal-shop.jpg) |
+| 돌담을 따라가면 작은 텐트와 장작 화로가 있는 마당이 나옵니다. | 베란다에서 보이던 동백한약방입니다. 가까이서 보면 유리 너머의 약장까지 보입니다. |
+| **메이커의 작업대** | **옥상 은신처** |
+| ![모니터와 노트북이 놓인 ㄱ자 작업대](docs/gallery/makers-desk.jpg) | ![넓은 창 아래 방석 세 개를 기댄 나무 벤치](docs/gallery/window-seat.jpg) |
+| 모니터 앞에서 오른쪽으로 시선을 돌리면 노트북과 조립용 작업 공간이 한 책상으로 이어집니다. | 창턱 아래 긴 벤치에 기대면 집들 너머로 오름과 저녁 하늘을 볼 수 있습니다. |
+
+### 프로젝트 열기
+
+1. Git LFS를 설치한 뒤 아래 명령으로 비공개 저장소를 복제합니다.
+
+   ```sh
+   git lfs install
+   git clone https://github.com/NAMUORI00/JejuCozyLoft.git
+   ```
+
+2. VRChat Creator Companion의 **Add Existing Project**에서 복제한 폴더를 선택합니다. 패키지는 VPM 매니페스트에 기록되어 있습니다. 같은 버전의 설치본이 필요하면 릴리스의 `JejuCozyLoft-VPM.zip`을 프로젝트 루트에 풉니다.
+3. Unity **2022.3.22f1**에서 저장된 메인 씬을 엽니다. Blender 모델을 다시 만들 때는 릴리스의 `JejuCozyLoft-Blender-inputs.zip`도 같은 루트에 풉니다. 원본 모델과 텍스처가 `BlenderSource` 아래에 복원됩니다.
+
+[메인 씬](Assets/JejuCozyLoft/Scenes/JejuCozyLoft.unity) · [패키지 버전](Packages/vpm-manifest.json) · [복원 파일 다운로드](https://github.com/NAMUORI00/JejuCozyLoft/releases/tag/backup-2026-12-07) · [바다에서 제주를 보는 자매 월드](https://github.com/NAMUORI00/JejuTideHouse)
+
+<details>
+<summary>월드 구성과 Blender 제작 기록, 에셋 크레딧</summary>
 
 ## 주요 특징
 
@@ -61,22 +86,7 @@
 
 ---
 
-## 클론 후 복원 및 빌드 방법
-
-### 1. 저장소 클론 (Git LFS 포함)
-```bash
-git lfs install
-git clone <YOUR_REPO_URL>
-```
-
-### 2. VPM 패키지 복원
-**VRChat Creator Companion(VCC)**에서 프로젝트를 열면 `Packages/vpm-manifest.json` 기준으로 SDK 및 패키지가 자동 복원됩니다.
-
-### 3. Unity 2022.3.22f1에서 빌드/재생성
-- 1단계(임포트·U# 컴파일): `JejuCozyLoft -> Compile And Import Only`
-- 2단계(전체 씬 조립·2K GPU 라이트맵 베이크·오클루전): `JejuCozyLoft -> Build Complete World Scene`
-
-### 4. Blender 5.2.2 LTS 모델 재생성
+### Blender 5.2.2 LTS 모델 재생성
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --python ".\BlenderSource\build_jeju_world.py"
 ```
@@ -93,3 +103,5 @@ git clone <YOUR_REPO_URL>
 - **Shaders & VPM Packages**: `lilToon 2.4.1`, `JejuProceduralSky`, `JejuOutdoorWeather`, `JejuWindowRain`, `JejuCinemaSea`, `JejuBoatReflect`, `com.vrchat.worlds 3.10.6`, `net.ureishi.qvpen 3.3.15`, `net.kwxxw.yama-stream 1.5.9`
 - **Fonts (SIL OFL 1.1)**: `NanumGothic-Regular.ttf`, `NanumGothic-Bold.ttf` (`Google Fonts`)
 - **Audio**: Python 절차 합성 무결점 환경음 5종(`ambient_ocean_waves_distant`, `ambient_rain`, `ambient_night_crickets`, `ambient_jeju_breeze`, `bgm_cozy_lofi`) + 인터랙션 폴리 효과음 7종 (`sfx_door_open/close`, `sfx_sliding_door`, `sfx_shower_loop`, `sfx_bath_fill_loop`, `sfx_washer_loop`, `sfx_washer_chime`)
+
+</details>

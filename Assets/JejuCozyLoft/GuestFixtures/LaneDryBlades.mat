@@ -29,9 +29,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Night: 1
+    - _Night: 0.34769052
     - _Shade: 0.6
     m_Colors:
-    - _Color: {r: 0.60609996, g: 0.5247, b: 0.30854997, a: 1}
+    - _Color: {r: 0.68446076, g: 0.5286843, b: 0.34267142, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []

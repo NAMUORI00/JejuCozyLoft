@@ -78,6 +78,6 @@ Material:
     - _UVSec: 0
     - _ZWrite: 1
     m_Colors:
-    - _Color: {r: 0.51205, g: 0.43559998, b: 0.31789997, a: 1}
-    - _EmissionColor: {r: 1.9, g: 1.729, b: 1.387, a: 1.9}
+    - _Color: {r: 0.57861716, g: 0.44080597, b: 0.3334584, a: 1}
+    - _EmissionColor: {r: 0.67517537, g: 0.6144096, b: 0.49287802, a: 0.67517537}
   m_BuildTextureStacks: []

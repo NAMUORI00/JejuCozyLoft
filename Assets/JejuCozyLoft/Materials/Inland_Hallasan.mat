@@ -50,12 +50,13 @@ Material:
     - _LavaStone: 0
     - _MineralFacade: 0
     - _Mountain: 1
-    - _RainIntensity: 0.0000000030671365
+    - _RainIntensity: 0
     - _ScannedField: 1
     - _SnowAmount: 0
-    - _Wetness: 0.000000004682847
+    - _Wetness: 0
     m_Colors:
-    - _Color: {r: 1.045, g: 0.99, b: 0.935, a: 1}
+    - _Color: {r: 1.2008026, g: 0.99889874, b: 0.9169081, a: 1}
     - _Pane: {r: 0, g: 1, b: 0, a: 0}
-    - _SkyTint: {r: 0.08500003, g: 0.13599983, b: 0.25499904, a: 0.84999734}
+    - _SkyTint: {r: 0.7170233, g: 0.4481468, b: 0.3110393, a: 0.87974334}
+    - _SummitRange: {r: -0.25999832, g: 49.457806, b: 0, a: 0}
   m_BuildTextureStacks: []

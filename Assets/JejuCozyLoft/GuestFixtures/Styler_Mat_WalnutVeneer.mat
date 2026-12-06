@@ -31,5 +31,5 @@ Material:
     m_Floats:
     - _ShelfHeight: 1.735
     m_Colors:
-    - _Color: {r: 0.9927499, g: 0.91080004, b: 0.8415, a: 1}
+    - _Color: {r: 1.1357884, g: 0.9205703, b: 0.8308902, a: 1}
   m_BuildTextureStacks: []

@@ -65,3 +65,6 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local-only VRChat ClientSim play sessions
+/ClientSimStorage/
