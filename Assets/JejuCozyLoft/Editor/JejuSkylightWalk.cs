@@ -206,10 +206,12 @@ namespace JejuCozyLoft.Editor
             while (bay < posts.Length - 3 && posts[bay + 1] <= pillow.center.x) bay++;
             float x = (posts[bay] + posts[bay + 1]) * .5f;
             float travel = (posts[bay + 2] - posts[bay]) * .5f;
-            var grip=access.windowHandle.GetComponent<BoxCollider>();
-            var use=UdonSharpEditorUtility.GetBackingUdonBehaviour(access.windowHandle);
-            if (Mathf.Abs(track.position.x-x)<.001f && Mathf.Abs(access.sashTravel-travel)<.001f &&
-                track.Find("Bedside double track") && grip.size.x < .12f) return false;
+            if (Mathf.Abs(track.position.x-x)<.001f && (access.eastSash || Mathf.Abs(access.sashTravel-travel)<.001f))
+            {
+                if (access.eastSash && access.paneTouch && access.paneTouch.size.x>4f) return false;
+                FitPanoramicWindow(access);
+                return true;
+            }
             var walk=track.parent;
             float half=access.windowBlocker.size.x*.5f;
             float left=x-half,right=x+half;
@@ -262,9 +264,7 @@ namespace JejuCozyLoft.Editor
             }
             BakeDetailGroup(channels);
             Sync(access);
-            // The two jambs still seal the wall. Only the moving stile accepts a nearby hand or pointer.
-            grip.center=V(-(leaf.size.x-stileWidth)*.5f,0,.032f);grip.size=V(.095f,access.windowBlocker.size.y-.16f,.25f);
-            grip.enabled=false;use.proximity=.55f;Record(grip);Record(use);
+            FitPanoramicWindow(access);
             return true;
         }
 
