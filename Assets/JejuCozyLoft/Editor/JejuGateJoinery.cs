@@ -141,7 +141,7 @@ namespace JejuCozyLoft.Editor
             float a=i==0?2.236f:3.324f,z=i==0?1.91f:3.543f;
             for(int j=0;j<6;j++){
                 float n=j/5f;
-                var at=V(Mathf.Lerp(a,z,n),Mathf.Lerp(-.116f,-.129f,n),7.72f+n*2.183f);
+                var at=V(Mathf.Lerp(a,z,n),WalkStudHeight(i,n),7.72f+n*2.183f);
                 kit.Stud(at-Vector3.up*.011f,at+Vector3.up*.005f,.038f,.032f,brass,10);
                 Bar(at+Vector3.up*.006f,.033f,.004f,.01f,Paint(0xfcd5a2,130),0);
             }

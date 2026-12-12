@@ -33,13 +33,13 @@ Shader "Jeju/InlandEvergreens"
             sampler2D _MainTex;
             half4 _SkyTint,_Seasons;
             half _Wetness, _SnowAmount, _RainIntensity;
-            struct Vertex { float4 vertex:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD2; half4 petal:COLOR; UNITY_FOG_COORDS(1) UNITY_VERTEX_OUTPUT_STEREO };
+            struct Vertex { float4 vertex:POSITION; float2 uv:TEXCOORD0; float2 vein:TEXCOORD1; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD2; float2 vein:TEXCOORD3; half4 petal:COLOR; UNITY_FOG_COORDS(1) UNITY_VERTEX_OUTPUT_STEREO };
             Varyings vert(Vertex v)
             {
                 Varyings o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
-                o.petal=v.color;
+                o.petal=v.color; o.vein=v.vein;
                 if (v.uv.x>1.5) {
                     float bend=sin(dot(o.world.xz,float2(.71,.39))+_Time.y*1.9);
                     v.vertex.xz+=float2(.010,.005)*bend*v.uv.y;
@@ -54,15 +54,40 @@ Shader "Jeju/InlandEvergreens"
                 half day=smoothstep(.035,.64,light);
                 half3 ambient=lerp(half3(.13,.17,.22),half3(1.08,1.10,1.04),day);
                 if(i.uv.x>1.5) {
-                    // Opaque folded leaves and flowers, sharing the same seasonal lighting as the hedges.
-                    half nearPlant=1-smoothstep(2.5,10.0,length(UnityWorldSpaceViewDir(i.world)));
-                    half isPetal=step(2.9,i.uv.x);
-                    half ridge=1-smoothstep(.01,.16,i.uv.x-2);
-                    half cup=smoothstep(.10,.54,i.uv.x-3)*(1-smoothstep(.63,1,i.uv.x-3));
-                    half3 border=i.petal.rgb*ambient*(1-.24*_Wetness);
-                    border*=lerp(.92+.12*ridge*nearPlant,.88+.18*cup*nearPlant,isPetal);
-                    border=lerp(border,ambient*half3(.17,.235,.14),(.24-.14*isPetal)*(1-nearPlant));
-                    border=lerp(border,half3(.69,.78,.84)*ambient,saturate(_SnowAmount*1.45)*smoothstep(.26,.83,i.uv.y));
+                    // Retain woody, arching stems in winter. A seed per leaf or
+                    // flower head prevents individual triangles from blinking.
+                    half view=length(UnityWorldSpaceViewDir(i.world));
+                    half nearPlant=1-smoothstep(1.82,6.2,view);
+                    half blossom=step(2.9,i.uv.x);
+                    half stem=(1-blossom)*step(2.445,i.uv.x);
+                    half winter=saturate(_Seasons.w*.91+_SnowAmount*.441);
+                    half autumn=saturate(_Seasons.z);
+                    half fold=abs(i.vein.x);
+                    half denominator=max(.019,fwidth(i.vein.x));
+                    half mainVein=1-smoothstep(.019,.062+denominator,fold);
+                    half phase=frac(i.vein.y*4.12-fold*.69+fold*fold*.267);
+                    half runs=1-smoothstep(.019,.093+denominator,abs(phase-.5));
+                    half veinMask=(1-smoothstep(.075,.4,denominator))*(.12*mainVein+.066*runs*(1-fold*.641));
+                    half height=saturate(i.uv.y);
+                    half3 base=i.petal.rgb;
+                    if(blossom>.5){
+                        half centre=1-smoothstep(.003,.155+denominator*.26,i.uv.x-3);
+                        half petal=smoothstep(.05,.58,i.uv.x-3)*(1-smoothstep(.62,1,i.uv.x-3));
+                        base=lerp(base,half3(.899,.711,.296),centre*.344*nearPlant);
+                        base=lerp(base,base*half3(.96,.81,.627)+half3(.114,.082,.044),autumn);
+                        base*=.946+.145*nearPlant*petal;
+                    }else if(stem<.5){
+                        half late=saturate(autumn*(.482+.572*i.petal.a));
+                        base*=1+veinMask*nearPlant-.033*fold;
+                        base=lerp(base,base*half3(1.188,1.042,.934),_Seasons.x);
+                        base=lerp(base,base*half3(1.381,.738,.482)+half3(.093,.031,.006),late);
+                    }
+                    half shed=saturate(winter*(.799+.305*blossom)+autumn*(.108+.276*blossom));
+                    clip(stem+1.015-shed-i.petal.a);
+                    half3 border=base*ambient*(1-.176*_Wetness);
+                    border=lerp(border,ambient*half3(.125,.196,.116),(.18-.145*blossom)*(1-nearPlant));
+                    half snow=saturate(_SnowAmount*1.15)*smoothstep(.292,.933,height);
+                    border=lerp(border,half3(.606,.703,.766)*ambient,snow*(1-.872*stem));
                     UNITY_APPLY_FOG(i.fogCoord,border);
                     return half4(border,1);
                 }

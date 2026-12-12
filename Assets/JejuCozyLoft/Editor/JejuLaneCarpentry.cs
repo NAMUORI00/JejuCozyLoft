@@ -114,6 +114,31 @@ namespace JejuCozyLoft.Editor
                 H(x+side*(w*.5f-.016f),top-.048f,z-depth*.5f,.029f,.064f,depth+.023f,cap,.003f);
             }
         }
+        public void BronzeSocket(float px,int direction,float y,float bore){
+            // Both gate piers already have physical through-holes. Line the
+            // bores without covering the path of the moving wooden rails.
+            const int segments=24;
+            var centre=V(px,y,6.62f);
+            var axis=Vector3.right*direction;
+            var inner=Porch.Ink(0x3C3A33);
+            var rim=Porch.Ink(0x976F48);
+            var face=Porch.Ink(0x786044);
+            Vector3 Rad(int i){
+                float a=i*Mathf.PI*2/segments;
+                return V(0,Mathf.Sin(a),Mathf.Cos(a));
+            }
+            Vector3 P(int i,float radius,float setback)=>centre+axis*setback+Rad(i)*radius;
+            float flange=bore+.026f;
+            for(int j=0;j<segments;j++){
+                var normal=Rad(j)+Rad(j+1);
+                trim.Quad(P(j,bore,-.012f),P(j+1,bore,-.012f),P(j+1,bore,.017f),P(j,bore,.017f),-normal,inner);
+                trim.Quad(P(j,bore,.017f),P(j+1,bore,.017f),P(j+1,bore+.005f,.021f),P(j,bore+.005f,.021f),axis-normal*.5f,rim);
+                trim.Quad(P(j,bore+.005f,.021f),P(j+1,bore+.005f,.021f),P(j+1,flange-.004f,.021f),P(j,flange-.004f,.021f),axis,face);
+                trim.Quad(P(j,flange-.004f,.021f),P(j+1,flange-.004f,.021f),P(j+1,flange,.015f),P(j,flange,.015f),axis+normal,rim);
+                trim.Quad(P(j,flange,.015f),P(j+1,flange,.015f),P(j+1,flange,-.003f),P(j,flange,-.003f),normal,inner);
+                if(j%6==3)Pin(P(j,bore+.013f,.019f),P(j,bore+.013f,.025f),.004f,aged,7);
+            }
+        }
         public void Door(float x,float z,float width,float height,float handleX,float handleDepth){
             float y0=.027f;
             foreach(int s in new[]{-1,1}){
