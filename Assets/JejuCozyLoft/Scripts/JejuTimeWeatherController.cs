@@ -36,6 +36,8 @@ namespace JejuCozyLoft
         public ParticleSystem harborRainParticles;
         public ParticleSystem harborSnowParticles;
         public Transform courtyardShelter;
+        public BoxCollider lanternCap;
+        public BoxCollider lanternClip;
         private float canvasCover;
         public ParticleSystem courtRainParticles;
         public ParticleSystem courtSnowParticles;
@@ -69,6 +71,8 @@ namespace JejuCozyLoft
         public Transform routeBus, passingCar, marineBeam;
         public Material trailGlow, marineHaze, marineLens;
         public float[] busHeights, carHeights;
+        public Vector3[] coachRoute, villageRoute;
+        public Quaternion[] coachRoll, villageRoll;
         private float beaconNight;
         public Material coilSnow, citrusLeaves;
         public ParticleSystem incenseSmoke;
@@ -95,7 +99,7 @@ namespace JejuCozyLoft
         private int currentFront;
         private float frontWeight, frontPhase;
         public GameObject harborBankRoot,hillBankRoot,showerBankRoot;
-        public Material summitMaterial;
+        public Material summitMaterial, ridgeTop;
         public Renderer summitTerrain;
         public Material harborMist, hillCloud, showerShaft;
         public ParticleSystem driftSnow;
@@ -171,7 +175,7 @@ namespace JejuCozyLoft
                 float w, p;
                 if (offshoreRumble != null && !offshoreRumble.mute && Forecast(seconds-age,out w,out p)==OffshoreStorm && w>.35f)
                 {
-                    offshoreRumble.volume = .20f*w*_natureVolumeScale*(1f-.33f*canvasCover);
+                    offshoreRumble.volume = .104f*w*_natureVolumeScale*(1f-.33f*canvasCover);
                     offshoreRumble.Play();
                 }
             }
@@ -201,7 +205,7 @@ namespace JejuCozyLoft
                 lastThunderSlot=slot;
                 if(thunderSource!=null && !thunderSource.mute){
                     thunderSource.pitch=.90f+distance*.18f;
-                    thunderSource.volume=(.48f-distance*.13f)*_rainVolumeScale*(1f-.24f*canvasCover);
+                    thunderSource.volume=(.131f-distance*.043f)*_rainVolumeScale*(1f-.24f*canvasCover);
                     thunderSource.Play();
                 }
             }
@@ -218,6 +222,21 @@ namespace JejuCozyLoft
         public AudioSource cricketsAudio;
         public AudioSource breezeAudio;
         public AudioSource oceanWavesAudio;
+        public AudioSource closeWater;
+        [System.NonSerialized] public float musicSpace=1f;
+        public AudioSource eastTyres, westTyres, laneTyres, coachIdle;
+        public float[] coastLine;
+        private float nearSurf;
+        private void StreetSound(AudioSource source,float speed,bool bus,float gain,Vector3 ear)
+        {
+            if(source==null || !source.gameObject.activeInHierarchy)return;
+            float d2=(source.transform.position-ear).sqrMagnitude;
+            float volume=(bus?.119f:.106f)*gain*(bus?.43f+.57f*speed:.12f+.88f*speed);
+            source.volume=d2>529f?0f:volume*Mathf.SmoothStep(1f,0f,Mathf.InverseLerp(160f,529f,d2));
+            if(d2<530f)source.pitch=Mathf.Lerp(bus?.89f:.735f,bus?1.09f:1.03f,speed);
+        }
+        private float busTravel, laneTravel;
+
 
         [Header("UI Readout")]
         public Text statusLabel;
@@ -231,10 +250,14 @@ namespace JejuCozyLoft
         // 0 = 자동 글로벌, 1 = 맑음, 2 = 비, 3 = 눈
         [UdonSynced] public int weatherOverride = 0;
 
-        private float _brightnessMultiplier = 0.85f;
+        // The wall rheostat feeds only the indoor lamp circuit. Daylight,
+        // the sky, outside lamps and the lantern battery retain their own gain.
+        private const float EnvironmentGain=.85f;
+        private float _brightnessMultiplier = EnvironmentGain;
         // Deliberately local. Only the clock and weather belong to the instance.
         [System.NonSerialized] public bool automaticLighting = true;
-        [Header("Fixture glow slots, in panel order")]
+        [Header("Individual lamp lenses and shades")]
+        public Material deckDiffuser;
         public Material[] fixtureShades;
         public float[] fixtureOutput;
         private int disabledLights;
@@ -297,9 +320,14 @@ namespace JejuCozyLoft
             EvaluateCycleAndApply(nowSec, 0.15f, true);
         }
 
+        private bool starsVisible;
+
         private void Update()
         {
             double nowSec = GetSyncedSeconds();
+            // Meteor heads travel every frame. Double precision is retained before wrapping.
+            if (starsVisible && skyboxMaterial != null)
+                skyboxMaterial.SetFloat("_MarinePhase",(float)((nowSec % 96.0 + 96.0) % 96.0));
             UpdateWindTurbines(nowSec, Time.deltaTime);
             MoveVillageTraffic(nowSec, true);
             MoveVillageTraffic(nowSec, false);
@@ -433,7 +461,8 @@ namespace JejuCozyLoft
         public void SetBrightnessMultiplier(float mult)
         {
             _brightnessMultiplier = Mathf.Clamp(mult, 0.30f, 1.25f);
-            EvaluateCycleAndApply(GetSyncedSeconds(), 0.02f, true);
+            if (!lightSampleReady) EvaluateCycleAndApply(GetSyncedSeconds(), 0.02f, true);
+            else ApplyFixtures();
         }
 
         public void SetAutomaticLighting(bool followClock)
@@ -445,14 +474,46 @@ namespace JejuCozyLoft
 
         public bool IsFixtureOn(int slot)
         {
-            return slot >= 0 && slot < 16 && (disabledLights & (1 << slot)) == 0;
+            return ((slot >= 0 && slot < 16) || slot == 20 || slot == 21) && (disabledLights & (1 << slot)) == 0;
+        }
+
+        // One light update per press. The two outside photocells keep their masks.
+        public void SetFixtureBank(int mask,bool on)
+        {
+            mask &= 65535;
+            if (on) disabledLights &= ~mask;
+            else disabledLights |= mask;
+            ApplyFixtures();
         }
 
         public void ToggleFixture(int slot)
         {
-            if (slot < 0 || slot >= 16) return;
+            if (slot < 0 || (slot >= 16 && slot != 20 && slot != 21)) return;
             disabledLights ^= 1 << slot;
+            if (slot>=20) { ApplyDuskFixtures(); return; }
             ApplyFixtures();
+        }
+
+        // The two house circuits arm their photocells independently. The road
+        // lights beyond the gate always follow the original village schedule.
+        private void ApplyDuskFixtures()
+        {
+            float deck = IsFixtureOn(20) ? streetDarkness : 0f;
+            float court = IsFixtureOn(21) ? streetDarkness : 0f;
+            if (duskFixtures != null)
+            {
+                for (int i=0; i<duskFixtures.Length; i++)
+                {
+                    Light light = duskFixtures[i];
+                    if (light == null) continue;
+                    float amount = i >= 5 ? streetDarkness : ((i==0 || i==3) ? deck : court);
+                    light.intensity = amount * .85f;
+                    light.enabled = amount > .015f;
+                }
+            }
+            Color tint = new Color(1f,.63f,.32f) * .72f;
+            if (duskDiffuser != null) duskDiffuser.SetColor("_EmissionColor",tint * court);
+            if (deckDiffuser != null) deckDiffuser.SetColor("_EmissionColor",tint * deck);
         }
 
         private void ApplyFixtures()
@@ -464,20 +525,22 @@ namespace JejuCozyLoft
                     Light lamp = interiorLights[i];
                     if (lamp == null) continue;
                     float power = fixtureOutput != null && i < fixtureOutput.Length ? fixtureOutput[i] : 1f;
-                    lamp.intensity = IsFixtureOn(i) ? level * power : 0f;
+                    lamp.intensity = IsFixtureOn(i) ? (i==9 ? EnvironmentGain : level) * power : 0f;
                     lamp.enabled = lamp.intensity > .02f;
                 }
 
             // Appliance LEDs and the paper window material do not follow a room switch.
-            Color warm = new Color(1f, .81f, .52f) * (level * .69f);
+            Color baseGlow = new Color(1f,.81f,.52f) * .69f;
+            Color warm = baseGlow * level;
+            Color battery = baseGlow * EnvironmentGain;
             if (hanjiGlowMaterials != null)
                 for (int i = 0; i < hanjiGlowMaterials.Length; i++)
                     if (hanjiGlowMaterials[i] != null)
-                        hanjiGlowMaterials[i].SetColor("_EmissionColor", warm);
+                        hanjiGlowMaterials[i].SetColor("_EmissionColor", battery * lampLevel);
             if (fixtureShades != null)
                 for (int i = 0; i < fixtureShades.Length; i++)
                     if (fixtureShades[i] != null)
-                        fixtureShades[i].SetColor("_EmissionColor", IsFixtureOn(i) ? warm : Color.black);
+                        fixtureShades[i].SetColor("_EmissionColor", IsFixtureOn(i) ? (i==9 ? battery : warm) : Color.black);
 
             if (festoonGlass != null)
                 festoonGlass.SetColor("_EmissionColor", new Color(1f,.75f,.41f) *
@@ -513,9 +576,12 @@ namespace JejuCozyLoft
         [Header("Coastal drive, metres sampled along each lane")]
         public Transform eastCompact, westCompact;
         public Vector3[] eastTrace, westTrace;
-        public Material eastBody, westBody;
+        public Vector4[] eastSuspension, westSuspension;
+        public Material eastBody, westBody, laneCarPaint, coachPaint;
         public float eastMetres, westMetres;
         public Material coastalRoad, seasonalCrown, seasonalHills;
+        public Material channelSurface, channelShips, islandWoodland;
+        private bool inChannel;
 
         // Follow the instance clock without a network object or a physics simulation.
         private void MoveCoast(double seconds, bool west)
@@ -528,7 +594,11 @@ namespace JejuCozyLoft
             float duration = length / (west ? 4.95f : 5.38f);
             float t = CycleSeconds(seconds + (west ? 21.0 : 0.0), duration + (west ? 40.0 : 31.0));
             bool visible = t < duration;
-            if (car.gameObject.activeSelf != visible) car.gameObject.SetActive(visible);
+            if (car.gameObject.activeSelf != visible){
+                car.gameObject.SetActive(visible);
+                if(!visible && coastalRoad!=null && coastalRoad.HasProperty("_TrafficA"))
+                    coastalRoad.SetVector(west?"_TrafficB":"_TrafficA",Vector4.zero);
+            }
             if (!visible) return;
             float progress = t / duration;
             float f = progress * (trace.Length - 1);
@@ -542,6 +612,20 @@ namespace JejuCozyLoft
                 float dist=progress*length;
                 float fade=Mathf.SmoothStep(0f,1f,Mathf.Min(dist,length-dist)/8f);
                 paint.SetVector("_Drive",new Vector4(dist/.297f,fade,streetDarkness,_surfaceWetness));
+                Vector4[] ride=west?westSuspension:eastSuspension;
+                if(ride!=null && ride.Length>1){
+                    float cursor=progress*(ride.Length-1);
+                    int slot=Mathf.Min((int)cursor,ride.Length-2);
+                    paint.SetVector("_Travel",Vector4.Lerp(ride[slot],ride[slot+1],cursor-slot));
+                }
+                if(coastalRoad!=null && coastalRoad.HasProperty("_TrafficA")){
+                    Vector3 p=car.position;
+                    // Assign the flattened vector explicitly. Mutating Normalize() on a struct
+                    // can leave the original slope-dependent XZ length in the Udon VM.
+                    Vector3 forward=car.forward;
+                    Vector2 axis=new Vector2(forward.x,forward.z).normalized;
+                    coastalRoad.SetVector(west?"_TrafficB":"_TrafficA",new Vector4(p.x,p.z,axis.x*fade,axis.y*fade));
+                }
             }
         }
 
@@ -550,22 +634,34 @@ namespace JejuCozyLoft
         {
             Transform vehicle=bus?routeBus:passingCar;
             if(vehicle==null)return;
-            float t=CycleSeconds(seconds-(bus?0:56),bus?224:112);
-            float start=bus?3:12, arrive=bus?29:32, leave=56.4f, end=bus?82:76;
-            bool visible=t>=start && t<=end;
+            // Start farther around the corner without changing the arrival or
+            // departure time at the existing stop. Speed also drives the local motor sound.
+            float t=CycleSeconds(seconds+7.0-(bus?0:56),bus?224:112);
+            float start=bus?3:12, arrive=bus?36:39, leave=63.4f, end=bus?96:90;
+            Vector3[] route=bus?coachRoute:villageRoute;
+            Quaternion[] roll=bus?coachRoll:villageRoll;
+            bool visible=t>=start && t<=end && route!=null && roll!=null && route.Length>2 && route.Length==roll.Length;
             if(vehicle.gameObject.activeSelf!=visible)vehicle.gameObject.SetActive(visible);
             if(!visible)return;
-            float stop=bus?7.32f:-5.15f;
-            float x=t<leave?Mathf.SmoothStep(bus?85:-85,stop,Mathf.InverseLerp(start,arrive,t)):
-                Mathf.SmoothStep(stop,bus?-85:85,Mathf.InverseLerp(leave,end,t));
-            float index=(x+88f)*.5f;
-            int i=Mathf.FloorToInt(index);
-            float[] heights=bus?busHeights:carHeights;
-            if(heights==null || i+1>=heights.Length)return;
-            float y=Mathf.Lerp(heights[i],heights[i+1],index-i);
-            float z=28.6f+2.15f*Mathf.Sin(x*.044f)+(bus?1.65f:-1.6f);
-            Vector3 direction=new Vector3(1,(heights[i+1]-heights[i])*.5f,.0946f*Mathf.Cos(x*.044f));
-            vehicle.SetPositionAndRotation(new Vector3(x,y+.014f,z),Quaternion.LookRotation(bus?-direction:direction));
+            float part=t<leave?Mathf.InverseLerp(start,arrive,t):Mathf.InverseLerp(leave,end,t);
+            float rolling=4f*part*(1f-part);
+            if(bus)busTravel=rolling;else laneTravel=rolling;
+            // Hold the front of each body behind the painted bar, including the
+            // projecting mirrors and the turn of the carriageway at the stop.
+            float stop=bus?8.72f:-6.27f;
+            float reach=(route.Length-1)*.5f;
+            float from=bus?reach:-reach;
+            float s=t<leave?Mathf.SmoothStep(from,stop,part):Mathf.SmoothStep(stop,-from,part);
+            float station=s+reach;
+            int i=Mathf.Min(route.Length-2,Mathf.FloorToInt(station));
+            float blend=station-i;
+            vehicle.SetPositionAndRotation(Vector3.Lerp(route[i],route[i+1],blend),Quaternion.Slerp(roll[i],roll[i+1],blend));
+            if(bus && coachPaint!=null){
+                float brake=(t>arrive-3.9f && t<leave-.3f)?1f:0f;
+                float signal=t>arrive-4.2f && t<arrive+.84f?1f:(t>leave-2.88f && t<leave+2.62f?-1f:0f);
+                coachPaint.SetVector("_Motion",new Vector4((2f*reach-station)/.46f,brake,signal,t*1.36f));
+            }
+            if(!bus && laneCarPaint!=null)laneCarPaint.SetVector("_Drive",new Vector4(station/.324f,1f,streetDarkness,_surfaceWetness));
         }
 
         private void RotateMarineBeacon(double seconds)
@@ -975,7 +1071,7 @@ namespace JejuCozyLoft
             float morningLift = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4.80f, 6.60f, gameHour));
             float nightW = gameHour >= 12f ? eveningFall : morningLift;
             nightW = Mathf.Clamp01(nightW);
-            // Hold an unscaled light sample so the manual brightness slider always works.
+            // The automatic switch holds the lighting sample. Room dimmers stay live.
             // The sky, tide, precipitation and shared time continue to advance.
             bool updateLights = automaticLighting || !lightSampleReady;
             if (updateLights)
@@ -986,17 +1082,8 @@ namespace JejuCozyLoft
                 streetDarkness = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(nightW + sunsetW * .38f + overcast * .33f));
                 lampLevel = Mathf.Lerp(.66f, 1.14f, Mathf.Clamp01(sunsetW * .85f + nightW + overcast * .65f));
             }
+            ApplyDuskFixtures();
             float darkness = streetDarkness;
-            if (duskFixtures != null)
-                for (int i = 0; i < duskFixtures.Length; i++)
-                    if (duskFixtures[i] != null)
-                    {
-                        duskFixtures[i].intensity = darkness * .85f;
-                        duskFixtures[i].enabled = darkness > .015f;
-                    }
-            if (duskDiffuser != null)
-                duskDiffuser.SetColor("_EmissionColor", new Color(1f,.63f,.32f) * darkness * .72f);
-
             if (junctionSignals != null) junctionSignals.SetFloat("_SignalTime", CycleSeconds(serverSec,56));
             beaconNight=Mathf.SmoothStep(0,1,Mathf.Clamp01(nightW+sunsetW*.42f));
             if(trailGlow!=null)trailGlow.SetColor("_EmissionColor",new Color(1f,.62f,.29f)*beaconNight*2.1f);
@@ -1019,6 +1106,7 @@ namespace JejuCozyLoft
                 seasonalCrown.SetVector("_Canopy",new Vector4(windFront,darkness,_snowAccumulation,_smoothRain));
             }
             if (seasonalHills != null) seasonalHills.SetVector("_Seasons",seasons);
+            if (islandWoodland != null) islandWoodland.SetVector("_Seasons",seasons);
             float warmSeason = seasons.x * .74f + seasons.z * .44f;
             Color seasonalTint = new Color(1f+.042f*warmSeason-.056f*seasons.w,
                 1f+.008f*seasons.x-.024f*seasons.w,1f-.056f*warmSeason+.016f*seasons.w);
@@ -1062,6 +1150,18 @@ namespace JejuCozyLoft
             float rime = weatherOverride==0 ? .48f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.16f,-.71f,AirMass(serverSec))) : 0;
             float alpineFront = currentFront==SummitSnow || currentFront==SnowDrift ? frontWeight : 0;
             float alpineSnow = Mathf.Max(Mathf.Max(rime, alpineFront), Mathf.Max(_smoothSnow, _snowAccumulation));
+            if (ridgeTop!=null) {
+                ridgeTop.SetVector("_RidgeClimate",new Vector4(nightW,sunsetW,overcast,EnvironmentGain));
+                ridgeTop.SetVector("_RidgeWater",new Vector4(alpineSnow,_smoothSnow,_smoothRain,fogBank));
+                ridgeTop.SetVector("_CrownCycle",seasons);
+                ridgeTop.SetVector("_AlpineLight",new Vector4(toLight.x,toLight.y,toLight.z,1f));
+            }
+            if (seasonalHills!=null) {
+                seasonalHills.SetVector("_RidgeClimate",new Vector4(nightW,sunsetW,overcast,EnvironmentGain));
+                seasonalHills.SetVector("_RidgeWater",new Vector4(alpineSnow,_smoothSnow,_smoothRain,fogBank));
+                seasonalHills.SetVector("_CrownCycle",seasons);
+                seasonalHills.SetVector("_AlpineLight",new Vector4(toLight.x,toLight.y,toLight.z,1f));
+            }
             float offshore=currentFront==OffshoreStorm?frontWeight:0f;
             float blowing=currentFront==SnowDrift?frontWeight*FrontWind(currentFront,frontPhase):0f;
             sunBreak=Mathf.Max(sunBreak,passingShower*solarWeight*.86f);
@@ -1075,7 +1175,7 @@ namespace JejuCozyLoft
                 shadowLevel = Mathf.Lerp(.22f,.61f,solarWeight) * (1f-.53f*overcast);
             }
             // Lightning is transient and must never be frozen into the room.
-            float finalSun = (sunLevel + (automaticLighting ? flash * .12f : 0f)) * _brightnessMultiplier;
+            float finalSun = (sunLevel + (automaticLighting ? flash * .12f : 0f)) * EnvironmentGain;
 
             Color zenithCol = Color.Lerp(new Color(0.20f, 0.46f, 0.82f), new Color(0.16f, 0.20f, 0.42f), sunsetW);
             zenithCol = Color.Lerp(zenithCol, new Color(0.03f, 0.05f, 0.14f), nightW);
@@ -1086,16 +1186,19 @@ namespace JejuCozyLoft
             horizonCol *= seasonalTint * winterCloud;
             if (skyboxMaterial != null)
             {
-                skyboxMaterial.SetColor("_ZenithColor", zenithCol * _brightnessMultiplier);
-                skyboxMaterial.SetColor("_HorizonColor", horizonCol * _brightnessMultiplier);
-                skyboxMaterial.SetColor("_GroundColor", Color.Lerp(new Color(0.18f, 0.20f, 0.22f), new Color(0.04f, 0.05f, 0.08f), nightW) * _brightnessMultiplier);
+                skyboxMaterial.SetColor("_ZenithColor", zenithCol * EnvironmentGain);
+                skyboxMaterial.SetColor("_HorizonColor", horizonCol * EnvironmentGain);
+                skyboxMaterial.SetColor("_GroundColor", Color.Lerp(new Color(0.18f, 0.20f, 0.22f), new Color(0.04f, 0.05f, 0.08f), nightW) * EnvironmentGain);
                 skyboxMaterial.SetColor("_SunColor", celCol);
                 skyboxMaterial.SetVector("_SunDir", new Vector4(toLight.x, toLight.y, toLight.z, 0f));
                 skyboxMaterial.SetFloat("_SunSize", Mathf.Lerp(0.045f, 0.064f, sunsetW));
                 skyboxMaterial.SetFloat("_HorizonGlow", Mathf.Lerp(0.32f, 0.74f, sunsetW) * (1f - overcast * 0.7f));
-                skyboxMaterial.SetFloat("_StarIntensity", Mathf.Clamp01(nightW * (1f - overcast * 0.92f)));
-                skyboxMaterial.SetColor("_CloudTint", Color.Lerp(new Color(1.0f, 0.96f, 0.92f), new Color(0.98f, 0.68f, 0.48f), sunsetW) * _brightnessMultiplier);
-                skyboxMaterial.SetColor("_CloudShadowTint", Color.Lerp(new Color(0.64f, 0.72f, 0.84f), new Color(0.42f, 0.36f, 0.48f), sunsetW) * _brightnessMultiplier);
+                float stars = Mathf.Clamp01(nightW * (1f - overcast * 0.92f));
+                if (stars > .01f && !starsVisible) skyboxMaterial.SetFloat("_MarinePhase",(float)((serverSec % 96.0 + 96.0) % 96.0));
+                starsVisible = stars > .01f;
+                skyboxMaterial.SetFloat("_StarIntensity", stars);
+                skyboxMaterial.SetColor("_CloudTint", Color.Lerp(new Color(1.0f, 0.96f, 0.92f), new Color(0.98f, 0.68f, 0.48f), sunsetW) * EnvironmentGain);
+                skyboxMaterial.SetColor("_CloudShadowTint", Color.Lerp(new Color(0.64f, 0.72f, 0.84f), new Color(0.42f, 0.36f, 0.48f), sunsetW) * EnvironmentGain);
                 float low=PhaseRadians(serverSec,1150.0);
                 float high=PhaseRadians(serverSec+44.0,1555.0);
                 skyboxMaterial.SetVector("_CloudFlow",new Vector4(2.38f*Mathf.Sin(low),1.24f*Mathf.Cos(low),2.65f*Mathf.Sin(high),1.83f*Mathf.Cos(high)));
@@ -1107,7 +1210,7 @@ namespace JejuCozyLoft
                 skyboxMaterial.SetFloat("_NightWeight", nightW);
                 skyboxMaterial.SetFloat("_OvercastWeight", overcast);
                 skyboxMaterial.SetFloat("_SnowTint", snowTint);
-                skyboxMaterial.SetFloat("_Exposure", Mathf.Clamp(0.88f * _brightnessMultiplier * winterCloud, 0.35f, 1.10f));
+                skyboxMaterial.SetFloat("_Exposure", Mathf.Clamp(0.88f * EnvironmentGain * winterCloud, 0.35f, 1.10f));
                 RenderSettings.skybox = skyboxMaterial;
             }
 
@@ -1132,7 +1235,7 @@ namespace JejuCozyLoft
             ambCol = Color.Lerp(ambCol, stormAmb, overcast * 0.85f) * seasonalTint * winterCloud;
             if (updateLights) ambientTint = ambCol;
             lightSampleReady = true;
-            RenderSettings.ambientLight = ambientTint * _brightnessMultiplier;
+            RenderSettings.ambientLight = ambientTint * EnvironmentGain;
 
             Color fogCol = Color.Lerp(new Color(0.68f, 0.80f, 0.90f), new Color(0.74f, 0.54f, 0.42f), sunsetW);
             fogCol = Color.Lerp(fogCol, new Color(0.08f, 0.12f, 0.20f), nightW);
@@ -1140,7 +1243,7 @@ namespace JejuCozyLoft
             RenderSettings.fogColor = fogCol;
             RenderSettings.fogDensity = Mathf.Lerp(0.0022f, 0.0060f, overcast);
 
-            Color bankTint=Color.Lerp(fogCol,ambCol,.28f)*_brightnessMultiplier;
+            Color bankTint=Color.Lerp(fogCol,ambCol,.28f)*EnvironmentGain;
             float flow=PhaseRadians(serverSec,113.0);
             ApplyWeatherVeil(harborBankRoot,harborMist,fogBank,flow,bankTint);
             ApplyWeatherVeil(hillBankRoot,hillCloud,lowDeck,flow,bankTint);
@@ -1153,7 +1256,7 @@ namespace JejuCozyLoft
                 crownWind = weatherOverride==0 ? windFront : Mathf.MoveTowards(crownWind, windFront, .32f * dt);
                 float windClockOffset = CycleSeconds(serverSec - Time.timeSinceLevelLoad, 64.0);
                 Vector4 crownGust = new Vector4(crownWind, windClockOffset, 0f, 0f);
-                Color skyGlowTint = Color.Lerp(horizonCol, stormAmb * 1.35f, overcast) * _brightnessMultiplier;
+                Color skyGlowTint = Color.Lerp(horizonCol, stormAmb * 1.35f, overcast) * EnvironmentGain;
                 for (int i = 0; i < outdoorWeatherMaterials.Length; i++)
                 {
                     Material om = outdoorWeatherMaterials[i];
@@ -1497,54 +1600,104 @@ namespace JejuCozyLoft
             if(passage){
                 Transform vessel=freight?cargoCoaster:cruiseLiner;
                 if(vessel!=null){
-                    float t=sail/duration;float x=Mathf.Lerp(-149f,149f,t);
-                    vessel.position=new Vector3(freight?-x:x,-6.81f+.045f*Mathf.Sin(sail*.51f),(freight?-145f:-133f)+2.2f*Mathf.Sin(t*Mathf.PI));
-                    vessel.localScale=Vector3.one*Mathf.SmoothStep(0f,1f,Mathf.Min(sail,duration-sail)/5f);
+                    // Bend offshore before the eastern headland. Vanishing first and
+                    // second derivatives keep the turn continuous at both waypoints.
+                    float progress=sail/duration;
+                    float x=(freight?-1f:1f)*Mathf.Lerp(-149f,149f,progress);
+                    float u=Mathf.Clamp01((x+88f)/150f);
+                    float rise=freight?74f:76f;
+                    float offset=u*u*u*(10f+u*(-15f+6f*u));
+                    float z=(freight?-126f:-116f)-rise*offset;
+                    float rate=-.2f*rise*u*u*(1f-u)*(1f-u);
+                    float heading=(freight?180f:0f)-Mathf.Atan(rate)*Mathf.Rad2Deg;
+                    float swell=.036f*Mathf.Sin(sail*.54f)+.021f*Mathf.Sin(sail*.278f+1.3f);
+                    vessel.SetPositionAndRotation(new Vector3(x,-6.824f+swell,z),Quaternion.Euler(.52f*Mathf.Sin(sail*.594f),heading,.28f*Mathf.Sin(sail*.383f)));
+                    float alpha=Mathf.SmoothStep(0f,1f,Mathf.Min(sail,duration-sail)/8f);
+                    Vector4 pose=new Vector4(x,z,rate,freight?-alpha:alpha);
+                    if(channelShips!=null)channelShips.SetVector("_Passage",pose);
+                    if(channelSurface!=null)channelSurface.SetVector("_Passage",pose);
+                    inChannel=true;
                 }
+            }else if(inChannel){
+                if(channelSurface!=null)channelSurface.SetVector("_Passage",Vector4.zero);
+                if(channelShips!=null)channelShips.SetVector("_Passage",Vector4.zero);
+                inChannel=false;
             }
             if(plane){float t=fly/83f;highAircraft.position=new Vector3(Mathf.Lerp(-167,167,t),45+8*t,-158f-9*t);
                 highAircraft.localScale=Vector3.one*Mathf.SmoothStep(0f,1f,Mathf.Min(fly,83f-fly)/4f);}
         }
 
-        private void ApplyAudioMix(float rainAmt, float snowAmt, float gameHour, float gust)
+        // The close surf replaces the distant wash. During a front, make room for
+        // roof runoff and rain without stacking full-volume coastal loops.
+        // Reuse the listener sample for the two sides of the tent. A ray
+        // aimed at an opaque rain fly must never operate the interior switch.
+        private void CheckCanvas(Vector3 ear)
         {
-            // Local listener only. The open vestibule admits more sound than the covered sleeping area.
-            canvasCover=0;
-            if(courtyardShelter!=null && Utilities.IsValid(Networking.LocalPlayer)){
-                Vector3 ear=Networking.LocalPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+            canvasCover=0f;
+            if(courtyardShelter!=null){
                 Vector3 p=courtyardShelter.InverseTransformPoint(ear);
                 float roof=1.17f-.68f*Mathf.Pow(Mathf.Clamp01(Mathf.Abs(p.x)/1.17f),2);
                 float clearance=Mathf.Min(Mathf.Min(1.13f-Mathf.Abs(p.x),roof-p.y),Mathf.Min(p.z+1f,1.05f-p.z));
+                bool inside=clearance>.012f&&p.y>-.03f;
+                bool opening=p.z>.65f&&p.x>-1.33f&&p.x<1.41f;
+                if(lanternCap!=null&&lanternCap.enabled!=inside)lanternCap.enabled=inside;
+                if(lanternClip!=null&&lanternClip.enabled!=opening)lanternClip.enabled=opening;
                 canvasCover=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.06f,.24f,clearance))
                     *Mathf.Lerp(1f,.44f,Mathf.InverseLerp(.12f,.99f,p.z));
             }
+        }
+
+        private void ApplyAudioMix(float rainAmt, float snowAmt, float gameHour, float gust)
+        {
+            var listener=Networking.LocalPlayer;
+            Vector3 head=Utilities.IsValid(listener)?listener.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position:Vector3.zero;
+            if(Utilities.IsValid(listener))CheckCanvas(head);
+            float front=-36f;
+            if (coastLine!=null && coastLine.Length>1){
+                float m=Mathf.Clamp(head.x+55f,0,coastLine.Length-1.001f);
+                int ix=(int)m;
+                front=Mathf.Lerp(coastLine[ix],coastLine[ix+1],m-ix);
+            }
+            float surf=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(19f,-6f,head.z-front));
+            nearSurf=Mathf.Lerp(nearSurf,surf,.365f);
+            if(closeWater!=null)closeWater.volume=nearSurf*(.093f+.018f*gust-.021f*rainAmt)*_natureVolumeScale;
+            float far=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(8f,26f,Mathf.Max(Mathf.Abs(head.x),Mathf.Abs(head.z))));
+            musicSpace=(1f-.132f*rainAmt-.052f*snowAmt)*(1f-.25f*far-.157f*nearSurf);
+            float tyres=_natureVolumeScale*(1f+.193f*_surfaceWetness-.243f*_snowAccumulation);
+            StreetSound(eastTyres,.91f,false,tyres,head);
+            StreetSound(westTyres,.77f,false,tyres,head);
+            StreetSound(laneTyres,laneTravel,false,tyres,head);
+            StreetSound(coachIdle,busTravel,true,tyres,head);
+            float rainDensity=Mathf.Clamp01(rainAmt);
+            float breezeBed=.741f-.218f*rainDensity;
+            float horizonBed=.79f-.169f*rainDensity;
             if (rainAudio != null)
             {
                 // Continuous rain + gentle residual eaves runoff crossfade (zero sudden cutoff)
                 float liquidResidue = _surfaceWetness * Mathf.Clamp01(1f - snowAmt * 1.15f) * 0.20f;
                 float rainAudFactor = WeatherRamp(0.015f, 0.92f, Mathf.Clamp01(rainAmt + liquidResidue));
-                rainAudio.volume = 0.42f * rainAudFactor * _rainVolumeScale * (1f-.43f*canvasCover);
+                rainAudio.volume = .132f * rainAudFactor * .716f * _rainVolumeScale * (1f-.43f*canvasCover);
             }
             float drizzle=currentFront==Drizzle?frontWeight:0f;
-            if(drizzleDrops!=null) drizzleDrops.volume=.25f*drizzle*_rainVolumeScale*(1f-.32f*canvasCover);
+            if(drizzleDrops!=null) drizzleDrops.volume=.097f*drizzle*_rainVolumeScale*(1f-.32f*canvasCover);
             if(snowWhisper!=null)
-                snowWhisper.volume=(currentFront==SnowDrift?frontWeight*windFront:0f)*Mathf.Clamp01(_snowAccumulation*2f)*.26f*_natureVolumeScale*(1f-.6f*canvasCover);
+                snowWhisper.volume=(currentFront==SnowDrift?frontWeight*windFront:0f)*Mathf.Clamp01(_snowAccumulation*2f)*.144f*_natureVolumeScale*(1f-.6f*canvasCover);
             if (cricketsAudio != null)
             {
                 float duskFadeIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16.8f, 18.6f, gameHour));
                 float dawnFadeOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4.8f, 6.4f, gameHour));
                 float nightOrDuskWeight = gameHour >= 12f ? duskFadeIn : dawnFadeOut;
                 float calmFactor = Mathf.Clamp01(1f - (rainAmt + snowAmt) * 1.15f);
-                cricketsAudio.volume = 0.26f * nightOrDuskWeight * calmFactor * _natureVolumeScale;
+                cricketsAudio.volume = .157f * nightOrDuskWeight * calmFactor * _natureVolumeScale*(1f-.74f*nearSurf);
             }
             if (breezeAudio != null)
             {
-                breezeAudio.volume = (0.16f + 0.14f * gust + .21f * windFront + 0.12f * snowAmt + 0.08f * _smoothOvercast) * _natureVolumeScale * (1f-.58f*canvasCover);
+                breezeAudio.volume = breezeBed * (.091f + .064f * gust + .057f * windFront + .041f * snowAmt + .025f * _smoothOvercast) * _natureVolumeScale * (1f-.58f*canvasCover);
             }
             if (oceanWavesAudio != null)
             {
                 // Distant coastal ocean waves: gentle rolling swell, gradually livelier in rainy/overcast coastal wind
-                oceanWavesAudio.volume = (0.34f + (currentFront==SeaFog ? .09f*frontWeight : 0f) + 0.16f * rainAmt + 0.08f * gust + 0.06f * _smoothOvercast) * _natureVolumeScale;
+                oceanWavesAudio.volume = horizonBed * (.142f + (currentFront==SeaFog ? .027f*frontWeight : 0f) + .013f * rainAmt + .029f * gust + .015f * _smoothOvercast) * _natureVolumeScale*(1f-.73f*nearSurf);
             }
         }
 

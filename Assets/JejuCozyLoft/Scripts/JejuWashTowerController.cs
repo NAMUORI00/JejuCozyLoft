@@ -63,7 +63,7 @@ namespace JejuCozyLoft
             speed=Mathf.MoveTowards(speed,turning?115f:0f,Time.deltaTime*112f);
             if(washDrumPivot!=null&&speed>.1f)washDrumPivot.Rotate(Vector3.forward,speed*(Mathf.Sin((now-startedAt)*.42f)>-.12f?1:-.72f)*Time.deltaTime,Space.Self);
             if(loopAudio==null)return;
-            loopAudio.volume=Mathf.MoveTowards(loopAudio.volume,near&&turning?.30f:0f,Time.deltaTime*.59f);
+            loopAudio.volume=Mathf.MoveTowards(loopAudio.volume,near&&turning?.171f:0f,Time.deltaTime*.32f);
             if(loopAudio.volume>.004f&&!loopAudio.isPlaying)loopAudio.Play();
             if(loopAudio.volume<=.004f&&loopAudio.isPlaying)loopAudio.Pause();
         }

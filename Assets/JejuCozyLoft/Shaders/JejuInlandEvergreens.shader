@@ -2,6 +2,12 @@ Shader "Jeju/InlandEvergreens"
 {
     Properties
     {
+        [NoScaleOffset] _Survey("Mountain relief",2D)="gray"{}
+        [HideInInspector] _LandChart("Survey projection",Vector)=(0,0,0,0)
+        [HideInInspector] _RidgeClimate("Time and sky",Vector)=(0,0,0,1)
+        [HideInInspector] _AlpineLight("Raking light",Vector)=(.6,.7,-.4,0)
+        [HideInInspector] _RidgeWater("Moisture",Vector)=(0,0,0,0)
+        [HideInInspector] _CrownCycle("Seasons",Vector)=(0,1,0,0)
         _Seasons ("Spring summer autumn winter",Vector)=(0,1,0,0)
         _MainTex ("Evergreen cutouts", 2D) = "white" {}
         _SkyTint ("Horizon", Color) = (.55,.66,.8,1)
@@ -23,6 +29,7 @@ Shader "Jeju/InlandEvergreens"
             #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
+            #include "Summit.cginc"
             sampler2D _MainTex;
             half4 _SkyTint,_Seasons;
             half _Wetness, _SnowAmount, _RainIntensity;
@@ -109,7 +116,13 @@ Shader "Jeju/InlandEvergreens"
                 rgb+=day*crown*patch*half3(.032,.023,.008)*(1-_SnowAmount);
                 half depth=smoothstep(13,92,length(i.world.xz))*day;
                 rgb=lerp(rgb,_SkyTint.rgb*half3(.55,.69,.79),depth*(.23+.15*_Wetness));
-                UNITY_APPLY_FOG(i.fogCoord,rgb); return half4(rgb,1);
+                UNITY_APPLY_FOG(i.fogCoord,rgb);
+                UNITY_BRANCH if(i.world.z>71 && _AlpineLight.w>.5){
+                    float3 hill=SummitColor(i.world,tex.rgb,smoothstep(85,192,i.world.z));
+                    float topcover=saturate(.25*crown+.36*_RidgeWater.x+.29*tex.g);
+                    float modulation=.80+.213*topcover+.162*crown+.055*patch;
+                    rgb=lerp(rgb,hill*modulation,smoothstep(72,115,i.world.z));
+                } return half4(rgb,1);
             }
             ENDCG
         }

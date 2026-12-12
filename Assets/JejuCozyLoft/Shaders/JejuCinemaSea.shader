@@ -2,6 +2,8 @@ Shader "JejuCozyLoft/JejuCinemaSea"
 {
     Properties
     {
+        [NoScaleOffset] _Relief ("Baked shore heights", 2D) = "black" {}
+        _Passage ("Ship position and heading",Vector) = (0,0,0,0)
         _ReefDistance ("Shoreline clearance", 2D) = "white" {}
         _DeepColor ("Deep Sea Color", Color) = (0.04, 0.12, 0.22, 1)
         _ShallowColor ("Shallow Horizon Color", Color) = (0.14, 0.34, 0.46, 1)
@@ -72,6 +74,7 @@ Shader "JejuCozyLoft/JejuCinemaSea"
             }
 
             #include "JejuSeaDetail.cginc"
+            #include "JejuChannel.cginc"
 
             // Rounded footprint of a moored hull. The three boats are part of
             // the static neighbourhood mesh, metres in Unity XZ.
@@ -230,7 +233,8 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 float shelfDistance=tex2D(_ReefDistance,atlas).r*12;
                 float shoreAir=1-smoothstep(.29,1.9,rippleFootprint);
                 float reefRoll=sin(t*1.115+shelfDistance*1.91 + hC*2.5 + wp.x*.16+wp.z*.09);
-                float swash=.44+.47*(.5+.5*reefRoll)+.65*wind+.41*_Wetness;
+                float lee=smoothstep(53,82,-wp.x)*(1-smoothstep(31,54,-wp.z));
+                float swash=(.44+.47*(.5+.5*reefRoll)+.65*wind+.41*_Wetness)*(1-.62*lee);
                 float roughness=saturate(.42+surf.grain*.75+N.x*.65);
                 float broken=smoothstep(.49,.87,roughness+.13*sin(wp.x*2.1+wp.z*1.6+hC*2.7));
                 float tongue=(1-smoothstep(.21,swash+.26*broken,shelfDistance))*(.36+.58*broken);
@@ -239,7 +243,30 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 float occlusion=1-smoothstep(.44,10.2,shelfDistance-(surf.grain-.5)*1.87);
                 float3 bluebase=lerp(float3(.008,.03,.042),float3(.011,.145,.136),dayFactor);
                 col=lerp(col,bluebase,.48*occlusion*(1-.23*overcast));
-                col=lerp(col,foamTint*(.63+.17*dayFactor),saturate(tongue+tideRetreat)*(.63+.27*shoreAir));
+                col=lerp(col,foamTint*(.63+.17*dayFactor),saturate(tongue+tideRetreat)*(.63+.27*shoreAir)*(1-.65*lee));
+                // All angular offsets are derived in world space. No screen reflection,
+                // hidden camera, or change of direction between eyes.
+                ChannelRay ray=ChannelMirror(wp,V,N,surf.grain,hC,rippleFootprint);
+                float sun=dayFactor;
+                col=ChannelLand(col,ray,sun,overcast);
+                UNITY_BRANCH if(abs(wp.x+11)<13 && wp.z> -57 && wp.z< -36){
+                    col=ChannelTenders(col,ray,float2(-7.5,-49),float2(.990,-.139),sun,night);
+                    col=ChannelTenders(col,ray,float2(-11.2,-50.4),float2(.978,-.208),sun,night);
+                    col=ChannelTenders(col,ray,float2(-14.2,-48.2),float2(.927,-.375),sun,night);
+                }
+                UNITY_BRANCH if(wp.z> -58 && abs(wp.x+16.5)<31){
+                    col=ChannelPost(col,ray,float2(-16.5,-54),1.35,8.33,sun,night,wind,1,t);
+                }
+                UNITY_BRANCH if(wp.z< -91){
+                    col=ChannelPost(col,ray,float2(-64,-150),1.56,26.2,sun,night,wind,0,t);
+                    col=ChannelPost(col,ray,float2(34,-168),1.56,26.8,sun,night,wind,0,t);
+                    UNITY_BRANCH if(abs(_Passage.w)>.001){
+                        col=ChannelWake(col,ray,sun,hC,t,foamTint);
+                    }
+                }
+                // The glancing light on a capillary wave is cooler than foam.
+                float capillary=smoothstep(.13,.39,dot(N.xz,float2(-.92,.59))+.155*(surf.grain-.5));
+                col+=skyReflect*capillary*sun*(.109+.135*wind)*(1-unresolved);
                 fixed4 outCol = fixed4(col, 1.0);
                 UNITY_APPLY_FOG(i.fogCoord, outCol);
                 return outCol;

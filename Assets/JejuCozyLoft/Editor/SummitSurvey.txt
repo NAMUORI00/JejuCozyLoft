@@ -1,0 +1,13 @@
+Upland relief derived from SRTM data courtesy of the U.S. Geological Survey.
+Mapzen Terrain Tiles, AWS Open Data, Skadi N33E126.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+https://s3.amazonaws.com/elevation-tiles-prod/skadi/N33/N33E126.hgt.gz
+Source SHA-256 f2afdf1a7a09baa8c1c3f9e6adb7b3694c074324f96a828eeb2004fa9e65f8ed
+
+The high rim at 33.361389 N, 126.529444 E is the local origin.
+The inland axis follows the bearing from the north-east coast.
+1280 by 896 samples at 26.25 m. Unsigned little-endian 16-bit decimetres,
+then four unsigned bytes per sample for the slope and relief field.
+The meshes compress distance and height for visibility in virtual reality.
+Not a map for navigation.

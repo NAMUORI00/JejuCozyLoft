@@ -87,9 +87,9 @@ namespace JejuCozyLoft.Editor
             for(int f=0;f<Math.Min(m.subMeshCount,mats.Length);f++){
                 var mat=mats[f];if(!mat)continue;
                 string shader=mat.shader.name,k=mat.name;
-                bool road=k=="Village paving";
-                bool isGround=k=="ScannedMeadow" || k=="Inland_Hallasan" || (road && id!="Basalt verges and lamps" && id!="HarborLaybys") || k=="ScannedShoulder";
-                bool tree=shader.Contains("Evergreen") || k.Contains("Camellia") || k.Contains("pine_tree") || k.Contains("Broadleaf") || id.Contains("Tree_") || id.Contains("Foliage") || id.Contains("Canopy");
+                bool road=k=="Village paving"||k=="Hamlet paving";
+                bool isGround=k=="Salt grass and scoria" || k=="ScannedMeadow" || k=="Inland_Hallasan" || (road && id!="Basalt verges and lamps" && id!="HarborLaybys") || k=="ScannedShoulder";
+                bool tree=shader=="Jeju/Maritime woodland" || shader.Contains("Evergreen") || k.Contains("Camellia") || k.Contains("pine_tree") || k.Contains("Broadleaf") || id.Contains("Tree_") || id.Contains("Foliage") || id.Contains("Canopy");
                 bool town=id.EndsWith("Homes") || id.EndsWith("Flats") || id.Contains("House_") || id.Contains("Villa") || id.Contains("Ancillary") || id.Contains("Residence");
                 bool obstacle=k=="SpringBasalt" || k=="Inland_Basalt" || k=="DistrictLimeRender" || k=="VillaClayBrick" || k=="SpringZinc" || k=="CourtyardSlate" || k=="SpringTimber" || k=="Inland_MineralRender" ||
                   id.Contains("Lane") || id.Contains("Windbreak") || id.Contains("Roof") || id.Contains("Veranda") || id.Contains("BusStop") || k.Contains("RoofTile") || k.Contains("Street") || id=="Basalt verges and lamps" ||
@@ -135,7 +135,7 @@ namespace JejuCozyLoft.Editor
                 else if(y>roof[i]){roof[i]=y;weight[i]=strength;}
             }
         }
-        public Texture2D Bake(){
+        public Texture2D Bake(string key="Seolchon daylight"){
             const int sectors=12;
             int[] stride={1,2,4,7,11,17,26,39,58,86,126};
             int margins=stride.Last()+2;
@@ -175,7 +175,7 @@ namespace JejuCozyLoft.Editor
                     pixels[px]=new Color32(Pack(Math.Max(.21f,access)*255),Pack((Math.Max(roof[px],earth[px])+8)*8),weight[px],Pack((h+8)*8));
                 }
             });
-            var sky=new Texture2D(W,H,TextureFormat.RGBA32,true,true){name="Seolchon daylight",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=1};
+            var sky=new Texture2D(W,H,TextureFormat.RGBA32,true,true){name=key,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=1};
             sky.SetPixels32(pixels);sky.Apply(true,false);
             return IslandDrive.Save(sky,F+sky.name+".asset");
         }

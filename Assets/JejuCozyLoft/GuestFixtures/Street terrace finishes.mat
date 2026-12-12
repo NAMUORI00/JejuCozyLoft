@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Street terrace finishes
+  m_Shader: {fileID: 4800000, guid: dd6c843b19da7224c8459a325c1d5568, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _LaneDaylight:
+        m_Texture: {fileID: 2800000, guid: 7094f8fd73255c04a904d6e2187fdb5a, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Lime:
+        m_Texture: {fileID: 2800000, guid: 1ef78deb219178841b0d4771db555210, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Stone:
+        m_Texture: {fileID: 2800000, guid: 8ef4d3e7254baf048962cab871f29775, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Wood:
+        m_Texture: {fileID: 2800000, guid: 254c2c8c39de92d4ab9fdd3aef76669d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Night: 0
+    - _RainIntensity: 0
+    - _SnowAmount: 0
+    - _Wetness: 0
+    m_Colors:
+    - _SkyTint: {r: 0.56999993, g: 0.68, b: 0.82, a: 1}
+  m_BuildTextureStacks: []

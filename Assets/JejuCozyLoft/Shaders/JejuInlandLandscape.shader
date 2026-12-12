@@ -2,6 +2,13 @@ Shader "Jeju/InlandLandscape"
 {
     Properties
     {
+        [NoScaleOffset] _Survey("Mountain relief",2D)="gray"{}
+        [HideInInspector] _LandChart("Survey projection",Vector)=(0,0,0,0)
+        [HideInInspector] _RidgeClimate("Time and sky",Vector)=(0,0,0,1)
+        [HideInInspector] _AlpineLight("Raking light",Vector)=(.6,.7,-.4,0)
+        [HideInInspector] _RidgeWater("Moisture",Vector)=(0,0,0,0)
+        [HideInInspector] _CrownCycle("Seasons",Vector)=(0,1,0,0)
+        [NoScaleOffset] _TerraceShade("Stepped upland plots",2D)="white"{}
         [NoScaleOffset] _LaneDaylight("Street visibility",2D)="white"{}
         _MainTex ("Surface detail", 2D) = "white" {}
         _Color ("Pigment", Color) = (.7,.72,.73,1)
@@ -38,6 +45,7 @@ Shader "Jeju/InlandLandscape"
             #pragma multi_compile_instancing
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
+            #include "Summit.cginc"
             #include "AutoLight.cginc"
             #include "LaneDaylight.cginc"
             float _AlpineSnow;
@@ -45,6 +53,7 @@ Shader "Jeju/InlandLandscape"
             sampler2D _MainTex; float4 _MainTex_ST, _Color, _SkyTint;
             float4 _Pane;
             sampler2D _ForestCanopy, _FieldGround, _FieldEarth; float _ScannedField, _MineralFacade; sampler2D _FacadeGrain;
+            sampler2D _TerraceShade;
             sampler2D _StoneNormal; float _LavaStone;
             float _Glazing, _Mountain, _Wetness, _SnowAmount, _RainIntensity;
             struct appdata {float4 vertex:POSITION; float3 normal:NORMAL; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID};
@@ -157,6 +166,19 @@ Shader "Jeju/InlandLandscape"
                     powder=lerp(powder,_SkyTint.rgb*lerp(.28,.72,day),air*.64);
                     col=lerp(col,powder,rim*ledges*sqrt(cover));
                     snow*=1-smoothstep(38,75,i.world.z);
+                    UNITY_BRANCH if(_AlpineLight.w>.5 && i.world.z>62){
+                        float3 needle=tex2D(_ForestCanopy,forestUV/11.3+float2(.12,.34)).rgb;
+                        float3 lofty=SummitColor(i.world,leaf*.704+needle*.296,smoothstep(85,192,i.world.z));
+                        float fit=smoothstep(70,111,i.world.z);
+                        col=lerp(col,lofty,fit);
+                    }
+                    UNITY_BRANCH if(i.world.z>60 && i.world.z<110 && abs(i.world.x)<99.8){
+                        float2 plots=tex2D(_TerraceShade,(i.world.xz+float2(100,-60))/float2(200,50)).rg;
+                        float grass=plots.y*smoothstep(60,64,i.world.z)*(1-smoothstep(106,110,i.world.z));
+                        float3 soil=lerp(fieldMix,field,.25)*relief*lerp(.11,1.12,day);
+                        soil=lerp(soil,powder,.45*cover);
+                        col=lerp(col,soil,grass*.71)*lerp(1,plots.x,.88);
+                    }
                 }
                 col=lerp(col,lerp(float3(.15,.21,.27),float3(.78,.85,.88),day),snow*.85*lerp(.035,1,day));
 

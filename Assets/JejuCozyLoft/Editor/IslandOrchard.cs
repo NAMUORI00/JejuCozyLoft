@@ -13,6 +13,8 @@ public sealed class IslandOrchard
     readonly List<int> indices=new List<int>();
     readonly System.Random seed=new System.Random(18734);
     readonly bool distant;
+    // On the near headland, the whole crown is still readable from the promenade.
+    public bool coastalSprays;
     float Rand(float a,float b)=>Mathf.Lerp(a,b,(float)seed.NextDouble());
     Vector3 Dir(float a)=>new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
     public IslandOrchard(bool offshore){distant=offshore;}
@@ -36,6 +38,27 @@ public sealed class IslandOrchard
         float width=Rand(.73f,1.19f)*radius,depth=Rand(.76f,1.21f)*radius;
         float h=radius*(species==1?1.14f:species==0?.66f:.84f);
         var tint=new Color((species+.5f)/3f,Rand(.05f,.98f),Rand(.45f,1),Rand(.047f,.993f));
+        if(distant&&coastalSprays)
+        {
+            float spin=Rand(0,6.283f);
+            for(int j=0;j<3;j++){
+                var axis=Dir(spin+j*1.0472f);
+                var cross=Vector3.Cross(axis,Vector3.up);
+                float r=radius*Rand(1.17f,1.57f);
+                var spread=axis*r;
+                var stem=Vector3.up*radius*Rand(1.39f,2.11f)+cross*radius*Rand(-.65f,.65f);
+                var startAt=c-Vector3.up*radius*.483f;
+                int n=v.Count;
+                foreach(int k in new[]{0,1,2,3}){
+                    bool top=k>1,right=k==1||k==2;
+                    var p=startAt+(top?stem:Vector3.zero)+(right?1f:-1f)*spread*(top?1f:.79f);
+                    Point(p,c,tint);
+                    tex[tex.Count-1]=new Vector2(right?3:2,top?1:0);
+                }
+                indices.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+            }
+            return;
+        }
         if(!distant)
         {
             // Three inclined sprays meet at the end of an actual twig. Their alpha is
@@ -105,10 +128,15 @@ public sealed class IslandOrchard
             }
         }
     }
-    public void Finish(JejuTimeWeatherController weather,Transform parent,string dir)
+    public Mesh CanopyMesh()
     {
         var mesh=new Mesh{name="Mixed seasonal canopy",indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
         mesh.SetVertices(v);mesh.SetUVs(0,tex);mesh.SetUVs(2,pivot);mesh.SetColors(colors);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();
+        return mesh;
+    }
+    public void Finish(JejuTimeWeatherController weather,Transform parent,string dir)
+    {
+        var mesh=CanopyMesh();
         var mat=new Material(Shader.Find("Jeju/Seasonal Branches"));
         mat.SetFloat("_Distant",distant?1:0);
         if(!distant)mat.mainTexture=UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/JejuCozyLoft/Textures/jeju_tree_leaves_alpha.png");

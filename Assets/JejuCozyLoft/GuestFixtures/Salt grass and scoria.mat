@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Salt grass and scoria
+  m_Shader: {fileID: 4800000, guid: 515cd83ef12f42141be5d79497734da4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _SHOREBAND_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Detail:
+        m_Texture: {fileID: 2800000, guid: 17a2f746da013564895c83f49a6806e8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LaneDaylight:
+        m_Texture: {fileID: 2800000, guid: 7094f8fd73255c04a904d6e2187fdb5a, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: ffaab8d29caff584986d1ad560577982, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OtherColor:
+        m_Texture: {fileID: 2800000, guid: 0cd045d22ffc98b44bca7e4beeccfb16, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RootField:
+        m_Texture: {fileID: 2800000, guid: 6c6a34e772748144cb16619e96bcc9aa, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SaltRock:
+        m_Texture: {fileID: 2800000, guid: 8ef4d3e7254baf048962cab871f29775, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StreetVisibility:
+        m_Texture: {fileID: 2800000, guid: fef935071a9dfa547875eac4cbd0e6ad, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Meters: 2.51
+    - _RainIntensity: 0
+    - _Relief: 0.77
+    - _ShoreBand: 1
+    - _SnowAmount: 0
+    - _Vegetation: 0.73
+    - _Wetness: 0
+    m_Colors:
+    - _Color: {r: 1.0296377, g: 0.9208428, b: 0.7447679, a: 1}
+    - _DryFootprint: {r: 0, g: 0, b: 0, a: 0}
+    - _SkyTint: {r: 0.7170233, g: 0.4481468, b: 0.3110393, a: 0.87974334}
+  m_BuildTextureStacks: []

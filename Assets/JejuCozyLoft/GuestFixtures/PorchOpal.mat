@@ -8,12 +8,12 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: PorchOpal
-  m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+  m_Shader: {fileID: 4800000, guid: 0048b20c63e69fb4e8025165db6e0142, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
   m_InvalidKeywords: []
-  m_LightmapFlags: 4
+  m_LightmapFlags: 0
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
@@ -65,12 +65,14 @@ Material:
     - _Cutoff: 0.5
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
+    - _Fibre: 0
     - _GlossMapScale: 1
     - _Glossiness: 0.32
     - _GlossyReflections: 1
     - _Metallic: 0
     - _Mode: 0
     - _OcclusionStrength: 1
+    - _Output: 0.953
     - _Parallax: 0.02
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
@@ -78,6 +80,6 @@ Material:
     - _UVSec: 0
     - _ZWrite: 1
     m_Colors:
-    - _Color: {r: 0.9045662, g: 0.7200374, b: 0.5968581, a: 1}
-    - _EmissionColor: {r: 0.25033718, g: 0.15771243, b: 0.0801079, a: 0.25033718}
+    - _Color: {r: 0.958, g: 0.905, b: 0.776, a: 1}
+    - _EmissionColor: {r: 0.25033715, g: 0.1577124, b: 0.08010786, a: 0.25033718}
   m_BuildTextureStacks: []

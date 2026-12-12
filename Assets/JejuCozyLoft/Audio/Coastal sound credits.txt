@@ -1,0 +1,26 @@
+Audio credits
+
+The house arrangements and additional synthesis were made for these worlds.
+Piano, harp and vibraphone samples from the Versilian Community Sample Library
+https://github.com/sgossner/VCSL
+Source revision c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+
+CC0 recordings and source sounds
+https://creativecommons.org/publicdomain/zero/1.0/
+RandomMind   https://opengameart.org/content/sea-and-river-wave-sounds
+Ylmir        https://opengameart.org/content/rain-loopable
+Luke.RUSTLTD https://opengameart.org/content/wind1
+rubberduck   https://opengameart.org/content/100-cc0-sfx-2
+PagDev       https://opengameart.org/content/fireplace-sound-loop
+Wolfgang_    https://opengameart.org/content/crickets-ambient-noise-loopable
+
+Public-domain recordings from PDSounds, via Wikimedia Commons
+earthcalling https://commons.wikimedia.org/wiki/File:Eating_snacks.ogg
+stephan      https://commons.wikimedia.org/wiki/File:Opening_a_can.ogg
+ezwa         https://commons.wikimedia.org/wiki/File:Drinking_a_glass_of_wat.ogg
+natalie      https://commons.wikimedia.org/wiki/File:Shower.ogg
+cori         https://commons.wikimedia.org/wiki/File:Toilet_flush2.ogg
+
+Recordings were trimmed, layered, filtered, re-pitched and mixed with original
+procedural material. Credits cover the new audio only. Existing media remains
+under its original terms.

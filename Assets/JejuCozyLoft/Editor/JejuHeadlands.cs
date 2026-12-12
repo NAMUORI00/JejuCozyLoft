@@ -21,7 +21,7 @@ namespace JejuCozyLoft.Editor
         EditorSceneManager.MarkSceneDirty(scene);
     }
     // World-space, opaque outcrops. Only the water material draws the broken band of foam.
-    sealed class Headlands {
+    sealed partial class Headlands {
         const float Sea=-6.80f;
         const int Width=2048,Height=1024;
         const float Span=352f,Texel=Span/Width;
@@ -78,15 +78,15 @@ namespace JejuCozyLoft.Editor
         }
         // A closed hill can contain a cap below the sea in addition to its upper surface.
         // Spatial bins allow repeated highest-hit queries without a collider on the live scene.
-        sealed class TopPatch {
+        public sealed class TopPatch {
             readonly Vector3[] v;
             readonly int[] ix;
             readonly Dictionary<Vector2Int,List<int>> bins=new Dictionary<Vector2Int,List<int>>();
             static int Cell(float x)=>Mathf.FloorToInt(x*.5f);
-            public TopPatch(Transform t){
+            public TopPatch(Transform t,int subMesh=-1){
                 var m=t.GetComponent<MeshFilter>().sharedMesh;
                 v=m.vertices.Select(t.TransformPoint).ToArray();
-                ix=m.triangles;
+                ix=subMesh<0?m.triangles:m.GetTriangles(subMesh);
                 for(int i=0;i<ix.Length;i+=3){
                     var a=v[ix[i]];var b=v[ix[i+1]];var c=v[ix[i+2]];
                     var lo=Vector3.Min(Vector3.Min(a,b),c);var hi=Vector3.Max(Vector3.Max(a,b),c);

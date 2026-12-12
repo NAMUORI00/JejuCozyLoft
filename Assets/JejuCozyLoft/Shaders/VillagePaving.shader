@@ -11,6 +11,7 @@ Shader "Jeju/Village Paving"
   _RainIntensity("Rain",Range(0,1))=0
   _SkyTint("Sky",Color)=(.6,.75,.82,1)
   _Night("Night",Range(0,1))=0
+  [HideInInspector] _Cutting("Roof cover in the pass",Float)=0
  }
  SubShader{
   Tags {"RenderType"="Opaque"}
@@ -20,7 +21,7 @@ Shader "Jeju/Village Paving"
   #pragma surface surf Standard addshadow vertex:VillageUV
   #include "LaneDaylight.cginc"
   sampler2D _RoadAlbedo,_RoadDetail,_StoneAlbedo,_StoneDetail;
-  half _Wetness,_SnowAmount,_Night,_RainIntensity;
+  half _Wetness,_SnowAmount,_Night,_RainIntensity,_Cutting;
   half4 _SkyTint;
   struct Input{float4 color:COLOR;float3 worldPos;float2 metric;float3 n;};
   half hash(float2 u){float3 a=frac(u.xyx*.1031);a+=dot(a,a.yzx+33.33);return frac((a.x+a.y)*a.z);}
@@ -117,6 +118,8 @@ Shader "Jeju/Village Paving"
    else if(id==14)tint=half3(.015,.074,.199);
    else tint=half3(.07,.071,.044);
    half snow=saturate(_SnowAmount*frost*(.74+.44*broken)*(1-.29*paint)*lerp(.49,1,mask.x));
+   half opening=lerp(1,saturate(i.color.a),_Cutting);
+   snow*=opening;
    half pool=up*lane*smoothstep(.13,.307,cloud-.13*mineral.g+.038*stain)*(1-wear*.48);
    half wet=_Wetness*saturate(.73+.35*pool+.21*grainPack.w);
    half2 relief=(grainPack.xy*2-1)*(lane>.5?.65:.46);
@@ -130,6 +133,11 @@ Shader "Jeju/Village Paving"
    o.Smoothness=clamp(.094+.17*(1-grainPack.z)+.061*paint+.054*wear+(.267+.31*pool)*wet*(1-snow),.055,.677);
    o.Metallic=id==8?.34:0;
    o.Emission=_SkyTint.rgb*(.004+.008*wet)*mask.x+_SkyTint.rgb*(.043*pool*wet*(1-snow))*(.65+.35*mask.y)+half3(1,.731,.43)*_Night*(emit*1.37+i.color.g*(.018+.30*tint.r));
+   o.Albedo*=opening;
+   o.Smoothness*=.32+.68*opening;
+   o.Occlusion*=.11+.89*opening;
+   o.Emission*=opening;
+   o.Emission+=half3(.103,.068,.032)*(1-opening)*i.color.g*(.15+tint.r);
    o.Alpha=1;
   }
   ENDCG

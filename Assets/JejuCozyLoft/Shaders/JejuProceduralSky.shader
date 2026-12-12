@@ -9,6 +9,7 @@ Shader "Custom/JejuProceduralSky"
         _SunColor ("Sun Color", Color) = (1.0, 0.88, 0.68, 1)
         _SunSize ("Sun Size", Range(0.01, 0.25)) = 0.048
         _HorizonGlow ("Horizon Glow", Range(0, 2)) = 0.55
+        _MarinePhase ("Night sky phase", Float) = 0
         _StarIntensity ("Star Intensity", Range(0, 1)) = 0.0
         _CloudTint ("Cloud Sunlit Tint", Color) = (1.0, 0.96, 0.92, 1)
         _CloudShadowTint ("Cloud Shadow Tint", Color) = (0.64, 0.72, 0.84, 1)
@@ -127,6 +128,58 @@ Shader "Custom/JejuProceduralSky"
                 return s;
             }
 
+            // A small blue open cluster in a quieter part of the sky. Angular pixel
+            // coverage keeps the same stars visible in both eyes at different resolutions.
+            float clusterStar(float2 p,float2 centre,float radius,float aa)
+            {
+                float2 delta=p-centre;
+                float width=max(radius,aa);
+                float r2=dot(delta,delta)/(width*width);
+                float area=saturate(radius*radius/(width*width));
+                return area*(exp2(-1.8*r2)+.075*exp2(-.10*r2));
+            }
+
+            // Zenith-centred stereographic map. Each eye samples the same set of
+            // celestial directions. Angular filtering conserves light as each star
+            // passes through fractional pixel coverage without a screen-space dither.
+            float3 islandStars(float3 d,float spacing,float radius,float phase,float footprint,float field){
+                float density=1+d.y;
+                float2 cell=d.xz*(spacing/density)+phase;
+                float3 r=frac(floor(cell).xyx*float3(.1093,.1251,.1321)+float3(phase,.28,.59));
+                r+=dot(r,r.zxy+21.77);
+                float3 seed=frac((r.xxy+r.yzz)*r.zyx);
+                float2 delta=(frac(cell)-lerp(.18,.82,seed.xy))*(density/spacing);
+                float u=frac(seed.x*13.37+seed.y*57.2);
+                float mass=u*u;mass*=mass;mass*=mass;
+                float size=radius*(.482+.826*mass);
+                float area=size*size;
+                float width=area+.47*footprint*footprint;
+                float rr=dot(delta,delta)/width;
+                float rare=step(.903,u);
+                float fill=saturate(.182*density*density+.24*field);
+                float energy=step(seed.z,fill)*area/width;
+                float starProfile=exp2(-1.81*rr)+(.012+.029*rare)*exp2(-.105*rr);
+                float spectrum=frac(seed.x*6.33+seed.y*3.46);
+                float3 tint=lerp(float3(.498,.673,.998),float3(1,.767,.478),smoothstep(.39,.95,spectrum));
+                return tint*starProfile*energy*(.161+.741*mass);
+            }
+            float _MarinePhase;
+            #include "JejuMeteors.cginc"
+
+            half3 HarbourNight(half3 rgb, half night)
+            {
+                rgb = max(rgb, 0.0h);
+                half luma = dot(rgb, half3(.2126h, .7152h, .0722h));
+                half mid = smoothstep(.035h, .43h, luma);
+                half toe = 1.0h - smoothstep(.008h, .15h, luma);
+                rgb *= lerp(.91h, 1.085h, mid) + toe * lerp(.12h, .40h, night);
+                // A single gain preserves the hue of the solar disc, gold reflections and violet aurora.
+                half peak = max(max(rgb.r, rgb.g), rgb.b);
+                half excess = max(peak - .68h, 0.0h);
+                half shoulder = .68h + excess / (1.0h + 3.125h * excess);
+                return rgb * min(1.0h, shoulder / max(peak, .001h));
+            }
+
             fixed4 frag(v2f i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
@@ -148,6 +201,7 @@ Shader "Custom/JejuProceduralSky"
                 float mieHalo = (pow(sunDot, 16.0) * .42 + pow(sunDot, 5.0) * .14)*(1-.25*noon);
                 daySky += _SunColor.rgb * mieHalo * smoothstep(-0.10, 0.12, y);
 
+                float skyTransmission = 1;
                 float cloudMass = .42;
                 float silverEdge = 0;
                 float highCloud = 0;
@@ -181,6 +235,7 @@ Shader "Custom/JejuProceduralSky"
                                + half3(.32,.091,.025)*rim,twilightRim);
                     cloudCol += _SunColor.rgb*rim*(.16+.45*mieHalo);
                     cloudCol *= lerp(1.0, .085, saturate(_NightWeight));
+                    skyTransmission=1-.96*totalCloud;
                     daySky = lerp(daySky, cloudCol, totalCloud * 0.82);
                 }
 
@@ -213,18 +268,70 @@ Shader "Custom/JejuProceduralSky"
                 // Subtle Live Sun / Moon Disc + Extra Sparkle Stars Over Clear Skies
                 float clearVis = 1.0 - saturate(_OvercastWeight * 0.92);
                 float disc = smoothstep(1.0 - _SunSize * 0.08, 1.0 - _SunSize * 0.02, sunDot);
-                clearSky += _SunColor.rgb * (disc * (.85-.33*noon) + pow(sunDot, 28.0) * (.28-.10*noon)) * smoothstep(-0.04, 0.06, y) * clearVis;
+                // A gibbous moon with shaded maria and a soft terminator, fixed on the sky sphere.
+                float lunar = 0;
+                if (_NightWeight > .01 && sunDot > .998) {
+                    float3 east=normalize(cross(float3(0,1,0),sdir));
+                    float radius=sqrt(max(.00002,2*_SunSize*.0095));
+                    float2 uv=float2(dot(d,east),dot(d,cross(sdir,east)))/radius;
+                    float r2=dot(uv,uv);
+                    float limb=1-smoothstep(1-fwidth(r2),1+fwidth(r2),r2);
+                    float relief=vnoise(uv*4.1+13)*.68+vnoise(uv*11.2+4)*.32;
+                    float maria=smoothstep(.31,.63,relief+.1*uv.y);
+                    float lit=saturate(dot(float3(uv,sqrt(saturate(1-r2))),normalize(float3(-.46,.18,.87))));
+                    lunar=limb*(.12+.88*smoothstep(-.015,.69,lit))*(.53+.47*maria);
+                }
+                // Retain the loft's daylight exposure and the original warm sunset.
+                float lunarVisibility=lerp(.08,1.0,skyTransmission);
+                float celestialDisc=lerp(disc,lunar*lunarVisibility,_NightWeight);
+                float halo=lerp(.28-.10*noon,.092*lunarVisibility,_NightWeight);
+                clearSky+=_SunColor.rgb*(celestialDisc*(.85-.33*noon)+pow(sunDot,28.0)*halo)*smoothstep(-.04,.06,y)*clearVis;
 
                 if (y > 0.03 && _StarIntensity > 0.01)
                 {
-                    float3 p = d * 155.0;
-                    float3 cell = floor(p);
-                    float3 localOff = frac(p) - 0.5;
-                    float h = hash31(cell);
-                    float d2 = dot(localOff, localOff);
-                    float star = step(0.992, h) * exp(-d2 * 28.0) * smoothstep(0.05, 0.28, y);
-                    float twinkle = 0.65 + 0.35 * sin(_Time.y * 2.4 + h * 45.0);
-                    clearSky += fixed3(0.94, 0.96, 1.0) * star * twinkle * (_StarIntensity * 0.55) * clearVis;
+                    float2 polar=float2(atan2(d.x,-d.z)*.159154943+.5,asin(clamp(y,0,1))*.63661977);
+                    // Explicit gradients keep the longitude seam from leaking the lowest mip.
+                    float2 dx=ddx(polar),dy=ddy(polar);dx.x-=round(dx.x);dy.x-=round(dy.x);
+                    // Separate the photograph's low-frequency dust from the light
+                    // sources. Keep the original dark lanes, colour and orientation.
+                    float3 broad=tex2Dlod(_StarryTex,float4(polar,0,4.19)).rgb;
+                    float3 source=tex2Dgrad(_StarryTex,polar,dx,dy).rgb;
+                    float3 galaxy=lerp(broad,min(source,broad*1.074+.00024),.594);
+                    galaxy=max(0,galaxy-.0046)*float3(.71,.782,.896);
+                    float veil=skyTransmission*clearVis*smoothstep(.024,.18,y)*_StarIntensity;
+                    // Separate the warm galactic core from its blue outer dust without lifting the empty sky.
+                    float dust=dot(galaxy,float3(.22,.68,.10));
+                    float dustLane=smoothstep(.010,.095,dust)*(1-smoothstep(.12,.42,dust));
+                    float core=pow(saturate(dot(d,normalize(float3(-.08,.41,-1)))),6);
+                    galaxy*=lerp(float3(.85,.98,1.13),float3(1.41,1.09,.91),core*dustLane);
+                    float angle=clamp(max(length(ddx(d)),length(ddy(d))),.00021,.0075);
+                    float bridge=smoothstep(.005,.098,dust);
+                    float3 points=islandStars(d,43,.00136,.746,angle,bridge);
+                    points+=islandStars(d,94,.000734,.413,angle,bridge)*.93;
+                    clearSky+=(galaxy+points*1.58)*veil*(1-.54*pow(sunDot,145));
+                    float3 streaks=TideMeteor(d,_MarinePhase,8,9);
+                    if(_MarinePhase>=24 && _MarinePhase<48){
+                        float peak=_MarinePhase-24;
+                        streaks+=TideMeteor(d,peak,2.40,57);
+                        streaks+=TideMeteor(d,peak+.20,4.8,81);
+                        streaks+=TideMeteor(d,peak+.09,6,105);
+                    }
+                    float3 axis=normalize(float3(.58,.80,-.62));
+                    float alignment=dot(axis,d);
+                    if(alignment>.995) {
+                        float3 right=normalize(cross(float3(0,1,0),axis));
+                        float2 tangent=float2(dot(d,right),dot(d,cross(axis,right)));
+                        float aa=clamp(length(fwidth(tangent))*.52,.00025,.004);
+                        float stars=clusterStar(tangent,float2(-.022,.006),.00136,aa)
+                                   +clusterStar(tangent,float2(-.011,.015),.00106,aa)
+                                   +clusterStar(tangent,float2(.004,.006),.00175,aa)
+                                   +clusterStar(tangent,float2(.016,-.008),.00129,aa)
+                                   +clusterStar(tangent,float2(.021,-.012),.00102,aa)
+                                   +clusterStar(tangent,float2(.011,.018),.00084,aa);
+                        clearSky+=veil*(float3(.39,.56,.82)*stars+float3(.002,.003,.007)*exp(-dot(tangent,tangent)*1400));
+                    }
+                    clearSky+=streaks*veil;
+
                 }
 
                 // 4. Rainy / Snowy Overcast Sky Blend (Day/Twilight/Night Luminance Responsive)
@@ -268,6 +375,7 @@ Shader "Custom/JejuProceduralSky"
                 float peak=max(max(finalSky.r,finalSky.g),finalSky.b);
                 float high=max(peak-.64,0);
                 finalSky*=lerp(1,(min(peak,.64)+high/(1+3.1*high))/max(peak,.0001),noon);
+                finalSky=lerp(finalSky,HarbourNight(finalSky,_NightWeight),smoothstep(.06,.93,_NightWeight));
                 return fixed4(saturate(finalSky), 1.0);
             }
             ENDCG

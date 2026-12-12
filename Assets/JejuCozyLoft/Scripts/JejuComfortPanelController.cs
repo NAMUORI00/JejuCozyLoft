@@ -1,4 +1,5 @@
 using UdonSharp;
+using VRC.Udon.Common;
 using VRC.SDKBase;
 using Yamadev.YamaStream;
 using UnityEngine;
@@ -23,6 +24,148 @@ namespace JejuCozyLoft
 
         [Header("Audio Sources")]
         public AudioSource bgmSource;
+        public AudioSource switchClick;
+        private const float DefaultScore = .054f;
+        private float scoreLevel = DefaultScore;
+        private float gainNow, nextGain, prevGain;
+
+
+        [Header("Local switches and dials")]
+        public HarbourSwitch[] fittings;
+
+        // The amber room pilot means "at least one lamp here is on". One
+        // press darkens a partially lit room. A second press restores it all.
+        public int[] roomCircuits;
+        private bool IsRoomLit(int mask)
+        {
+            for (int n=0; n<16; n++)
+                if ((mask & (1 << n))!=0 && timeWeatherController.IsFixtureOn(n)) return true;
+            return false;
+        }
+        private void RefreshRoomPilots()
+        {
+            if (roomCircuits==null || timeWeatherController==null) return;
+            for (int i=0; i<roomCircuits.Length; i++)
+                Seat(22+i,IsRoomLit(roomCircuits[i]),0);
+        }
+
+        private void SwitchRoom(int slot)
+        {
+            if (roomCircuits==null || slot<0 || slot>=roomCircuits.Length || timeWeatherController==null) return;
+            int mask=roomCircuits[slot];
+            if (mask==0) return;
+            bool light=!IsRoomLit(mask);
+            if (switchClick!=null && !switchClick.mute) switchClick.Play();
+            timeWeatherController.SetFixtureBank(mask,light);
+            for(int n=0;n<16;n++)
+                if ((mask & (1 << n))!=0) Seat(n,light,0);
+            ShowLightStates();
+            RefreshRoomPilots();
+        }
+
+        // A deliberate squeeze beside the face works on a VR controller.
+        // No passive touch, hand polling, extra pickup, or distant grab.
+        private float lastGrip=-1f, lastPoint=-1f;
+        private bool byHand;
+        private HarbourSwitch NearKey(Vector3 point,Vector3 eye,bool fingertip)
+        {
+            if (fittings==null) return null;
+            float best=100f;
+            HarbourSwitch result=null;
+            for (int j=0;j<fittings.Length;j++){
+                HarbourSwitch key=fittings[j];
+                if (key==null) continue;
+                Transform frame=key.transform;
+                Vector3 face=frame.position;
+                if ((point-face).sqrMagnitude>.029f || Vector3.Dot(eye-face,frame.forward)<.008f) continue;
+                Vector3 p=frame.InverseTransformPoint(point);
+                float depth=p.z-(key.rotary?.029f:.009f)*key.cap.localScale.x;
+                if (depth<-.014f || depth>(fingertip?.042f:.106f)) continue;
+                float reach=Mathf.Clamp((key.rotary?.038f:.043f)*key.cap.localScale.x,.024f,.045f);
+                float v=p.x*p.x+p.y*p.y*(key.rotary ? 1f:.78f);
+                if (v>reach*reach) continue;
+                float cost=v+depth*depth*.25f;
+                if (cost>=best || !key.GetComponent<BoxCollider>().enabled) continue;
+                best=cost; result=key;
+            }
+            return result;
+        }
+        public override void InputGrab(bool pressed, UdonInputEventArgs args)
+        {
+            if (!pressed || Time.unscaledTime-lastPoint<.16f || Time.unscaledTime-lastGrip<.16f) return;
+            VRCPlayerApi me=Networking.LocalPlayer;
+            if (!Utilities.IsValid(me) || !me.IsUserInVR()) return;
+            bool left=args.handType==HandType.LEFT;
+            if (Utilities.IsValid(me.GetPickupInHand(left?VRC_Pickup.PickupHand.Left:VRC_Pickup.PickupHand.Right))) return;
+            Vector3 hand=me.GetTrackingData(left?VRCPlayerApi.TrackingDataType.LeftHand:VRCPlayerApi.TrackingDataType.RightHand).position;
+            Vector3 eye=me.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+            Vector3 tip=me.GetBonePosition(left?HumanBodyBones.LeftIndexDistal:HumanBodyBones.RightIndexDistal);
+            HarbourSwitch hit=null;
+            if(tip!=Vector3.zero && (tip-hand).sqrMagnitude<.0484f)
+                hit=NearKey(tip,eye,true);
+            if (hit==null) hit=NearKey(hand,eye,false);
+            if (hit==null) return;
+            lastGrip=Time.unscaledTime;
+            byHand=true;
+            hit.Interact();
+            byHand=false;
+        }
+
+
+        private void Seat(int circuit, bool lit, int step)
+        {
+            if (fittings == null) return;
+            for (int i=0; i<fittings.Length; ++i)
+            {
+                HarbourSwitch f=fittings[i];
+                if (f!=null && f.circuit==circuit) f.SetPosition(lit,step);
+            }
+        }
+
+        public void TurnFitting(int number, Vector3 point)
+        {
+            if (!byHand && Time.unscaledTime-lastGrip<.16f) return;
+            lastPoint=Time.unscaledTime;
+            if (switchClick!=null) switchClick.transform.position=point;
+            if (number>=22) { SwitchRoom(number-22); return; }
+
+            if ((number>=0 && number<16) || number==20 || number==21) { SwitchFixture(number); return; }
+            if (number==16) { ToggleAutomaticLighting(); return; }
+            if (number==17) ToggleWorldMusic();
+            else if (number==18) ToggleWorldEffects();
+            else if (number==19) TurnDimmer();
+            else return;
+            ClickLamp();
+        }
+
+        // Centre detent retains the original Film exposure. No post-process edits.
+        private int dimmer;
+        private int direction=1;
+        private void TurnDimmer()
+        {
+            dimmer+=direction;
+            if (dimmer>=3 || dimmer<=-3) direction=-direction;
+            _brightness=dimmer<0 ? .85f+.55f*dimmer/3f : .85f+.40f*dimmer/3f;
+            if (timeWeatherController!=null) timeWeatherController.SetBrightnessMultiplier(_brightness);
+            Seat(19,true,dimmer);
+        }
+        private void ClickLamp()
+        {
+            if(switchClick!=null && !switchClick.mute) switchClick.Play();
+        }
+        private void SmoothScore()
+        {
+            float now=Time.unscaledTime;
+            if (bgmSource==null || now<nextGain) return;
+            float step=Mathf.Clamp(now-prevGain,.004f,.175f);
+            prevGain=now;
+            nextGain=now+.037f;
+            float goal=(bgmSource.mute || concertSilence)?0f:scoreLevel;
+            if(timeWeatherController!=null)goal*=timeWeatherController.musicSpace;
+            gainNow=Mathf.Lerp(gainNow,goal,1f-Mathf.Exp(-step*(goal>gainNow?1.11f:2.78f)));
+            if(Mathf.Abs(gainNow-goal)<.0003f)gainNow=goal;
+            bgmSource.volume=gainNow;
+        }
         public AudioSource[] worldEffects;
         public Text effectsLabel, musicLabel, movieQuietLabel;
         public Yamadev.YamaStream.Controller videoPlayer;
@@ -47,9 +190,9 @@ namespace JejuCozyLoft
 
         private void RefreshUpstairsMenu()
         {
-            if (upstairsBrightness == null || Time.unscaledTime < nextPanelUpdate) return;
+            if (upstairsReadouts == null || downstairsReadouts == null || Time.unscaledTime < nextPanelUpdate) return;
             nextPanelUpdate = Time.unscaledTime + .25f;
-            upstairsBrightness.SetValueWithoutNotify(brightnessSlider.value);
+            if (upstairsBrightness!=null && brightnessSlider!=null) upstairsBrightness.SetValueWithoutNotify(brightnessSlider.value);
             for (int i=0; i<upstairsReadouts.Length; i++)
                 if (upstairsReadouts[i].text != downstairsReadouts[i].text)
                     upstairsReadouts[i].text = downstairsReadouts[i].text;
@@ -58,6 +201,7 @@ namespace JejuCozyLoft
         private void Update()
         {
             RefreshUpstairsMenu();
+            SmoothScore();
             bool ready=videoPlayer!=null && videoPlayer.VideoPlayerHandle!=null;
             SetMediaState(ready && videoPlayer.IsLoading,
                 ready && videoPlayer.IsPlaying && !videoPlayer.Paused && !videoPlayer.Stopped);
@@ -79,8 +223,11 @@ namespace JejuCozyLoft
             soundRevision++;
             if (worldEffects != null)
                 for (int i = 0; i < worldEffects.Length; i++)
-                    if (worldEffects[i] != null) worldEffects[i].mute = concertSilence || !effectsOn;
-            if (bgmSource != null) bgmSource.mute = concertSilence || !musicOn || movieLoaded || loadingVideo;
+                    if (worldEffects[i] != null) worldEffects[i].mute = concertSilence || !effectsOn || _audioPreset==0;
+            if (bgmSource != null) bgmSource.mute = concertSilence || !musicOn || movieLoaded || loadingVideo || _audioPreset==0;
+            if(bgmSource!=null && bgmSource.mute){gainNow=0;bgmSource.volume=0;}
+            Seat(17,musicOn,0);
+            Seat(18,effectsOn,0);
             if (effectsLabel != null) effectsLabel.text = effectsOn ? "효과음 켜짐" : "효과음 꺼짐";
             if (musicLabel != null) musicLabel.text = musicOn ? "BGM 켜짐" : "BGM 꺼짐";
             if (movieQuietLabel != null) movieQuietLabel.text = "영상 로딩·재생 중에는 BGM만 음소거";
@@ -105,8 +252,9 @@ namespace JejuCozyLoft
         private void Start()
         {
             ApplyAll();
-            if (videoPlayer != null && (videoPlayer.IsLocal || (Networking.IsMaster && Networking.IsOwner(videoPlayer.gameObject))))
-                SendCustomEventDelayedSeconds(nameof(PrepareDefaultTV), 1.5f);
+            RefreshRoomPilots();
+            // The saved TV playlist remains available through the TV controls.
+            // On join the local score plays until someone selects a video.
         }
 
         public void PrepareDefaultTV()
@@ -156,7 +304,9 @@ namespace JejuCozyLoft
         public void ToggleAutomaticLighting()
         {
             if (timeWeatherController == null) return;
+            ClickLamp();
             timeWeatherController.SetAutomaticLighting(!timeWeatherController.automaticLighting);
+            Seat(16,timeWeatherController.automaticLighting,0);
             ShowLightStates();
         }
 
@@ -195,11 +345,14 @@ namespace JejuCozyLoft
         private void SwitchFixture(int index)
         {
             if (timeWeatherController == null) return;
+            ClickLamp();
             timeWeatherController.ToggleFixture(index);
+            Seat(index,timeWeatherController.IsFixtureOn(index),0);
+            if(index<16)RefreshRoomPilots();
             ShowLightStates();
         }
 
-        // World-space UI sends parameterless Udon events.
+        // Compatibility with previously authored Udon events. New switches use TurnFitting.
         public void SwitchLamp0() { SwitchFixture(0); }
         public void SwitchLamp1() { SwitchFixture(1); }
         public void SwitchLamp2() { SwitchFixture(2); }
@@ -233,7 +386,7 @@ namespace JejuCozyLoft
             ApplyWorldPalette();
             ApplySoundSwitches();
 
-            float bgmVol = 0.16f;
+            float bgmVol = DefaultScore;
             float rainScale = 0.65f;
             float natureScale = 0.60f;
             string audioStr = "음량 보통";
@@ -247,13 +400,13 @@ namespace JejuCozyLoft
             }
             else if (_audioPreset == 2)
             {
-                bgmVol = 0.34f;
-                rainScale = 1.0f;
-                natureScale = 1.0f;
+                bgmVol = DefaultScore * 1.4f;
+                rainScale = .84f;
+                natureScale = .782f;
                 audioStr = "음량 크게";
             }
 
-            if (bgmSource != null) bgmSource.volume = bgmVol;
+            scoreLevel = bgmVol;
             if (timeWeatherController != null) timeWeatherController.SetAmbientScales(rainScale, natureScale);
 
             ShowLightStates();

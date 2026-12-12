@@ -23,6 +23,7 @@ namespace JejuCozyLoft
         public AudioSource sound;
         public AudioClip openClip;
         public AudioClip useClip;
+        public AudioClip[] portionClips;
         [UdonSynced] public int portions=4;
         [UdonSynced] public bool opened;
         private bool againstMouth;
@@ -52,7 +53,12 @@ namespace JejuCozyLoft
         private void Show(){
             if(sound!=null){
                 if(opened && !knownOpened && openClip!=null)sound.PlayOneShot(openClip,.55f);
-                else if(opened && portions<knownPortions && useClip!=null)sound.PlayOneShot(useClip,.65f);
+                else if(opened && portions<knownPortions && useClip!=null){
+                    var bite=useClip;
+                    if(portionClips!=null && portions>=0 && portions<portionClips.Length && portionClips[portions]!=null)
+                        bite=portionClips[portions];
+                    sound.PlayOneShot(bite,drink?.51f:.59f);
+                }
             }
             knownOpened=opened;knownPortions=portions;
             if(opening!=null)opening.SetActive(opened);

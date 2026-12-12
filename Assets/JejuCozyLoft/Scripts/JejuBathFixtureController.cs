@@ -1,4 +1,4 @@
-﻿using UdonSharp;
+using UdonSharp;
 using UnityEngine;
 using VRC.SDKBase;
 
@@ -123,8 +123,8 @@ namespace JejuCozyLoft
             if(fixtureMode==1&&(isRunning||draining))RefreshLevel();
             if(waterAudio==null||(!isRunning&&gain<=0))return;
             float level=fixtureMode==1?WaterLevel():0;
-            float target=isRunning?(fixtureMode==0?.37f:Mathf.Lerp(.41f,.29f,level)):0;
-            gain=Mathf.MoveTowards(gain,target,Time.deltaTime*(isRunning?.78f:1.2f));
+            float target=isRunning?(fixtureMode==0?.135f:Mathf.Lerp(.152f,.113f,level)):0;
+            gain=Mathf.MoveTowards(gain,target,Time.deltaTime*(isRunning?.276f:.451f));
             waterAudio.volume=gain;
             if(fixtureMode==1)waterAudio.pitch=Mathf.Lerp(.92f,1.065f,level);
             if(gain>.001f&&!waterAudio.isPlaying)waterAudio.Play();

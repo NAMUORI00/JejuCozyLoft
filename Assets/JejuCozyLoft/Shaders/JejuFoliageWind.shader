@@ -16,6 +16,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
         _Smoothness ("Smoothness", Range(0, 1)) = 0.30
         _Specular ("Specular F0 (dielectric)", Range(0, 0.16)) = 0.04
         _NormalUpBlend ("Card Normal Up-Bend", Range(0, 1)) = 0.40
+        [HideInInspector] _ReedContour ("Coastal reed edges", Float) = 0
         _RootOcclusion ("Root Occlusion Darkening", Range(0, 1)) = 0.50
 
         [Header(Subsurface Translucency)]
@@ -55,6 +56,32 @@ Shader "JejuCozyLoft/JejuFoliageWind"
     half _Specular;
     half _NormalUpBlend;
     half _RootOcclusion;
+    half _ReedContour;
+
+    // The full plant has a dense lower stem band. Thin it toward the sides
+    // using the tips of the same plant so the cutout also matches its shadow.
+    half4 JejuTuft(float2 uv)
+    {
+        half4 tex = tex2D(_MainTex, uv);
+        UNITY_BRANCH if (_ReedContour > 0.5)
+        {
+            float2 f = saturate(uv);
+            float radial = abs(f.x * 2.0 - 1.0);
+            float stem = f.x + (0.5 - f.x) * f.y * 0.17;
+            float2 blades = float2(1.0 - stem, 0.327 + 0.346 * radial * radial + 0.163 * f.y);
+            half coverage = tex2D(_MainTex, blades).a;
+            // Vary blade height inside the clump. Never cull its entire core at a distance.
+            float edge = smoothstep(0.13,0.58,radial);
+            float thin = lerp(0.34,0.94,edge);
+            float keep = (1.0 - smoothstep(0.78,0.986,radial)) * lerp(1,coverage,thin);
+            float peak = 0.93 - radial * radial * 0.84;
+            // A softly sloping shoulder breaks up the vertical sides of the old billboard.
+            float cut = 1 - smoothstep(peak - .20, peak + .06, f.y);
+            tex.a = min(tex.a,keep*cut);
+            tex.rgb *= lerp(half3(.81,.88,.76),half3(1.01,1.08,.94),smoothstep(.0,.5,f.y));
+        }
+        return tex;
+    }
 
     fixed4 _SubsurfaceColor;
     half _SubsurfaceStrength;
@@ -328,7 +355,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             fixed4 fragBase(v2f i, float facing : VFACE) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                fixed4 tex = tex2D(_MainTex, i.uvs.xy);
+                fixed4 tex = JejuTuft(i.uvs.xy);
                 float3 worldPos = i.worldPosH.xyz;
                 clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
 
@@ -419,7 +446,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
             fixed4 fragAdd(v2fAdd i, float facing : VFACE) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                fixed4 tex = tex2D(_MainTex, i.uv);
+                fixed4 tex = JejuTuft(i.uv);
                 float3 worldPos = i.worldPosH.xyz;
                 clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
 
@@ -476,7 +503,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
 
             float4 fragShadow(v2fShadow i) : SV_Target
             {
-                fixed4 tex = tex2D(_MainTex, i.uv);
+                fixed4 tex = JejuTuft(i.uv);
                 clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
                 SHADOW_CASTER_FRAGMENT(i)
             }
@@ -514,7 +541,7 @@ Shader "JejuCozyLoft/JejuFoliageWind"
 
             half4 fragMeta(v2fMeta i) : SV_Target
             {
-                fixed4 tex = tex2D(_MainTex, i.uv);
+                fixed4 tex = JejuTuft(i.uv);
                 clip(tex.a * _Color.a - _Cutoff * lerp(1.06,1.0,saturate(_LeafDensity)));
                 UnityMetaInput mi;
                 UNITY_INITIALIZE_OUTPUT(UnityMetaInput, mi);

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Marram by the walls
+  m_Shader: {fileID: 4800000, guid: ea089f8bcbe2dbc4083874f12b011aef, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 1
+  m_CustomRenderQueue: 2450
+  stringTagMap:
+    RenderType: TransparentCutout
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: c60fa6e84f2834b4ab0bd4848a8a69bb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AutumnTint: 0
+    - _Cutoff: 0.477
+    - _LeafDensity: 1
+    - _NormalUpBlend: 0.4
+    - _RainIntensity: 0
+    - _ReedContour: 1
+    - _RootOcclusion: 0.573
+    - _Smoothness: 0.3
+    - _SnowAmount: 0
+    - _Specular: 0.04
+    - _SubsurfaceAmbient: 0.3
+    - _SubsurfaceDistortion: 0.32
+    - _SubsurfacePower: 4
+    - _SubsurfaceStrength: 1.25
+    - _Wetness: 0
+    - _WindFlutter: 0.016
+    - _WindGustScale: 0.16
+    - _WindSpeed: 1.2401259
+    - _WindStrength: 0.16864869
+    - _WindUVMask: 1
+    m_Colors:
+    - _Color: {r: 1.1951598, g: 0.96990836, b: 0.85474306, a: 1}
+    - _CrownGust: {r: 0, g: 0, b: 0, a: 0}
+    - _SkyTint: {r: 0.7170233, g: 0.4481468, b: 0.3110393, a: 0.87974334}
+    - _SnowColor: {r: 0.9, g: 0.93, b: 0.98, a: 1}
+    - _SubsurfaceColor: {r: 1, g: 0.7, b: 0.36, a: 1}
+    - _WindDirection: {r: 0.86, g: 0, b: 0.51, a: 0}
+  m_BuildTextureStacks: []

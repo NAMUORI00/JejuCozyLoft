@@ -17,11 +17,28 @@ namespace JejuCozyLoft.Editor
             return true;
         }
 
-        static void BuildHandset(bool vertical)
+        public static void RestoreDeskGrip()
+        {
+            // sin(pi) can round slightly negative. A fractional power made a seam
+            // non-finite. Rebuild only the affected shell and reuse the transform.
+            original=UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects()
+                .SelectMany(g=>g.GetComponentsInChildren<Transform>(true)).ToArray();
+            root=T("GuestHouseFixtures");
+            var filter=T("ErgonomicHandset").GetComponent<MeshFilter>();
+            var cleaner=BuildHandset(true,"MouldedHandset");
+            var fixedMesh=cleaner.GetComponent<MeshFilter>().sharedMesh;
+            if(fixedMesh.vertices.Concat(fixedMesh.normals).Any(v=>float.IsNaN(v.sqrMagnitude)||float.IsInfinity(v.sqrMagnitude)))
+                throw new InvalidOperationException("Mouse surface");
+            filter.sharedMesh=fixedMesh;
+            Record(filter);
+            Object.DestroyImmediate(cleaner.gameObject);
+        }
+
+        static Transform BuildHandset(bool vertical,string altName=null)
         {
             var old = T(vertical?"LG_Gram_MXVertical_Base":"Desk_Mouse_GPX2").GetComponent<Renderer>().bounds;
             float baseY=vertical?old.min.y:T("Desk_Powerplay_Cloth").GetComponent<Renderer>().bounds.max.y;
-            var obj=New(vertical?"ErgonomicHandset":"PowerplayHandset",V(old.center.x,baseY,old.center.z));
+            var obj=New(altName??(vertical?"ErgonomicHandset":"PowerplayHandset"),V(old.center.x,baseY,old.center.z));
             var ivory=T("Desk_Mouse_GPX2").GetComponent<Renderer>().sharedMaterial;
             var elastomer=M("MouseGripElastomer"); var seam=M("MousePartingLine");
             var top=vertical?M("Mat_MetalDark"):ivory;
@@ -35,7 +52,7 @@ namespace JejuCozyLoft.Editor
                 float crown=Mathf.Pow(Mathf.Max(0,1-x*x),.57f);
                 float centre=vertical?(.033f+.040f*Mathf.Sin(Mathf.PI*(.12f+.84f*t))):(.0165f+.022f*Mathf.Sin(Mathf.PI*(.17f+.82f*t)));
                 float height=vertical?
-                    .009f+(centre-.009f)*Mathf.Pow(Mathf.Sin(Mathf.PI*Mathf.Clamp01((x+1)*.5f)),.63f)*(1-.54f*x):
+                    .009f+(centre-.009f)*Mathf.Pow(Mathf.Max(0,Mathf.Sin(Mathf.PI*Mathf.Clamp01((x+1)*.5f))),.63f)*(1-.54f*x):
                     .009f+(centre-.009f)*crown;
                 return V(x*half,height,z);
             }
@@ -102,7 +119,7 @@ namespace JejuCozyLoft.Editor
             var nose=SkinPoint(0,1);
             Button("Recessed charge port",V(0,.0061f,nose.z*.983f+.00045f),V(.009f,.0035f,.0018f),Quaternion.identity,seam);
             Detail(obj,"USB tongue",V(0,.006f,nose.z*.983f+.00125f),V(.0054f,.0006f,.0005f),metal);
-            BakeDetailGroup(obj);obj.rotation=Quaternion.Euler(0,vertical?180:90,0);Record(obj);
+            BakeDetailGroup(obj);obj.rotation=Quaternion.Euler(0,vertical?180:90,0);Record(obj);return obj;
         }
 
         static void FitTrackerBoard()

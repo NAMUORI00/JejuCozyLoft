@@ -34,7 +34,9 @@ namespace JejuCozyLoft
         public Collider[] doorBlockingColliders;
         public AudioSource sfxSource;
         public AudioClip openClip;
-        public AudioClip closeClip;
+        public AudioClip closeClip, pullClip, stayClip;
+        private float lastPullSound;
+        private float pullAmount;
 
         [Header("Prompt Strings")]
         public string closedInteractionText = "문 열기";
@@ -51,6 +53,14 @@ namespace JejuCozyLoft
         public void DragTo(float value)
         {
             if (!Networking.IsOwner(gameObject)) return;
+            if (sfxSource!=null && pullClip!=null) {
+                pullAmount+=Mathf.Abs(value-_blend);
+                if (pullAmount>.052f && Time.time>lastPullSound){
+                    sfxSource.PlayOneShot(pullClip,Mathf.Lerp(.18f,.365f,Mathf.Clamp01(pullAmount*4f)));
+                    lastPullSound=Time.time+.211f;
+                    pullAmount=0;
+                }
+            }
             analog = true; fraction = value; isOpen = value >= .5f;
             _targetBlend = _blend = value;
             ApplyDoorTransform(value);
@@ -100,7 +110,10 @@ namespace JejuCozyLoft
             if (playSfx && sfxSource != null)
             {
                 AudioClip clip = isOpen ? openClip : (closeClip != null ? closeClip : openClip);
-                if (clip != null) sfxSource.PlayOneShot(clip, 0.85f);
+                if (clip != null) {
+                    if(sfxSource.isPlaying)sfxSource.Stop();
+                    sfxSource.PlayOneShot(clip, .69f);
+                }
             }
         }
 
@@ -149,6 +162,7 @@ namespace JejuCozyLoft
                 }
             }
             if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer,gameObject);
+            if(sfxSource!=null && stayClip!=null)sfxSource.PlayOneShot(stayClip,.35f);
             stayAngle=next; RequestSerialization();
         }
 

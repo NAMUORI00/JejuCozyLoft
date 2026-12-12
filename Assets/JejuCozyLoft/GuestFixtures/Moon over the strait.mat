@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Moon over the strait
+  m_Shader: {fileID: 4800000, guid: dab379f94d101984fbcc34bf80858fe5, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _RainyTex:
+        m_Texture: {fileID: 2800000, guid: 88a83db7a84dde94fb45cb0b02c72f81, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StarryTex:
+        m_Texture: {fileID: 2800000, guid: cd3f196b91234535a555cab0e2cbf1a4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SunsetTex:
+        m_Texture: {fileID: 2800000, guid: 19bec22061f261c4d96262e00731fb7c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CloudCoverage: 0.26842546
+    - _DistantLightning: 0
+    - _Exposure: 0.748
+    - _HorizonGlow: 0.6717765
+    - _MarinePhase: 0
+    - _NightWeight: 0
+    - _OvercastWeight: 0.09997735
+    - _SkyRotation: 0.5
+    - _SnowTint: 0
+    - _StarIntensity: 0
+    - _SunSize: 0.063200556
+    - _SunsetWeight: 0.9579237
+    m_Colors:
+    - _CloudFlow: {r: 0.25914967, g: 1.2326273, b: 0.6773568, a: 1.7692091}
+    - _CloudShadowTint: {r: 0.36486825, g: 0.31887537, b: 0.42087537, a: 0.85}
+    - _CloudTint: {r: 0.8337153, g: 0.5880142, b: 0.42373654, a: 0.85}
+    - _CoastalSky: {r: 0.999601, g: 0, b: 0, a: 0}
+    - _GroundColor: {r: 0.15300001, g: 0.17, b: 0.187, a: 0.85}
+    - _HorizonColor: {r: 0.77627766, g: 0.47116008, b: 0.3111742, a: 0.85}
+    - _SunColor: {r: 0.96392816, g: 0.7086351, b: 0.48622143, a: 1}
+    - _SunDir: {r: 0.34959576, g: 0.35630125, b: 0.86650604, a: 0}
+    - _ZenithColor: {r: 0.1374306, g: 0.17929886, b: 0.3713059, a: 0.85}
+  m_BuildTextureStacks: []
