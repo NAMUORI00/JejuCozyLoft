@@ -3,6 +3,7 @@ Shader "Jeju/Quayside fittings"
  Properties{
   [NoScaleOffset] _Fine("Salt grain",2D)="gray"{}
   _Night("Night",Range(0,1))=0
+  _Inside("Sheltered",Range(0,1))=0
   _Wetness("Wet",Range(0,1))=0
   _RainIntensity("Rain",Range(0,1))=0
   _SnowAmount("Snow",Range(0,1))=0
@@ -13,7 +14,7 @@ Shader "Jeju/Quayside fittings"
   CGPROGRAM
   #pragma target 3.0
   #pragma surface surf Standard
-  half _Night,_Wetness,_SnowAmount;
+  half _Night,_Wetness,_SnowAmount,_Inside;
   half4 _SkyTint;
   sampler2D _Fine;
   struct Input{float4 color:COLOR;float2 uv_Fine;float3 worldNormal;};
@@ -33,12 +34,12 @@ Shader "Jeju/Quayside fittings"
    float w=u.y+.0052*sin(5*u.x+8*u.y)+.0028*sin(14*u.x-6*u.y);
    float wood=sin(448*w+12*sand)+.52*sin(210*w+27*sand);
    float near=1-smoothstep(.001,.014,fwidth(w));
-   half snow=saturate(1.32*_SnowAmount)*smoothstep(.45,.97,i.worldNormal.y);
+   half snow=saturate(1.32*(1-_Inside)*_SnowAmount)*smoothstep(.45,.97,i.worldNormal.y);
    c*=clamp(.889+.64*sand+.086*timber*wood*near,.71,1.31);
    o.Albedo=lerp(c*(1-.23*_Wetness),half3(.62,.66,.72),snow);
    o.Smoothness=lerp(.214+.18*hardware+.245*_Wetness-.114*fibre,.158,snow);
    o.Metallic=.49*hardware*(1-snow);
-   o.Emission=half3(1.,.611,.317)*light*_Night*1.32+_SkyTint.rgb*(.003+.007*_Wetness);
+   o.Emission=half3(1.,.611,.317)*light*_Night*1.32+_SkyTint.rgb*(.003+.007*_Wetness)+_Inside*_Night*c*half3(.178,.127,.087);
    o.Alpha=1;
   }
   ENDCG
