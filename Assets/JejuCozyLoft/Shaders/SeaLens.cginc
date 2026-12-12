@@ -17,10 +17,22 @@ WaterLens ReadSeaLens(float2 p,float2 slope,float t,float wind)
     WaterLens o;
     float2 dir=float2(.94,.342);
     float2 bank=float2(dot(p,dir),dot(p,float2(-.342,.94)));
-    float2 c=bank*.068+float2(.011,-.038)*t;
+    // Long swells shear the short trains. Use world-space phase, unchanged
+    // between eyes and independent of head movement or a weather transition.
+    float2 wash=sin(bank*float2(.097,.079)+bank.yx*float2(-.061,.082)+float2(.198,-.135)*t);
+    float2 roll=sin(bank*float2(.273,.334)-bank.yx*float2(.154,.137)+float2(-.283,.32)*t);
+    float2 c=(bank+wash*2.048+roll*.263)*.068+float2(.011,-.038)*t;
     float4 longWave=tex2D(_SlopeField,c);
     float2 bend=(longWave.xy-.5)*.047;
-    float4 cap=tex2D(_SlopeField,p*float2(.145,.211)+bend+float2(-.018,-.045)*t);
+    float4 cap=tex2D(_SlopeField,(p+wash.yx*.541+roll*.235)*float2(.145,.211)+bend+float2(-.018,-.045)*t);
+    // At grazing angles gradually resolve a broad, differently aligned
+    // spectrum. Suppress only the crests that no longer cover a pixel.
+    float footprint=max(length(ddx(p)),length(ddy(p)));
+    float lost=smoothstep(.397,3.51,footprint);
+    float2 broad=float2(dot(p,float2(.71,-.69)),dot(p,float2(.69,.71)));
+    float4 longBank=tex2D(_SlopeField,(broad+wash*3.118)*.027+float2(.009,-.015)*t);
+    longWave=lerp(longWave,longBank,.188+.536*lost);
+    cap=lerp(cap,float4(.5,.5,.42,.5),lost*.795);
     float2 l=longWave.rg-.5;
     float2 h=cap.rg-.5;
     float2 low=dir*l.x+float2(-.342,.94)*l.y;
