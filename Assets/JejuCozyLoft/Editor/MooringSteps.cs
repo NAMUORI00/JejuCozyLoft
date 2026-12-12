@@ -75,8 +75,23 @@ public static class MooringSteps
         marker.world=VRC.SDKBase.VRC_PortalMarker.VRChatWorld.None;
         marker.roomId=Destination;marker.customPortalName="물결집";
         marker.useDefaultPresentation=true;
-        EditorUtility.SetDirty(marker);EditorSceneManager.MarkSceneDirty(scene);
+        EditorUtility.SetDirty(marker); FitApproach(); EditorSceneManager.MarkSceneDirty(scene);
         Validate();
+    }
+    public static void FitApproach(){
+        var marker=O.FindObjectsOfType<VRCPortalMarker>(true).Single();
+        var gate=O.FindObjectsOfType<JejuCozyLoft.JejuOlleGate>().Single();
+        if(marker.roomId!=Destination)throw new Exception("Unexpected ferry destination");
+        // Keep the SDK marker at scene root for a shared destination instance.
+        marker.transform.SetParent(null,true);
+        marker.gameObject.SetActive(false);
+        gate.tidePortal=marker.gameObject;
+        UdonSharpEditor.UdonSharpEditorUtility.CopyProxyToUdon(gate);
+        EditorUtility.SetDirty(marker.gameObject);
+        EditorUtility.SetDirty(marker.transform);
+        EditorUtility.SetDirty(gate);
+        EditorUtility.SetDirty(UdonSharpEditor.UdonSharpEditorUtility.GetBackingUdonBehaviour(gate));
+        EditorSceneManager.MarkSceneDirty(gate.gameObject.scene);
     }
     public static void Validate(){
         Physics.SyncTransforms();
@@ -84,8 +99,8 @@ public static class MooringSteps
         var trigger=marker.GetComponent<BoxCollider>();
         if(marker.roomId!=Destination||marker.customPortalName!="물결집"||
            marker.world!=VRC.SDKBase.VRC_PortalMarker.VRChatWorld.None||!marker.useDefaultPresentation||
-           !marker.gameObject.activeInHierarchy||!trigger||!trigger.isTrigger||trigger.size!=V(1,2,1)||
-           !GameObject.Find(Name)||O.FindObjectsOfType<JejuCozyLoft.JejuOlleGate>().Length!=1)
+           marker.gameObject.activeSelf||marker.transform.parent||!trigger||!trigger.isTrigger||trigger.size!=V(1,2,1)||
+           !GameObject.Find(Name)||O.FindObjectsOfType<JejuCozyLoft.JejuOlleGate>().Single().tidePortal!=marker.gameObject)
             throw new Exception("World crossing link");
         var tr=marker.transform;
         int samples=0;

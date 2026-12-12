@@ -11,6 +11,9 @@ namespace JejuCozyLoft
     public class JejuOlleGate : UdonSharpBehaviour
     {
         public BoxCollider latch;
+        public BoxCollider railsTouch, keypadTouch;
+        public GameObject tidePortal;
+        public Text keypadLegend;
         public RectTransform reader;
         private Vector3 openedFrom;
         public Transform[] poles;
@@ -38,8 +41,20 @@ namespace JejuCozyLoft
         private void Start()
         {
             latch.enabled = true;
+            if (tidePortal != null) tidePortal.SetActive(false);
             reader.gameObject.SetActive(false);
+            ReadyForInput(true);
             Show("비밀번호 입력", lit);
+        }
+
+        private void ReadyForInput(bool ready)
+        {
+            // Only the pointing targets change here. The solid gate has its own
+            // layer and stays locked until all three rails have cleared the path.
+            if (keypadTouch != null) keypadTouch.enabled = ready;
+            if (railsTouch != null) railsTouch.enabled = ready;
+            if (keypadLegend != null)
+                keypadLegend.text = ready ? "번호 입력" : (phase != 0 ? "열림" : "잠김");
         }
 
         public override void Interact()
@@ -66,7 +81,7 @@ namespace JejuCozyLoft
             float reach = Mathf.Max(.01f,face.z*(depth+.36f*Mathf.Abs(pitch)) + .255f*Mathf.Abs(face.x));
             // Guard the entire tilted rectangle, including its lower edge.
             if (face.z > .05f)
-                range = Mathf.Clamp((6.485f-eye.z)/reach,.19f,range);
+                range = Mathf.Clamp(((eye.x + face.x*depth*range > 3.09f ? 6.329f : 6.485f) - eye.z)/reach,.19f,range);
             openedFrom = feet;
             float rise = Mathf.Max(range*pitch, openedFrom.y+.041f+range*.362f-eye.y);
             Vector3 aim = eye + face*(range*depth) + Vector3.up*rise;
@@ -77,6 +92,7 @@ namespace JejuCozyLoft
             if (rejectUntil > Time.time) Show("잠시 후 다시 입력",warn);
             else Show("비밀번호 입력",lit);
             seconds = -1;
+            ReadyForInput(false);
             reader.gameObject.SetActive(true);
             nextCheck = 0f;
         }
@@ -85,15 +101,16 @@ namespace JejuCozyLoft
         {
             Wipe();
             reader.gameObject.SetActive(false);
+            ReadyForInput(phase == 0 && !travelling && motion <= 0f);
             Show("비밀번호 입력", lit);
         }
 
         // Only the inside of the actual courtyard gate accepts a request.
         private bool CanReach(Vector3 p)
         {
-            float x = p.x - transform.position.x;
-            float z = p.z - transform.position.z;
-            return z < .12f && x*x + z*z < 5.76f && p.y > -.80f && p.y < 1.96f;
+            float x = p.x - Mathf.Clamp(p.x,2.18f,3.58f);
+            float z = p.z - 6.48f;
+            return z < -.02f && x*x + z*z < 6.56f && p.y > -.80f && p.y < 1.96f;
         }
 
         private bool AcceptsKeys()
@@ -199,8 +216,8 @@ namespace JejuCozyLoft
 
         private void OpenFor(int purpose)
         {
-            _Dismiss();
             phase = purpose;
+            _Dismiss();
             closeAfter = Time.time + 16f;
             nextCheck = 0f;
             seconds = -1;
@@ -225,6 +242,7 @@ namespace JejuCozyLoft
                 poles[i].position = closed[i] + Vector3.right * (1.584f*t*t*(3f-2f*t));
             }
             if (drive > .9f && motion >= .999f) latch.enabled = false;
+            if (drive <= 0f && motion <= 0f) ReadyForInput(!travelling);
         }
 
         private void _ReturnHome()
@@ -237,7 +255,9 @@ namespace JejuCozyLoft
 
         public override void OnPlayerRespawn(VRCPlayerApi p)
         {
-            if (Utilities.IsValid(p) && p.isLocal) _ReturnHome();
+            if (!Utilities.IsValid(p) || !p.isLocal) return;
+            if (tidePortal != null) tidePortal.SetActive(false);
+            _ReturnHome();
         }
 
         private void Update()
@@ -250,6 +270,14 @@ namespace JejuCozyLoft
             if (!Utilities.IsValid(player)) return;
             Vector3 p = player.GetPosition();
             nextCheck = now + .205f;
+            // The timber berth is permanent. Only this player's SDK marker
+            // and its trigger sleep offshore, with a margin for walking back.
+            if (tidePortal != null)
+            {
+                float d2 = (p - tidePortal.transform.position).sqrMagnitude;
+                if (!tidePortal.activeSelf && d2 <= 25f) tidePortal.SetActive(true);
+                else if (tidePortal.activeSelf && d2 >= 42.25f) tidePortal.SetActive(false);
+            }
             bool inLine = p.x > 2.01f && p.x < 3.56f && p.y > -1 && p.y < 4f;
             bool threshold = inLine && p.z > 6.195f && p.z < 7.585f;
             bool home = p.x > -7.21f && p.x < 9.04f && p.z > -5.28f && p.z < 7.39f;

@@ -9,7 +9,6 @@ using UnityEngine.SceneManagement;
 using UdonSharpEditor;
 using VRC.SDKBase.Network;
 using O=UnityEngine.Object;
-using Trim=JejuWaterfront.Trim;
 
 namespace JejuCozyLoft.Editor
 {
@@ -61,11 +60,11 @@ namespace JejuCozyLoft.Editor
 
         OlleWay(owner);
         OlleReader(owner,gate);
-        gate.InteractionText="정낭 열기";
+        gate.InteractionText="대문 비밀번호 입력";
         Sync(gate);
         var udon=UdonSharpEditorUtility.GetBackingUdonBehaviour(gate);
         udon.proximity=2.56f;
-        udon.InteractionText="정낭 열기";
+        udon.InteractionText=gate.InteractionText;
         Record(udon);
         ClearStreetNotices();
         var desc=O.FindObjectOfType<VRC.SDK3.Components.VRCSceneDescriptor>();
@@ -204,37 +203,8 @@ namespace JejuCozyLoft.Editor
 
     static void OlleReader(Transform owner,JejuOlleGate gate)
     {
-        var mat=T("Walkway fittings").GetComponent<MeshRenderer>().sharedMaterial;
-        var kit=new Trim();
-        Color32 Paint(int n,byte a=40)=>new Color32((byte)(n>>16),(byte)(n>>8),(byte)n,a);
-        var brass=Paint(0xB99C6C);
-        var bronze=Paint(0x6B5948);
-        var casework=Paint(0x263637);
         var c=owner.position;
-        void Bar(Vector3 at,float w,float h,float d,Color32 col,float round=.005f){
-            kit.Beam(at-Vector3.right*w*.5f,at+Vector3.right*w*.5f,Vector3.up,d,h,col,round);
-        }
-        // Two iron cradles on the courtyard side receive the three moving poles.
-        foreach(float x in new[]{4.034f,5.213f}){
-            Bar(V(x,.313f,6.79f),.061f,.675f,.077f,bronze);
-            foreach(var p in gate.closed){
-                Bar(V(x,p.y-.069f,6.697f),.064f,.026f,.274f,casework);
-                Bar(V(x,p.y-.034f,6.559f),.063f,.077f,.025f,bronze);
-                kit.Stud(V(x,p.y-.034f,6.545f),V(x,p.y-.034f,6.538f),.009f,.008f,brass,8);
-            }
-            Bar(V(x,.31f,6.85f),.064f,.189f,.205f,bronze);
-        }
-        // Inlaid studs mark the foot crossing without assigning a public-road zebra.
-        for(int i=0;i<2;i++){
-            float a=i==0?2.236f:3.324f,z=i==0?1.91f:3.543f;
-            for(int j=0;j<6;j++){
-                float n=j/5f;
-                var at=V(Mathf.Lerp(a,z,n),Mathf.Lerp(-.116f,-.129f,n),7.72f+n*2.183f);
-                kit.Stud(at-Vector3.up*.011f,at+Vector3.up*.005f,.038f,.032f,brass,10);
-                Bar(at+Vector3.up*.006f,.033f,.004f,.01f,Paint(0xfcd5a2,130),0);
-            }
-        }
-        IslandDrive.Model("Jeongnang bronze and cedar",root,kit.Bake("Jeongnang ironwork"),mat);
+        FitLockBody(gate);
         var glass=New("Gate reader",c,owner);
         var canvas=glass.gameObject.AddComponent<Canvas>();
         canvas.renderMode=RenderMode.WorldSpace;
