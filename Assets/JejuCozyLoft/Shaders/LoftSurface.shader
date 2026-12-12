@@ -78,7 +78,26 @@ Shader "Jeju/LoftSurface"
             float inside=smoothstep(.02,.22,min(edge.x,min(edge.y,edge.z)));
             half density=tex3D(_ContactField,coord).r;
             half contact=inside*smoothstep(.035h,.76h,density)*_Settings.x;
-            o.Albedo=albedo.rgb*tint*max(.65h,1+depth)*(1-.43h*contact);
+            // Compress the brightest diffuse paint by luminance. No framebuffer, LUT,
+            // or exposure changes for avatars, video screens or reflected UI.
+            half3 baseTint=albedo.rgb*tint;
+            half value=dot(baseTint,half3(.2126h,.7152h,.0722h));
+            half shoulder=smoothstep(.43h,1.17h,value);
+            half cold=(1-smoothstep(.06h,.57h,value))*(1-.62h*contact);
+            half3 bounce=lerp(half3(1,1,1),half3(.984h,1.051h,1.139h),cold);
+            half3 balanced=baseTint*bounce*half3(.956h,1.014h,1.081h)*(1-.076h*shoulder);
+            // Duller cut faces, brighter fibres at grazing angles. Keep the fine
+            // yarn pattern band-limited using the existing trilinear cloth map.
+            half cloth=smoothstep(.062h,.116h,_Settings.w);
+            half wood=smoothstep(.205h,.48h,_Finish.r)*(1-cloth);
+            half face=saturate(abs(dot(normalize(UnityWorldSpaceViewDir(p)),n)));
+            float2 threadUV=float2(st.y+.27*st.x,st.x-.28*st.y)*5.871;
+            half2 linen=tex2D(_TouchMap,threadUV).rg-.5h;
+            half yarn=cloth*falloff*dot(linen,half2(.095h,.052h));
+            half fuzz=.084h*cloth*(1-face)*(1-face);
+            half pore=.064h*wood*falloff*linen.r;
+            half3 shade=1-half3(.495h,.464h,.421h)*contact;
+            o.Albedo=balanced*max(.66h,1+depth+pore+yarn+fuzz)*shade;
             #if defined(_SOFT_RIM)
                 // A 4 mm eased edge with footprint filtering. Limit the effect
                 // to the actual worktop even where other objects share veneer.
@@ -98,14 +117,14 @@ Shader "Jeju/LoftSurface"
                 o.Metallic=_Metallic;
                 half gloss=_Glossiness;
             #endif
-            o.Smoothness=clamp(gloss+depth*_Balance.w,0,_Settings.z);
+            o.Smoothness=clamp(gloss+depth*_Balance.w+pore*.52h-abs(yarn)*.7h,0,_Settings.z);
             half3 b=half3(0,0,1);
             #if defined(_NORMALMAP)
                 b=UnpackScaleNormal(tex2D(_BumpMap,uv),_BumpScale*lerp(.24h,.64h,falloff));
             #endif
             // The last two channels carry a low-amplitude wrinkle gradient.
             // The weave fades out at seating distance and cannot glint.
-            b.xy+=detail.ba*_Settings.w*falloff;
+            b.xy+=(detail.ba*_Settings.w+linen*cloth*.024h)*falloff;
             o.Normal=normalize(b);
             o.Alpha=1;
         }

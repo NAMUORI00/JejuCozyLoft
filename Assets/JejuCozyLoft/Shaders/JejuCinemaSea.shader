@@ -5,6 +5,7 @@ Shader "JejuCozyLoft/JejuCinemaSea"
         [NoScaleOffset] _Relief ("Baked shore heights", 2D) = "black" {}
         _Passage ("Ship position and heading",Vector) = (0,0,0,0)
         _ReefDistance ("Shoreline clearance", 2D) = "white" {}
+        [NoScaleOffset] _SlopeField ("Windward wave spectrum",2D)="gray"{}
         _DeepColor ("Deep Sea Color", Color) = (0.04, 0.12, 0.22, 1)
         _ShallowColor ("Shallow Horizon Color", Color) = (0.14, 0.34, 0.46, 1)
         _SkyTint ("Sky Reflection Tint", Color) = (0.76, 0.56, 0.42, 1)
@@ -74,6 +75,7 @@ Shader "JejuCozyLoft/JejuCinemaSea"
             }
 
             #include "JejuSeaDetail.cginc"
+            #include "SeaLens.cginc"
             #include "JejuChannel.cginc"
 
             // Rounded footprint of a moored hull. The three boats are part of
@@ -109,7 +111,8 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 float unresolved = smoothstep(.17,1.65,rippleFootprint);
                 float wind = saturate(_CrownGust.x);
                 SeaSurface surf = SeaDetail(wp.xz,t,rippleFootprint,wind);
-                float3 N = surf.normal;
+                WaterLens pond=ReadSeaLens(wp.xz,surf.normal.xz,t,wind);
+                float3 N=normalize(surf.normal+float3(pond.slope.x,0,pond.slope.y));
                 float hC = surf.height;
                 float glimmer = smoothstep(.37,.72,surf.grain + N.z*.72);
                 float chopLight = lerp(.16+.84*glimmer,.50,unresolved);
@@ -267,6 +270,12 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 // The glancing light on a capillary wave is cooler than foam.
                 float capillary=smoothstep(.13,.39,dot(N.xz,float2(-.92,.59))+.155*(surf.grain-.5));
                 col+=skyReflect*capillary*sun*(.109+.135*wind)*(1-unresolved);
+                float inshore=max(shallowMask,1-smoothstep(2,12,shelfDistance));
+                col=BrokenLight(col,pond,N,V,sun,overcast,inshore,L.xz,wind);
+                // Compress high values without dimming the warm afternoon colour.
+                half peak=max(col.r,max(col.g,col.b));
+                half extra=max(0,peak-.68h);
+                col*=min(1.0h,(.68h+extra/(1+3.1h*extra))/max(.001h,peak));
                 fixed4 outCol = fixed4(col, 1.0);
                 UNITY_APPLY_FOG(i.fogCoord, outCol);
                 return outCol;
