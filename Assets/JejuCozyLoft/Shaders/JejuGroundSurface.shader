@@ -2,6 +2,7 @@ Shader "Jeju/Scanned Ground"
 {
     Properties
     {
+        [NoScaleOffset] _LaneDaylight("Street visibility",2D)="white"{}
         _MainTex ("Measured surface colour", 2D) = "white" {}
         _StreetVisibility ("Baked sky visibility", 2D) = "white" {}
         _Detail ("Normal XY, roughness, occlusion", 2D) = "white" {}
@@ -25,6 +26,7 @@ Shader "Jeju/Scanned Ground"
         #pragma target 3.0
         #pragma multi_compile_instancing
         #include "UnityCG.cginc"
+        #include "LaneDaylight.cginc"
         sampler2D _MainTex, _Detail, _OtherColor, _StreetVisibility;
         fixed4 _Color, _SkyTint;
         half _Relief, _Vegetation, _Wetness, _SnowAmount, _RainIntensity;
@@ -72,7 +74,12 @@ Shader "Jeju/Scanned Ground"
             float2 visibilityUV=(position+float2(38,28))/72;
             half border=saturate(min(min(visibilityUV.x,visibilityUV.y),min(1-visibilityUV.x,1-visibilityUV.y))*24);
             half skyAccess=lerp(1,tex2D(_StreetVisibility,visibilityUV).r,border);
-            o.Albedo=lerp(albedo,fixed3(.75,.80,.82),snow)*lerp(.88,1,skyAccess);
+            half2 laneMask=LaneSky(IN.worldPos,float3(0,1,0));
+            o.Albedo=lerp(albedo,fixed3(.75,.80,.82),snow)*lerp(.95,1,skyAccess)*LaneAmbient(laneMask);
+            // Contact shadow underneath the tripod and between the paving seams.
+            float2 hearth=position-float2(6.86,5.61);
+            float contact=1-smoothstep(.012,.2375,dot(hearth,hearth));
+            o.Albedo*=1-.485*contact;
             o.Normal=normalize(half3(slope*(1-.38*wet),1));
             o.Metallic=0;
             o.Smoothness=lerp(lerp(clamp(1-roughness,.035,.36),.58,wet),.12,snow);

@@ -12,6 +12,10 @@ namespace JejuCozyLoft
         public AudioSource crackle;
         public Renderer flames;
         public Renderer embers;
+        public Renderer splitLogs;
+        public Material spunSteel;
+        private Material logMaterial;
+        private float nextPulse;
         public Light glow;
         public ParticleSystem smoke;
         public JejuTimeWeatherController weather;
@@ -31,6 +35,7 @@ namespace JejuCozyLoft
         {
             flameMaterial = flames.material;
             emberMaterial = embers.material;
+            if(splitLogs!=null)logMaterial=splitLogs.material;
             emberColor = emberMaterial.color;
             emberEmission = emberMaterial.GetColor("_EmissionColor");
             glowPower = glow.intensity;
@@ -91,6 +96,8 @@ namespace JejuCozyLoft
             flameMaterial.SetFloat("_Burn", flameLevel);
             emberMaterial.color = Color.Lerp(new Color(.065f,.048f,.035f), emberColor, emberLevel);
             emberMaterial.SetColor("_EmissionColor", emberEmission * emberLevel);
+            if(logMaterial!=null)logMaterial.SetFloat("_Heat",emberLevel);
+            if(spunSteel!=null)spunSteel.SetFloat("_Heat",emberLevel);
             glow.intensity = glowPower * (.88f * flameLevel + .12f * emberLevel);
             crackle.volume = crackleVolume * (.86f * flameLevel + .14f * emberLevel);
             if (visible && !crackle.isPlaying) crackle.Play();
@@ -115,6 +122,14 @@ namespace JejuCozyLoft
                 if (!lit) InteractionText = downpour ? "폭우로 점화 불가" : "장작불 켜기";
             }
             if (!settled) Refresh();
+            else if (lit && Time.time>=nextPulse)
+            {
+                // Most of the movement belongs to the flame itself. Keep the
+                // reflected light on faces soft and slow, even at full burn.
+                float t = Time.time;
+                nextPulse=t+.084f;
+                glow.intensity=glowPower*(.976f+.028f*Mathf.Sin(t*2.84f)+.016f*Mathf.Sin(t*4.9f+.41f));
+            }
         }
     }
 }

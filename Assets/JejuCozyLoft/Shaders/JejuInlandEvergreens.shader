@@ -25,14 +25,14 @@ Shader "Jeju/InlandEvergreens"
             #include "Lighting.cginc"
             sampler2D _MainTex;
             half4 _SkyTint,_Seasons;
-            half _Wetness, _SnowAmount;
+            half _Wetness, _SnowAmount, _RainIntensity;
             struct Vertex { float4 vertex:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD2; half3 petal:COLOR; UNITY_FOG_COORDS(1) UNITY_VERTEX_OUTPUT_STEREO };
+            struct Varyings { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD2; half4 petal:COLOR; UNITY_FOG_COORDS(1) UNITY_VERTEX_OUTPUT_STEREO };
             Varyings vert(Vertex v)
             {
                 Varyings o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
-                o.petal=v.color.rgb;
+                o.petal=v.color;
                 if (v.uv.x>1.5) {
                     float bend=sin(dot(o.world.xz,float2(.71,.39))+_Time.y*1.9);
                     v.vertex.xz+=float2(.010,.005)*bend*v.uv.y;
@@ -52,7 +52,7 @@ Shader "Jeju/InlandEvergreens"
                     half isPetal=step(2.9,i.uv.x);
                     half ridge=1-smoothstep(.01,.16,i.uv.x-2);
                     half cup=smoothstep(.10,.54,i.uv.x-3)*(1-smoothstep(.63,1,i.uv.x-3));
-                    half3 border=i.petal*ambient*(1-.24*_Wetness);
+                    half3 border=i.petal.rgb*ambient*(1-.24*_Wetness);
                     border*=lerp(.92+.12*ridge*nearPlant,.88+.18*cup*nearPlant,isPetal);
                     border=lerp(border,ambient*half3(.17,.235,.14),(.24-.14*isPetal)*(1-nearPlant));
                     border=lerp(border,half3(.69,.78,.84)*ambient,saturate(_SnowAmount*1.45)*smoothstep(.26,.83,i.uv.y));
@@ -60,6 +60,27 @@ Shader "Jeju/InlandEvergreens"
                     return half4(border,1);
                 }
                 half4 tex=tex2D(_MainTex,i.uv); clip(tex.a-.42);
+                // Individually tinted windbreak crowns. The tree line thins before the salt-wet shelves.
+                UNITY_BRANCH if(i.world.z < -32 && i.petal.b<.92){
+                    float distanceToEye=length(UnityWorldSpaceViewDir(i.world));
+                    float foliage=saturate(dot(tex.rgb,half3(.22,.68,.10))*4.5);
+                    float tuft=smoothstep(.09,.92,i.uv.y);
+                    float slope=saturate(.36*i.petal.r+.52*i.petal.g+.44*(i.petal.b-.5));
+                    half3 dark=lerp(half3(.012,.039,.034),half3(.035,.054,.014),slope);
+                    half3 lightLeaf=lerp(half3(.059,.128,.084),half3(.189,.259,.063),slope);
+                    float broad=step(.5,i.uv.x);
+                    float leafing=broad*smoothstep(.31,.87,i.petal.a)*tuft;
+                    lightLeaf=lerp(lightLeaf,half3(.352,.187,.094),leafing*_Seasons.z);
+                    lightLeaf=lerp(lightLeaf,half3(.314,.287,.142),leafing*_Seasons.x*.6);
+                    half3 canopy=lerp(dark,lightLeaf,saturate(.19*tuft+.94*foliage));
+                    canopy*=lerp(.52,1.21,tuft)*(.76+.36*i.petal.b)*(1-.22*_Wetness-.29*leafing*_Seasons.w);
+                    canopy=lerp(canopy,half3(.58,.66,.69),_SnowAmount*smoothstep(.48,.95,i.uv.y)*.85);
+                    canopy*=lerp(half3(.069,.108,.16),half3(.94,1.04,.95),day);
+                    float haze=1-exp2(-distanceToEye*(.0024+.0048*_RainIntensity+.0034*_SnowAmount));
+                    canopy=lerp(canopy,lerp(half3(.015,.03,.062),_SkyTint.rgb*half3(.51,.62,.69),day),haze*.72);
+                    UNITY_APPLY_FOG(i.fogCoord,canopy);
+                    return half4(canopy,1);
+                }
                 half surface=saturate(dot(tex.rgb,half3(.22,.66,.12))*2.8);
                 half3 leaf=lerp(tex.rgb*(1-.13*_Wetness),lerp(tex.rgb,half3(.72,.78,.82),surface),_SnowAmount*.57);
                 // Distant crowns pick up the same ambient green and air light as the slope below them.

@@ -27,6 +27,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: a3949e6a67272034aa0f95dced10e74b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _LaneDaylight:
+        m_Texture: {fileID: 2800000, guid: ad47c2bf935f8a244a6bb7eb06dc13d2, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: ec5263e3553544f46ba0449bba9f3d05, type: 3}
         m_Scale: {x: 1, y: 1}

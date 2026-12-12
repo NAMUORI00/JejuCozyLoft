@@ -2,6 +2,7 @@ Shader "JejuCozyLoft/JejuCinemaSea"
 {
     Properties
     {
+        _ReefDistance ("Shoreline clearance", 2D) = "white" {}
         _DeepColor ("Deep Sea Color", Color) = (0.04, 0.12, 0.22, 1)
         _ShallowColor ("Shallow Horizon Color", Color) = (0.14, 0.34, 0.46, 1)
         _SkyTint ("Sky Reflection Tint", Color) = (0.76, 0.56, 0.42, 1)
@@ -27,6 +28,7 @@ Shader "JejuCozyLoft/JejuCinemaSea"
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
 
+            sampler2D _ReefDistance;
             fixed4 _DeepColor;
             fixed4 _ShallowColor;
             fixed4 _SkyTint;
@@ -223,6 +225,21 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 col += float3(.104,.145,.174)*surf.rain*(.72+dayFactor);
                 col = lerp(col, col * 0.82 + amb * 0.55 + float3(0.10, 0.14, 0.18), _SnowAmount * 0.35);
 
+                // Measured waterline of the basalt shelves. Filter out high wave frequencies offshore.
+                float2 atlas=(wp.xz+float2(176,193))/float2(352,176);
+                float shelfDistance=tex2D(_ReefDistance,atlas).r*12;
+                float shoreAir=1-smoothstep(.29,1.9,rippleFootprint);
+                float reefRoll=sin(t*1.115+shelfDistance*1.91 + hC*2.5 + wp.x*.16+wp.z*.09);
+                float swash=.44+.47*(.5+.5*reefRoll)+.65*wind+.41*_Wetness;
+                float roughness=saturate(.42+surf.grain*.75+N.x*.65);
+                float broken=smoothstep(.49,.87,roughness+.13*sin(wp.x*2.1+wp.z*1.6+hC*2.7));
+                float tongue=(1-smoothstep(.21,swash+.26*broken,shelfDistance))*(.36+.58*broken);
+                float edge=1-smoothstep(.1,3.4,shelfDistance);
+                float tideRetreat=edge*smoothstep(.58,1,reefRoll)*(.22+.48*broken);
+                float occlusion=1-smoothstep(.44,10.2,shelfDistance-(surf.grain-.5)*1.87);
+                float3 bluebase=lerp(float3(.008,.03,.042),float3(.011,.145,.136),dayFactor);
+                col=lerp(col,bluebase,.48*occlusion*(1-.23*overcast));
+                col=lerp(col,foamTint*(.63+.17*dayFactor),saturate(tongue+tideRetreat)*(.63+.27*shoreAir));
                 fixed4 outCol = fixed4(col, 1.0);
                 UNITY_APPLY_FOG(i.fogCoord, outCol);
                 return outCol;

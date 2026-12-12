@@ -2,12 +2,14 @@ Shader "Jeju/InlandLandscape"
 {
     Properties
     {
+        [NoScaleOffset] _LaneDaylight("Street visibility",2D)="white"{}
         _MainTex ("Surface detail", 2D) = "white" {}
         _Color ("Pigment", Color) = (.7,.72,.73,1)
         _LavaStone ("Lava stone", Range(0,1)) = 0
         _StoneNormal ("Stone pores", 2D) = "bump" {}
         _FacadeGrain ("Lime render grain", 2D) = "gray" {}
         _MineralFacade ("Mineral facade", Range(0,1)) = 0
+        _FieldEarth ("Gravel and packed soil",2D) = "gray" {}
         _FieldGround ("Measured field ground", 2D) = "gray" {}
         _ScannedField ("Field scan weight", Range(0,1)) = 0
         _ForestCanopy ("Mountain forest canopy", 2D) = "white" {}
@@ -28,6 +30,7 @@ Shader "Jeju/InlandLandscape"
         {
             Tags { "LightMode"="ForwardBase" }
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fwdbase
@@ -36,11 +39,12 @@ Shader "Jeju/InlandLandscape"
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             #include "AutoLight.cginc"
+            #include "LaneDaylight.cginc"
             float _AlpineSnow;
             float4 _SummitRange;
             sampler2D _MainTex; float4 _MainTex_ST, _Color, _SkyTint;
             float4 _Pane;
-            sampler2D _ForestCanopy, _FieldGround; float _ScannedField, _MineralFacade; sampler2D _FacadeGrain;
+            sampler2D _ForestCanopy, _FieldGround, _FieldEarth; float _ScannedField, _MineralFacade; sampler2D _FacadeGrain;
             sampler2D _StoneNormal; float _LavaStone;
             float _Glazing, _Mountain, _Wetness, _SnowAmount, _RainIntensity;
             struct appdata {float4 vertex:POSITION; float3 normal:NORMAL; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID};
@@ -102,7 +106,12 @@ Shader "Jeju/InlandLandscape"
                     field=lerp(float3(.068,.073,.059),field*(.82+.21*furrows+.22*detail),smoothstep(.008,.035,edge));
 
                     float3 fieldScan=lerp(tex2D(_FieldGround,coords/2.51).rgb,tex2D(_FieldGround,float2(-coords.y,coords.x)/3.81).rgb,.39);
-                    field=lerp(field,fieldScan*float3(.83,.96,.75)*lerp(.88,1.12,variety),_ScannedField*.89);
+                    float3 earth=tex2D(_FieldEarth,coords/3.34).rgb;
+                    float country=smoothstep(42,74,i.world.z);
+                    float wander=sin(.65*coords.x+.39*coords.y)+.74*sin(coords.y*.94-.21*coords.x);
+                    float stony=smoothstep(.47,1.38,wander+.45*variety);
+                    float3 fieldMix=lerp(fieldScan*float3(.68,.84,.65),earth*float3(.77,.73,.63),.059+.62*stony);
+                    field=lerp(field,fieldMix*lerp(.85,1.16,variety),_ScannedField*(.86-.15*country));
                     // Mix a plan view with a north-facing projection so crown detail survives the grazing view.
                     float2 forestUV=float2(coords.x, coords.y*.62 + 1.65*i.world.y);
                     float3 crowns=tex2D(_ForestCanopy,forestUV/28).rgb;
@@ -147,7 +156,7 @@ Shader "Jeju/InlandLandscape"
                     powder*=lerp(.70,1.05,saturate(.28+.48*n.y+.28*sunFacing));
                     powder=lerp(powder,_SkyTint.rgb*lerp(.28,.72,day),air*.64);
                     col=lerp(col,powder,rim*ledges*sqrt(cover));
-                    snow=0; // Lowland accumulation belongs to the village surfaces.
+                    snow*=1-smoothstep(38,75,i.world.z);
                 }
                 col=lerp(col,lerp(float3(.15,.21,.27),float3(.78,.85,.88),day),snow*.85*lerp(.035,1,day));
 
@@ -165,6 +174,10 @@ Shader "Jeju/InlandLandscape"
                     col=glass*lerp(float3(1.42,.97,.58)*litRoom,float3(.95,1.0,1.04),day);
                     float edge=pow(1-saturate(dot(normalize(_WorldSpaceCameraPos-i.world),n)),3);
                     col=lerp(col,_SkyTint.rgb,.075+edge*.32);
+                }
+                if((_Mountain<.5||i.world.z<71.5) && _Glazing<.5){
+                    half2 block=LaneSky(i.world,n);
+                    col*=LaneAmbient(block);
                 }
                 if (_Mountain < .5) { UNITY_APPLY_FOG(i.fogCoord,col); }
                 return fixed4(col,1);

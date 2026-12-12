@@ -1,9 +1,11 @@
 Shader "Jeju/Courtyard Flame"
 {
-    Properties { _Burn ("Burning intensity", Range(0,1)) = 1
-        _Tint ("Flame tint",Color)=(1,.82,.52,1) }
+    Properties {
+        _Burn ("Burning intensity", Range(0,1)) = 1
+        _Tint ("Flame tint",Color)=(1,.82,.52,1)
+    }
     SubShader {
-        Tags { "RenderType"="Transparent" "Queue"="Transparent" "IgnoreProjector"="True" }
+        Tags {"RenderType"="Transparent" "Queue"="Transparent" "IgnoreProjector"="True"}
         Pass {
             Cull Back
             ZWrite Off
@@ -12,35 +14,69 @@ Shader "Jeju/Courtyard Flame"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma target 3.0
             #include "UnityCG.cginc"
-            fixed4 _Tint;
+            half4 _Tint;
             float _Burn;
-            struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; fixed4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float phase:TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
-            v2f vert(appdata v) {
-                v2f o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_OUTPUT(v2f,o); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                float h=v.uv.y,phase=v.color.r*6.283, t=_Time.y*.78;
-                float flutter=sin(t*4.4+phase)+.4*sin(t*8.7+phase+h*3);
-                float wave=sin(h*7.7-t*4.1+phase)*sin(h*2.75);
-                v.vertex.x+=h*h*.045*flutter+.032*wave;
-                v.vertex.z+=h*h*.032*cos(t*3.9+phase+h)+.017*sin(h*8+t*3.7+phase)*sin(h*2.9);
-                v.vertex.y+=h*h*.066*(sin(t*5.3+phase)+.28*sin(t*11.1+phase));
-                float breath=.81+.095*sin(t*2.3+phase)+.047*sin(t*3.7-phase);
-                v.vertex.y=.375+(v.vertex.y-.375)*_Burn*breath;
-                o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;o.phase=phase;return o;
+            struct InPoint {float4 vertex:POSITION;float2 uv:TEXCOORD0;half4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
+            struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;float4 state:TEXCOORD1;UNITY_VERTEX_OUTPUT_STEREO};
+            V vert(InPoint v){
+                V o;UNITY_SETUP_INSTANCE_ID(v);UNITY_INITIALIZE_OUTPUT(V,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                float h=v.uv.y,phase=v.color.r*6.283185,t=_Time.y;
+                float3 q=v.vertex.xyz;
+                o.uv=v.uv;
+                if(v.color.g<.25){
+                    // A few small cinders lift, slow down, then disappear before the next cycle.
+                    float age=frac(.29*t+phase*2.51+v.color.b);
+                    float life=saturate(age*(2.64+.75*v.color.b));
+                    float drift=life*life;
+                    q.y+=.44*(1.6*life-.62*drift)*(.64+.72*v.color.b);
+                    q.x+=.05*life*sin(phase+life*6.19)+.090*drift;
+                    q.z+=.062*life*cos(phase-4*life)-.014*drift;
+                    o.state=float4(phase,life,0,1);
+                }else{
+                    float flutter=sin(t*3.54+phase)+.42*sin(t*8.3+phase+3*h);
+                    float wave=sin(h*6.91-t*5.24+phase)*sin(h*2.91);
+                    q.x+=h*h*(.039*flutter+.017)+.027*wave;
+                    q.z+=h*h*.031*cos(t*3.23+phase+h)+.014*sin(h*8+t*3.69+phase)*sin(h*2.9);
+                    float breath=.95+.111*sin(t*2.57+phase)+.066*sin(t*4.09-phase);
+                    q.y=.375+(q.y-.375)*_Burn*breath+.047*h*h*_Burn*flutter;
+                    float2 eye=normalize(ObjSpaceViewDir(float4(q,1)).xz+float2(.0001,0));
+                    float2 radial=float2(cos(6.283185*v.uv.x),sin(6.283185*v.uv.x));
+                    o.state=float4(phase,dot(radial,eye),breath,0);
+                }
+                o.pos=UnityObjectToClipPos(float4(q,1));return o;
             }
-            fixed4 frag(v2f i):SV_Target {
+            half4 frag(V i):SV_Target{
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float phase=i.state.x,t=_Time.y;
+                if(i.state.w>.5){
+                    half age=i.state.y;
+                    half fade=smoothstep(.02,.16,age)*(1-smoothstep(.28,.99,age))*_Burn;
+                    return half4(float3(1.24,.39,.043)*fade,fade*.64);
+                }
                 float h=i.uv.y;
-                float band=sin(i.uv.x*18.85+sin(h*6-_Time.y*4)+i.phase)*.075;
-                float lick=sin(i.uv.x*12.566+sin(h*9+i.phase-_Time.y*3.6)*1.1+i.phase);
-                float heat=saturate(h+band+.13*lick);
-                float3 c=lerp(float3(1.30,.66,.14),float3(1.04,.12,.012),smoothstep(.05,.83,heat))*_Tint.rgb;
-                float a=(1-smoothstep(.40,1,h+.15*lick))*(.48+.11*sin(i.phase+_Time.y*5-h*7))*(.8+.2*lick);
-                a*=smoothstep(0,.36,_Burn)*lerp(.65,1,_Burn);
-                return float4(c*a,a);
+                float angle=i.uv.x*6.283185;
+                float roll=sin(2*angle+sin(h*6.61+phase-t*3.38)+phase);
+                float rise=h*12.683-t*5.365+phase;
+                float stream=.44*sin(rise+2.13*roll)+.32*sin(2.17*rise+3*angle)+.24*cos(4*angle-rise*.67);
+                float contour=h+.144*roll+.154*stream;
+                half rim=abs(i.state.y);
+                half gradient=smoothstep(.01,.71,rim);
+                half base=smoothstep(-.035,.234,h);
+                half tip=1-smoothstep(.21,.93,contour);
+                half inner=(1-smoothstep(.065,.59,h+.20*stream))*gradient;
+                half veil=saturate(.395+.23*roll-.204*stream);
+                half alpha=base*tip*(.053+.38*gradient)*(.49+.65*veil);
+                alpha*=smoothstep(0,.285,_Burn)*lerp(.66,1,_Burn);
+                half3 flame=lerp(half3(1.51,.225,.022),half3(1.92,1.13,.27),inner);
+                flame=lerp(flame,half3(1.46,.097,.008),smoothstep(.39,.81,contour));
+                flame*=_Tint.rgb;
+                return half4(flame*alpha,alpha*.84);
             }
             ENDCG
         }
     }
     Fallback Off
 }
+

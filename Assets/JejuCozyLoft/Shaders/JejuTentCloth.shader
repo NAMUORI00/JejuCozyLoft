@@ -28,6 +28,15 @@ Shader "Jeju/Weatherproof Fly"
             half variation = .5+.27*sin(dot(p,float2(7.1,4.0)))+.17*sin(dot(p,float2(-9.3,13.0)));
             half snow = smoothstep(.20,.82,_SnowAmount*(.82+.26*variation))*smoothstep(.34,.85,up);
             half3 cloth = tex2D(_MainTex,IN.uv_MainTex).rgb*_Color.rgb;
+            // Soft folds running from pegged corners towards the curved ridge.
+            float3 local=IN.worldPos-float3(6.89,-.14,3.12);
+            float height=saturate(local.y*.85);
+            float pitch=(abs(local.z)-1.01+height*.61)/(.19+.53*height);
+            half pull=exp2(-pitch*pitch*1.04);
+            half grain=.041*sin(17*pitch+.41*sin(9*height))+.023*sin(28*pitch-1.02);
+            half shadow=lerp(.71,1,smoothstep(.02,.65,height));
+            cloth*=shadow*(.986+pull*grain+.028*variation);
+            o.Occlusion=.78+.22*smoothstep(.01,.48,height);
             o.Albedo = lerp(cloth*(1-.22*wet),half3(.77,.82,.84),snow*.89);
             o.Smoothness = lerp(.22+.20*wet,.16,snow);
             o.Metallic = 0;
