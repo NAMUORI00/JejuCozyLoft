@@ -1715,7 +1715,7 @@ namespace JejuCozyLoft
             {
                 string hStr = hh < 10 ? "0" + hh.ToString() : hh.ToString();
                 string mStr = mm < 10 ? "0" + mm.ToString() : mm.ToString();
-                clockLabel.text = (globalTimeMode ? "GAME  " : "FIXED  ") + hStr + ":" + mStr;
+                clockLabel.text = "시각  " + hStr + ":" + mStr;
             }
 
             string todTitle = nightW > 0.55f ? "밤" : (sunsetW > 0.42f ? (gameHour < 12f ? "새벽" : "노을") : "낮");
@@ -1729,7 +1729,7 @@ namespace JejuCozyLoft
             else if(shownFront==OffshoreStorm) wxTitle="먼바다 뇌우";
             if (statusLabel != null)
             {
-                string prefix = globalTimeMode ? "GLOBAL · " : "FIXED · ";
+                string prefix = globalTimeMode ? "자동 · " : "고정 · ";
                 statusLabel.text = prefix + todTitle + " · " + wxTitle;
             }
             if (weatherButtonLabel != null)
@@ -1740,7 +1740,7 @@ namespace JejuCozyLoft
                 else if (weatherOverride == 3) ovStr = "눈";
                 else if (weatherOverride == 4) ovStr = "강풍";
                 else if (weatherOverride == 5) ovStr = "폭풍우";
-                weatherButtonLabel.text = "날씨: " + ovStr;
+                weatherButtonLabel.text = "날씨  ·  " + ovStr;
             }
         }
     }
