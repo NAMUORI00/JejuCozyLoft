@@ -20,6 +20,15 @@ namespace JejuCozyLoft.Editor
         new SkiffYard().Make();
         EditorSceneManager.MarkSceneDirty(scene);
     }
+    [MenuItem("Jeju/Loft/Refit the moorings")]
+    public static void RefitMoorings(){
+        var scene=SceneManager.GetActiveScene();
+        if(scene.path!=A+"Scenes/JejuCozyLoft.unity")throw new System.Exception("Expected coastal loft");
+        var craft=GameObject.Find("Fishing cove skiffs").GetComponent<MeshFilter>();
+        if(!craft||AssetDatabase.GetAssetPath(craft.sharedMesh)!=F+"Samyang inshore boats.asset")
+            throw new System.Exception("Original skiff mesh required");
+        if(new SkiffYard().Assemble()!=craft.sharedMesh)throw new System.Exception("Changed mesh reference");
+    }
     sealed class SkiffYard {
         readonly List<Vector3> vertices=new List<Vector3>();
         readonly List<Vector2> anchors=new List<Vector2>(),types=new List<Vector2>();
@@ -65,6 +74,149 @@ namespace JejuCozyLoft.Editor
                 Face(p+d+w,p+e+w,p+e*.51f+w,p+d*.51f+w,tint);
                 Face(p+d-w,p+e-w,p+e*.51f-w,p+d*.51f-w,tint);
                 Face(p+d*.51f-w,p+e*.51f-w,p+e*.51f+w,p+d*.51f+w,tint,.62f);
+            }
+        }
+        const int Flax=0xb39666, Tar=0x483e34;
+        static readonly Vector3 U=Vector3.up;
+        static Vector3 Post(int j)=>V(-4.6f-2.55f*j,-5.64f,-54.60f+.44f*j);
+        void Disk(Vector3 a,Vector3 b,float radius,int tint,int n=8,float top=1){
+            Rod(a,b,radius,tint,n,top);
+            var v=(b-a).normalized;
+            var side=Vector3.Cross(Mathf.Abs(v.y)<.89f?U:Vector3.forward,v).normalized*radius*top;
+            Vector3 P(int k){float h=k*6.283185f/n;return b+Mathf.Cos(h)*side+Mathf.Sin(h)*Vector3.Cross(v,side);}
+            for(int j=0;j<n;j+=2){
+                Face(P(j),P(j+1),P(j+2),b,tint);
+                if(n==4)Face(P(j)-b+a,P(j+1)-b+a,P(j+2)-b+a,a,tint);
+            }
+        }
+        // A single ring at each bend also closes the outside of a curved line.
+        void Cable(Vector3[] p,float radius,int tint,bool loop=false,bool fixedEnd=false){
+            int count=p.Length;
+            const int sides=6;
+            int start=vertices.Count;
+            Vector3 axis=Vector3.zero;
+            for(int j=0;j<count;j++){
+                var d=(p[loop?(j+1)%count:Mathf.Min(j+1,count-1)]-p[loop?(j+count-1)%count:Mathf.Max(j-1,0)]).normalized;
+                if(j==0)axis=Mathf.Abs(d.y)<.9f?U:Vector3.right;
+                axis=Vector3.ProjectOnPlane(axis,d).normalized;
+                var other=Vector3.Cross(d,axis);
+                for(int k=0;k<sides;k++){
+                    float a=6.283185f*k/sides;
+                    var q=p[j]+radius*(axis*Mathf.Cos(a)+other*Mathf.Sin(a));
+                    Vertex(q,tint,1,0);
+                    if(fixedEnd)types[types.Count-1]=new Vector2(0,1-j/(count-1f));
+                }
+            }
+            for(int j=0;j<(loop?count:count-1);j++){
+                int t=start+j*sides,u=start+((j+1)%count)*sides;
+                for(int k=0;k<sides;k++){
+                    int f=(k+1)%sides;
+                    indices.AddRange(new[]{t+k,t+f,u+f,t+k,u+f,u+k});
+                }
+            }
+        }
+        void Loop(Vector3 p,float r,float thickness,int tint,bool hoop=false){
+            const int count=24;
+            var points=new Vector3[count];
+            for(int j=0;j<count;j++){
+                float a=j*6.283185f/count;
+                points[j]=p+V(Mathf.Cos(a)*r,hoop?Mathf.Sin(a)*r:0,hoop?0:Mathf.Sin(a)*r);
+            }
+            Cable(points,thickness,tint,true);
+        }
+        // The water end follows the same swell and pitch as its hull. The last
+        // section is tied to the quay. Damp the displacement along the warp.
+        void Warp(Vector3 start,Vector3 end,float sag,int tint,bool fixedEnd=true){
+            var points=new Vector3[13];
+            for(int j=0;j<=12;j++){
+                float t=j/12f;
+                points[j]=Vector3.Lerp(start,end,t)-U*(4*sag*t*(1-t));
+            }
+            Cable(points,.0184f,tint,false,fixedEnd);
+        }
+        static Vector3 Lip(float x){
+            float z=x< -8.55f? -53.425f-(x+8.55f)*.1495f : -53.425f-(x+8.55f)*.1705f;
+            return V(x,-5.64f,z);
+        }
+        static Vector3 Guide(int j)=>Lip(Post(j).x+(j==1?.114f:.153f))+V(0,.111f,.033f);
+        void Heel(Vector3 p,int j){
+            var turns=new Vector3[55];
+            turns[0]=Guide(j);
+            for(int k=0;k<54;k++){
+                float a=-k*6.283185f/24;
+                turns[k+1]=p+V(.152f*Mathf.Sin(a),.151f-.001705f*k,.152f*Mathf.Cos(a));
+            }
+            Cable(turns,.0174f,Flax);
+        }
+        void Fairlead(int j){
+            var center=Guide(j);
+            var plate=center-V(0,.098f,.106f);
+            Box(plate,.176f,.044f,.153f,0x414543);
+            foreach(int sign in new[]{-1,1}){
+                var start=plate+V(sign*.057f,0,.014f);
+                Disk(start,start+U*.037f,.021f,Steel,6);
+                Rod(start+U*.024f,center+V(.042f*sign,-.026f,0),.0215f,Gunmetal);
+            }
+            Loop(center,.047f,.0145f,0x887761,true);
+            var post=Post(j);
+            Heel(post,j);
+        }
+        void Tie(Vector3 cleat,int post,float sag){
+            var low=cleat-U*.065f;
+            Disk(low,cleat+U*.023f,.033f,Gunmetal);
+            Rod(cleat-Vector3.right*.106f,cleat+Vector3.right*.106f,.022f,Steel,6);
+            Loop(cleat-U*.021f,.044f,.0135f,Flax);
+            var anchor=Guide(post);
+            Warp(cleat-Vector3.forward*.041f-U*.022f,Quaternion.Inverse(turn)*(anchor-origin),sag,Flax);
+        }
+        void Fitting(int id,float x0,int paint){
+            // Aft ladders, rain lips, squeegees and navigation lamps on the cabin.
+            foreach(int side in new[]{-1,1}){
+                Box(V(x0,1.491f,side*.524f),1.16f,.032f,.099f,paint);
+                Box(V(x0,1.077f,side*.502f),1.18f,.041f,.054f,Steel,.82f);
+                Box(V(x0-.36f,.856f,.504f*side),.248f,.148f,.021f,Navy);
+                for(int k=-1;k<2;k++)Box(V(x0-.36f,.851f+k*.043f,.522f*side),.222f,.012f,.027f,Steel);
+                Box(V(x0+.14f,.856f,side*.506f),.056f,.151f,.057f,Gunmetal);
+                Rod(V(x0+.141f,.872f,side*.533f),V(x0+.283f,.872f,side*.533f),.013f,Steel,6);
+                var pivot=V(x0+.614f,1.062f,side*.296f);
+                Disk(pivot-Vector3.right*.025f,pivot+Vector3.right*.002f,.026f,Gunmetal);
+                var blade=pivot+V(.002f,.222f,-side*.073f);
+                Rod(pivot,blade,.009f,Black);
+                Rod(blade+V(0,-.127f,side*.044f),blade+V(0,.127f,-side*.044f),.012f,Black,4);
+                var step=V(-1.72f,.352f,side*.26f);
+                Disk(step,step+U*.067f,.0815f,Gunmetal);
+            }
+            for(int j=0;j<4;j++){
+                float ht=1.698f+.023f*j;
+                var p=V(x0+.397f,ht,-.21f);
+                if(j==0)Box(p-U*.048f,.247f,.068f,.213f,paint);
+                Disk(p-U*.018f,p,.105f-j*.009f,White,10);
+            }
+            var mast=V(x0-.19f,1.616f,0);
+            Disk(mast,mast+U*.059f,.083f,Gunmetal);
+            Rod(mast+V(0,.317f,0),mast+V(0,.461f,.29f),.0125f,Steel);
+            Rod(mast+V(0,.317f,0),mast+V(0,.461f,-.29f),.0125f,Steel);
+            var pad=V(x0+.228f-.19f,1.616f,-.046f);
+            Disk(pad,pad+U*.082f,.036f,Gunmetal);
+            // Coil on the tote, not a painted solid cylinder.
+            for(int layer=0;layer<2;layer++)for(int k=0;k<3;k++)
+                Loop(V(-1.21f,.652f+.025f*layer,-.24f),.061f+.032f*k,.0158f,layer==0?0xb09257:0xd9bb87);
+            Rod(V(-1.27f,.679f,-.336f),V(-1.51f,.655f,-.39f),.013f,Flax);
+            if(id<2){
+                Tie(V(1.866f,.777f,-.237f),id*2,.146f);
+                Tie(V(-1.557f,.611f,-.542f),id*2+1,.135f);
+            }else{
+                Tie(V(1.864f,.775f,-.239f),4,.078f);
+                // A small pick-up buoy takes the stern painter on the end berth.
+                var buoy=Quaternion.Inverse(turn)*(V(-15.91f,-6.8f,-47.74f)-origin);
+                Disk(buoy-U*.127f,buoy+U*.126f,.143f,Buoy,10,.92f);
+                Disk(buoy+U*.115f,buoy+U*.163f,.136f,White,10,.88f);
+                Disk(buoy+U*.155f,buoy+U*.233f,.119f,Buoy,10,.47f);
+                Loop(buoy+U*.256f,.036f,.013f,Tar,true);
+                var cleat=V(-1.575f,.611f,-.547f);
+                Disk(cleat-U*.078f,cleat+U*.02f,.035f,Gunmetal);
+                Rod(cleat-Vector3.right*.091f,cleat+Vector3.right*.091f,.019f,Steel);
+                Warp(cleat,buoy+U*.275f,.083f,Flax,false);
             }
         }
         void Hull(int paint,int accent,int id){
@@ -113,10 +265,13 @@ namespace JejuCozyLoft.Editor
                 Box(V(x0+.833f,.73f,.45f*side),.24f,.32f,.054f,White);
                 Rod(V(x0+.63f,.71f,side*.488f),V(x0+.66f,1.53f,side*.52f),.019f,Steel);
                 Rod(V(x0-.56f,1.61f,side*.33f),V(x0-.56f,1.776f,side*.33f),.033f,Steel);
-                Box(V(x0-.56f,1.785f,side*.33f),.084f,.067f,.069f,side<0?0xdd5142:0x58b898,1,2);
+                Box(V(x0-.56f,1.785f,side*.33f),.084f,.067f,.069f,side>0?0xd05b40:0x43bd93,1,2);
                 foreach(float x in new[]{-1.19f,.78f}){
                     float z=x>0?.725f:.68f;
-                    Rod(V(x,.76f,side*.52f),V(x,.35f,side*z),.019f,0xb99567);
+                    var hanger=V(x,x>0?.57f:.557f,side*(x>0?.667f:.631f));
+                    Disk(hanger-U*.053f,hanger+U*.032f,.034f,Steel);
+                    var knot=V(x,.468f,side*(z+.046f));
+                    Cable(new[]{hanger+U*.014f,knot,V(x,.398f,side*(z+.054f)),V(x,.386f,side*(z+.026f)),V(x,.381f,side*(z-.024f))},.014f,Flax);
                     Fender(V(x,.308f,side*z),.155f,Black);
                 }
             }
@@ -126,7 +281,7 @@ namespace JejuCozyLoft.Editor
             Box(V(-1.34f,.744f,.15f),.37f,.205f,.297f,accent);
             Box(V(-1.34f,.849f,.15f),.41f,.038f,.33f,Ocher);
             Box(V(-1.342f,.873f,.15f),.343f,.013f,.26f,0x6b4426);
-            Fender(V(-1.22f,.686f,-.248f),.166f,0xd0b884,true);
+            Fitting(id,x0,paint);
             Box(V(1.42f,.565f,0),.48f,.285f,.6f,paint);
             Box(V(1.42f,.745f,0),.483f,.085f,.604f,Salt);
             var pole=V(x0-.19f,1.61f,0);
@@ -138,24 +293,53 @@ namespace JejuCozyLoft.Editor
             Box(pole+V(0,ht,0),.097f,.139f,.099f,0xffd486,1,2);
             Box(pole+V(0,ht+.094f,0),.139f,.035f,.128f,Gunmetal);
             for(int j=-1;j<=1;j++){
-                var a=V(-1.73f,.66f,.26f*j);
-                Rod(a,a+Vector3.up*.52f,.045f,0x447c82);
-                Rod(a+Vector3.up*.34f,a+Vector3.up*.62f,.099f,j==0?Buoy:White,8,.56f);
+                var a=V(-1.73f,.36f,.26f*j);
+                Rod(a,a+Vector3.up*.82f,.045f,0x447c82);
+                Disk(a+Vector3.up*.64f,a+Vector3.up*.92f,.099f,j==0?Buoy:White,8,.56f);
             }
-            Rod(V(.64f,1.72f,.015f),V(.64f,1.83f,.015f),.109f,White,9,.77f);
+            Disk(V(.53f,1.608f,.015f),V(.53f,1.765f,.015f),.09f,White,10,.72f);
         }
         void Quay(){
             var a=V(-1.82f,-5.64f,-55.79f);var b=V(-15.15f,-5.64f,-53.66f);
             var dir=(b-a).normalized;
             var inshore=Vector3.Cross(Vector3.up,dir);
+            // Socket each removable post in a bolted cast shoe on the deck.
+            for(int j=0;j<5;j++){
+                var foot=Post(j);
+                Disk(foot-U*.012f,foot+U*.039f,.235f,0x353637,12,.92f);
+                for(int k=0;k<4;k++){
+                    float theta=(k+.5f)*1.57079633f;
+                    var h=foot+V(.183f*Mathf.Cos(theta),.034f,.183f*Mathf.Sin(theta));
+                    Disk(h,h+U*.021f,.021f,0x93836b,6);
+                }
+                Fairlead(j);
+            }
+            var tail=V(-8.519f,-5.64f,-53.583f);
+            Disk(tail-U*.012f,tail+U*.861f,.0385f,0x79675a);
+            Disk(tail-U*.011f,tail+U*.062f,.074f,Gunmetal);
+            Disk(tail+U*.835f,tail+U*.872f,.046f,0xa28c77);
             for(int j=0;j<9;j++){
-                var p=Vector3.Lerp(a,b,(j+1)*.104f);
-                var rubber=p+inshore*1.328f-Vector3.up*.65f;
+                float x=-3.24f-j*1.347f;
+                var lip=Lip(x);
+                var rubber=lip+inshore*.253f-U*.653f;
+                // Put the hanger over the coping. A short fork wraps the tyre
+                // outside the stone instead of being hidden within the sea wall.
+                var bracket=lip-inshore*.085f;
+                Disk(bracket-U*.012f,bracket+U*.026f,.072f,Gunmetal);
+                var elbow=lip+inshore*.251f+U*.036f;
+                Disk(bracket+U*.017f,elbow,.024f,0x646460,6);
+                Rod(elbow,rubber+U*.335f,.022f,0xa98b64);
+                var joint=rubber+U*.315f;
+                Rod(joint+U*.041f,joint-U*.023f,.036f,Gunmetal,6);
+                foreach(int sign in new[]{-1,1}){
+                    var top=rubber+V(sign*.106f,.23f,.083f);
+                    var throat=rubber+V(sign*.054f,.108f,.08f);
+                    Cable(new[]{joint,top,throat,throat-Vector3.forward*.148f,joint-Vector3.forward*.047f},.0145f,Flax);
+                }
                 Fender(rubber,.264f,0x26272a);
-                Rod(p+inshore*.88f+Vector3.up*.016f,rubber+Vector3.up*.19f,.019f,0x7a6454);
-                for(int i=0;i<3;i++){
-                    var x=p+dir*(i*.423f)+inshore*1.158f;
-                    Rod(x-Vector3.up*.10f,x+dir*.398f-Vector3.up*.10f,.071f,(j*3+i)%2==0?0xd5a448:0x383836,4);
+                for(int i=-1;i<=1;i++){
+                    var x1=lip+dir*(i*.428f)+inshore*.017f;
+                    Disk(x1-dir*.196f-U*.122f,x1+dir*.196f-U*.122f,.046f,(j*3+i)%2==0?0xb58232:0x393735,4);
                 }
             }
             // Narrow hoops and a louvered service door break up the tall painted tower.
@@ -167,10 +351,28 @@ namespace JejuCozyLoft.Editor
                     Rod(center+D(i*Mathf.PI/12f),center+D((i+1)*Mathf.PI/12f),.023f,0x745950,4);
                 }
             }
-            Box(center+V(.13f,.68f,1.418f),.84f,1.49f,.077f,0x576765);
-            Box(center+V(.13f,.68f,1.468f),.716f,1.379f,.052f,0x23434a);
-            for(int i=0;i<6;i++)Box(center+V(.13f,.91f+.044f*i,1.504f),.435f,.018f,.03f,0x7f9f9e);
-            Box(center+V(.13f,1.5f,1.501f),1.01f,.07f,.42f,0x526260);
+            // The service door faces the walk and sits in a return against the
+            // cylindrical apron, clear of the access ladder on its seaward side.
+            var seat=V(-15.587f,-5.64f,-53.297f);
+            Box(seat+V(-.136f,.712f,0),.927f,1.471f,.933f,0x66736f);
+            Box(seat+V(.341f,.714f,0),.084f,1.459f,.913f,0x495d5e);
+            Box(seat+V(.397f,.704f,0),.052f,1.356f,.797f,0x204751);
+            Box(seat+V(.403f,.041f,0),.196f,.087f,.916f,0x69716f);
+            for(int k=0;k<6;k++)Box(seat+V(.43f,1.011f+k*.045f,0),.034f,.019f,.444f,0x8a9d97);
+            foreach(int s in new[]{0,1}){
+                Box(seat+V(.439f,.315f+.782f*s,-.373f),.041f,.087f,.077f,Gunmetal);
+                var pin=seat+V(.421f,.684f+s*.11f,.292f);
+                Rod(pin,pin+Vector3.right*.061f,.012f,Steel);
+            }
+            Rod(seat+V(.481f,.679f,.292f),seat+V(.481f,.801f,.292f),.013f,Steel);
+            Box(seat+V(-.016f,1.467f,0),1.16f,.077f,1.029f,0x435959);
+            Box(seat+V(.402f,1.395f,0),.134f,.058f,.211f,0xf7c996,.88f,2);
+            foreach(int sign in new[]{-1,1}){
+                Box(seat+V(-.077f,1.318f,.468f*sign),.59f,.058f,.032f,0x394849);
+                Box(seat+V(.282f,.733f,.469f*sign),.052f,1.45f,.053f,0x405354);
+                for(int k=0;k<5;k++)
+                    Box(seat+V(-.067f,.869f+k*.071f,.477f*sign),.321f,.034f,.061f,0x495954,.8f);
+            }
         }
         public void Make(){
             var wx=Object.FindObjectOfType<JejuTimeWeatherController>();
@@ -183,8 +385,15 @@ namespace JejuCozyLoft.Editor
             }
             var light=T("Vista_Kit_FishingLampWarm").GetComponent<MeshRenderer>();
             light.enabled=false;Record(light);
-            var moorings=new[]{V(-7.5f,-6.8f,-49),V(-11.2f,-6.8f,-50.4f),V(-14.2f,-6.8f,-48.2f)};
-            var bearings=new[]{8f,12f,22f};
+            var material=IslandDrive.Save(new Material(Shader.Find("Jeju/Harbour craft")){name="Small craft enamel"},F+"Small craft enamel.mat");
+            var craft=IslandDrive.Model("Fishing cove skiffs",root,Assemble(),material);
+            craft.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+            wx.outdoorWeatherMaterials=wx.outdoorWeatherMaterials.Append(material).Distinct().ToArray();
+            wx.villageSurfaces=wx.villageSurfaces.Append(material).Distinct().ToArray();Sync(wx);
+        }
+        public Mesh Assemble(){
+            var moorings=new[]{V(-6.813f,-6.8f,-50.06f),V(-11.245f,-6.8f,-50.64f),V(-14.587f,-6.8f,-49.71f)};
+            var bearings=new[]{9.7f,8.6f,87f};
             afloat=1;
             for(int j=0;j<3;j++){
                 origin=moorings[j];
@@ -195,14 +404,10 @@ namespace JejuCozyLoft.Editor
             var mesh=new Mesh{name="Samyang inshore boats"};
             mesh.SetVertices(vertices);mesh.SetUVs(0,anchors);mesh.SetUVs(1,types);mesh.SetColors(colors);mesh.SetTriangles(indices,0);
             mesh.RecalculateBounds();var b=mesh.bounds;b.Expand(Vector3.one*.75f);mesh.bounds=b;
-            var material=IslandDrive.Save(new Material(Shader.Find("Jeju/Harbour craft")){name="Small craft enamel"},F+"Small craft enamel.mat");
-            var craft=IslandDrive.Model("Fishing cove skiffs",root,IslandDrive.Save(mesh,F+"Samyang inshore boats.asset"),material);
-            craft.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
-            wx.outdoorWeatherMaterials=wx.outdoorWeatherMaterials.Append(material).Distinct().ToArray();
-            wx.villageSurfaces=wx.villageSurfaces.Append(material).Distinct().ToArray();Sync(wx);
+            if(vertices.Count>64000)throw new System.Exception("Skiff vertex budget");
             Debug.Log("FLEET "+indices.Count/3+" triangles in a shared draw");
+            return IslandDrive.Save(mesh,F+"Samyang inshore boats.asset");
         }
     }
  }
 }
-

@@ -65,16 +65,39 @@ Shader "Jeju/Basalt headland" {
      trees*=.70+.34*strata+.19*shoots.g;
      half growth=smoothstep(2.0,5.4,h+1.95*(mass-.41))*smoothstep(.09,.72,up+mass*.24);
      growth=lerp(growth,smoothstep(.47,.99,i.rock.b)*smoothstep(1.6,4.5,h)*mass*.58,_Cliff);
-     if(_Cliff>.5&&p.z>-52&&abs(p.x)<43){
-        float2 surface=p.xz*.49+float2(.07,.22)*p.y;
-        half fine=tex2D(_Basalt,surface).g;
-        half uneven=tex2D(_Basalt,surface*2.03).g;
-        half chipped=smoothstep(.055,.18,uneven);
-        half3 stone=half3(.072,.069,.062)*(.28+1.47*fine+.75*uneven)*(.75+.37*chipped);
-        float crack=1-smoothstep(.02,.13,abs(fine-.125));
-        stone*=.98-.24*crack;
-        lava=stone*lerp(half3(.27,.42,.39),half3(.86,.83,.8),smoothstep(.08,1.28,h+uneven*.5));
-        lava*=.73+.47*i.rock.r;
+     // In the splash zone project along the three rock faces. Projecting
+     // the cap alone would drag the same cobbles down every vertical seam.
+     float nearStone=_Cliff*(1.0-smoothstep(32.0,64.0,length(p-_WorldSpaceCameraPos)));
+     float3 dpdx=ddx(p);
+     float3 dpdy=ddy(p);
+     UNITY_BRANCH if(nearStone>.001){
+        half3 weight=abs(n);
+        weight*=weight;weight*=weight;
+        weight/=max(.001,weight.x+weight.y+weight.z);
+        float3 q3=p*.463;
+        float3 du=dpdx*.463,dv=dpdy*.463;
+        half3 pore=half3(
+           tex2Dgrad(_Basalt,q3.zy+.317,du.zy,dv.zy).g,
+           tex2Dgrad(_Basalt,q3.xz,du.xz,dv.xz).g,
+           tex2Dgrad(_Basalt,q3.xy+.491,du.xy,dv.xy).g);
+        half fine=dot(pore,weight);
+        // Oblique finer grain breaks up repeating cells, then softens with distance.
+        float3 r=float3(.72,-.19,-.68),s=float3(.46,.86,.29);
+        float2 roughUV=float2(dot(p,r),dot(p,s))*1.31;
+        half uneven=tex2Dgrad(_Basalt,roughUV,float2(dot(dpdx,r),dot(dpdx,s))*1.31,
+                                             float2(dot(dpdy,r),dot(dpdy,s))*1.31).g;
+        float average=lerp(fine,uneven,.32);
+        half flake=smoothstep(.048,.198,average);
+        half3 stone=lerp(half3(.029,.033,.037),half3(.093,.089,.081),flake);
+        stone*=.66+1.17*average+.41*rockBase;
+        half cracks=1-smoothstep(.026,.126,abs(fine-.101));
+        stone*=.98-.18*cracks;
+        half tide=smoothstep(.16,1.12,h+.48*(fine-.2)+.24*(rockBase-.15));
+        half patina=smoothstep(.292,.41,uneven+.44*rockBase)*saturate(1-abs(h-.63)*2.35);
+        stone=lerp(stone,half3(.047,.058,.032),.53*patina);
+        stone*=lerp(half3(.29,.43,.45),half3(.89,.87,.85),tide);
+        stone*=(.73+.47*i.rock.r)*(1-.24*_Wetness);
+        lava=lerp(lava,stone,nearStone);
      }
      half3 base=lerp(lava,trees,growth);
      base=lerp(base,half3(.53,.62,.70),smoothstep(.24,.97,_SnowAmount+.24*(strata-.5))*up*up*smoothstep(.75,2.8,h));
@@ -90,4 +113,3 @@ Shader "Jeju/Basalt headland" {
   }
  }
 }
-
