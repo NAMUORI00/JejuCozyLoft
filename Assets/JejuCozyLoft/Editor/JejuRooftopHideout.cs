@@ -198,7 +198,7 @@ namespace JejuCozyLoft.Editor
             // Do not offer a secondary interaction prompt from the boundary volume.
             UdonSharpEditorUtility.GetBackingUdonBehaviour(guard).DisableInteractive=true;Record(UdonSharpEditorUtility.GetBackingUdonBehaviour(guard));
             var settings=(RectTransform)T("Spawn_ControlPanel_Canvas");
-            foreach(var n in new[]{"Btn_SetBrightnessDark","Btn_SetBrightnessComfort","Btn_SetBrightnessBright","Btn_ToggleInteriorLamps","Btn_CycleAudioLevel"}){
+            foreach(var n in new[]{"Btn_SetBrightnessDark","Btn_SetBrightnessComfort","Btn_SetBrightnessBright","Btn_ToggleInteriorLamps","Btn_ShowRoomLights","Btn_CycleAudioLevel"}){
                 var part=settings.Find(n);if(part)Object.DestroyImmediate(part.gameObject);
             }
             comfort.lampsButtonLabel=null;comfort.audioButtonLabel=null;

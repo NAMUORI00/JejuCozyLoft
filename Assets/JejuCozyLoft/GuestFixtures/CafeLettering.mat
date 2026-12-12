@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Exterior: 4
     - _Night: 0.34769052
     - _Shade: 0.74
     m_Colors:

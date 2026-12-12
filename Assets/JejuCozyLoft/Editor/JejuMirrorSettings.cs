@@ -52,7 +52,7 @@ namespace JejuCozyLoft.Editor
                 changed = true;
             }
             var vanity = T("VanityMirrorPanel");
-            Align(vanity, vanity.position, V(-4.80f, .984f, .543f));
+            if (!root.Find("FullLengthMenuRail")) Align(vanity, vanity.position, V(-4.80f, .984f, .543f));
 
             // Face the north-window controls into the room, on a short arm fixed to the corner reveal.
             var north = (RectTransform)T("RidgeCurtainMirrorSettings");

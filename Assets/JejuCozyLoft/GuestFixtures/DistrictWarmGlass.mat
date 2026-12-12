@@ -65,6 +65,7 @@ Material:
     - _Cutoff: 0.5
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
+    - _Exterior: 3
     - _GlossMapScale: 1
     - _Glossiness: 0.48
     - _GlossyReflections: 1

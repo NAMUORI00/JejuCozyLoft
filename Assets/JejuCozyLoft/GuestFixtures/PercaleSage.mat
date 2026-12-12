@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: PercaleSage
-  m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+  m_Shader: {fileID: 4800000, guid: 992d59d84e49e2041a7d2b049145b317, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
@@ -26,6 +26,10 @@ Material:
     m_TexEnvs:
     - _BumpMap:
         m_Texture: {fileID: 2800000, guid: e5e953ac3a0fb68428b21c68906d2460, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ContactField:
+        m_Texture: {fileID: 11700000, guid: d8a7e0e69a2dd634c952427daad869e5, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -60,6 +64,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _TouchMap:
+        m_Texture: {fileID: 2800000, guid: 3528234001dfd024fb65e0816e0ad280, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _BumpScale: 0.21
@@ -69,6 +77,7 @@ Material:
     - _GlossMapScale: 1
     - _Glossiness: 0.16
     - _GlossyReflections: 1
+    - _LipHeight: 0
     - _Metallic: 0
     - _Mode: 0
     - _OcclusionStrength: 1
@@ -79,6 +88,10 @@ Material:
     - _UVSec: 0
     - _ZWrite: 1
     m_Colors:
+    - _Balance: {r: 1.06, g: 1.15, b: 1.2, a: 0.09}
     - _Color: {r: 0.65721655, g: 0.6030714, b: 0.496008, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _Finish: {r: 0.06, g: 0.34, b: 0, a: 0}
+    - _LipBounds: {r: 0, g: 0, b: 0, a: 0}
+    - _Settings: {r: 0.67, g: 1.24, b: 0.21, a: 0.23}
   m_BuildTextureStacks: []

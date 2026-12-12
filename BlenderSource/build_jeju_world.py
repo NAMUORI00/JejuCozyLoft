@@ -22,7 +22,7 @@ RAW_MODEL_DIR = os.path.join(PROJ_ROOT, "BlenderSource", "RawModels")
 MANIFEST_PATH = os.path.join(PROJ_ROOT, "BlenderSource", "cc0_material_manifest.json")
 MODEL_DIR = os.path.join(PROJ_ROOT, "Assets", "JejuCozyLoft", "Models")
 BLEND_PATH = os.path.join(PROJ_ROOT, "BlenderSource", "JejuCozyLoft.blend")
-ARTIFACT_DIR = r"C:\Users\yskim\.gemini\antigravity\brain\adad649f-dfca-4039-b7c5-b2b9fe672d6b"
+ARTIFACT_DIR = os.path.join(PROJ_ROOT, "Builds", "Previews")
 
 CC0_MANIFEST: dict[str, dict] = {}
 _CC0_MESH_CACHE: dict[tuple[str, int], tuple[bpy.types.Mesh, float]] = {}
@@ -5716,6 +5716,7 @@ def setup_eevee_lighting_and_render(col_arch) -> None:
         co.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
         link_to_collection(co, col_cam)
         scene.camera = co
+        os.makedirs(ARTIFACT_DIR, exist_ok=True)
         scene.render.filepath = os.path.join(ARTIFACT_DIR, out_file)
         bpy.ops.render.render(write_still=True)
         print(f"[Render] Saved {out_file}")

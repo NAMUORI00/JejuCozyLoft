@@ -23,7 +23,7 @@ namespace JejuCozyLoft.Editor
     {
         private const string BasePath = "Assets/JejuCozyLoft";
         private const string ManifestPath = "BlenderSource/cc0_material_manifest.json";
-        private const string ArtifactDir = @"C:\Users\yskim\.gemini\antigravity\brain\adad649f-dfca-4039-b7c5-b2b9fe672d6b";
+        private static readonly string ArtifactDir = Path.Combine(Application.dataPath, "..", "Builds", "Previews");
         private const string ScenePath = BasePath + "/Scenes/JejuCozyLoft.unity";
 
         // Unity Standard blend modes used by MakePBR (mirrors Standard shader _Mode 0..3)
@@ -2431,10 +2431,10 @@ namespace JejuCozyLoft.Editor
             MakeUdonButton(canvasObj.transform, font, "어둡게", new Vector2(-215f, -48f), new Vector2(160f, 58f), new Color(0.24f, 0.22f, 0.21f), comfortCtrl, "SetBrightnessDark", pillSprite);
             MakeUdonButton(canvasObj.transform, font, "기본", new Vector2(-30f, -48f), new Vector2(180f, 58f), new Color(0.27f, 0.42f, 0.33f), comfortCtrl, "SetBrightnessComfort", pillSprite);
             MakeUdonButton(canvasObj.transform, font, "밝게", new Vector2(155f, -48f), new Vector2(155f, 58f), new Color(0.47f, 0.39f, 0.24f), comfortCtrl, "SetBrightnessBright", pillSprite);
-            highSpecBtnTxt = MakeUdonButton(canvasObj.transform, font, "필터: 필름", new Vector2(390f, -48f), new Vector2(265f, 58f), new Color(0.38f, 0.28f, 0.40f), comfortCtrl, "CycleFilterMode", pillSprite);
+            highSpecBtnTxt = MakeUdonButton(canvasObj.transform, font, "낮밤 자동 조명  켜짐", new Vector2(390f, -48f), new Vector2(265f, 58f), new Color(0.38f, 0.28f, 0.40f), comfortCtrl, "ToggleAutomaticLighting", pillSprite);
 
             MakeLabel(canvasObj.transform, font, "Sec3", "공간", new Vector2(-415f, -152f), new Vector2(180f, 44f), 22, FontStyle.Bold, sectionInk);
-            lampsBtnTxt = MakeUdonButton(canvasObj.transform, font, "조명: ON", new Vector2(-190f, -152f), new Vector2(205f, 58f), new Color(0.48f, 0.37f, 0.22f), comfortCtrl, "ToggleInteriorLamps", pillSprite);
+            lampsBtnTxt = MakeUdonButton(canvasObj.transform, font, "조명: ON", new Vector2(-190f, -152f), new Vector2(205f, 58f), new Color(0.48f, 0.37f, 0.22f), comfortCtrl, "ShowRoomLights", pillSprite);
             audioBtnTxt = MakeUdonButton(canvasObj.transform, font, "사운드: 보통", new Vector2(35f, -152f), new Vector2(210f, 58f), new Color(0.23f, 0.37f, 0.38f), comfortCtrl, "CycleAudioLevel", pillSprite);
             MakeUdonButton(canvasObj.transform, font, "소품 정리", new Vector2(445f, -152f), new Vector2(150f, 58f), new Color(0.43f, 0.28f, 0.26f), respawnCtrl, "ResetPickups", pillSprite);
         }

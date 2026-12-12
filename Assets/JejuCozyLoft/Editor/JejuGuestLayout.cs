@@ -69,6 +69,9 @@ public static partial class JejuGuestLayout
         changed |= FitEntryUmbrellas();
         changed |= FitBagCat();
         changed |= BindWorldPalette();
+        changed |= FinishCozyViews();
+        changed |= FitLocalLighting();
+        changed |= FitShoreLife();
         changed |= FitFixtureNetworkIds();
         return changed;
     }

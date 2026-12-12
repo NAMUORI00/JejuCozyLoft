@@ -7,8 +7,7 @@ using UnityEngine.UI;
 namespace JejuCozyLoft
 {
     /// <summary>
-    /// Controls Eye-Comfort brightness, 4-mode Post-Processing color filters (OFF / Film / Dreamy / BlueHour),
-    /// interior lighting, ambient audio mixer.
+    /// Local brightness, fixed Film palette, individual lighting and audio.
     /// </summary>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class JejuComfortPanelController : UdonSharpBehaviour
@@ -31,7 +30,7 @@ namespace JejuCozyLoft
         public GameObject defaultGrade;
         public Material[] gradedWorldMaterials;
         public Color[] worldBaseColors;
-        private int appliedGrade = -1;
+        private bool paletteApplied;
         private bool effectsOn = true, musicOn = true;
         private bool movieLoaded;
         private bool loadingVideo;
@@ -94,9 +93,12 @@ namespace JejuCozyLoft
         public Text lampsButtonLabel;
         public Text audioButtonLabel;
 
-        // 0 = OFF, 1 = 필름, 2 = 몽환, 3 = 블루아워
-        private int _filterMode = 1;
-        private bool _lampsEnabled = true;
+        [Header("Personal light controls on both floors")]
+        public GameObject[] lightingPages;
+        public Text[] lightReadouts, automaticReadouts;
+        public Image[] lightTiles;
+        public string[] fixtureNames;
+
         private float _brightness = 0.85f;
         private int _audioPreset = 1; // 0 = Mute, 1 = Soft (Default), 2 = Full
 
@@ -151,22 +153,69 @@ namespace JejuCozyLoft
             ApplyAll();
         }
 
-        public void CycleFilterMode()
+        public void ToggleAutomaticLighting()
         {
-            _filterMode = (_filterMode + 1) % 4;
-            ApplyAll();
+            if (timeWeatherController == null) return;
+            timeWeatherController.SetAutomaticLighting(!timeWeatherController.automaticLighting);
+            ShowLightStates();
         }
 
-        public void ToggleHighSpec()
+        public void ShowRoomLights()
         {
-            CycleFilterMode();
+            ShowLightStates();
+            SetLightingPage(true);
         }
 
-        public void ToggleInteriorLamps()
+        public void CloseRoomLights() { SetLightingPage(false); }
+
+        private void SetLightingPage(bool visible)
         {
-            _lampsEnabled = !_lampsEnabled;
-            ApplyAll();
+            if (lightingPages == null) return;
+            for (int i = 0; i < lightingPages.Length; i++)
+                if (lightingPages[i] != null) lightingPages[i].SetActive(visible);
         }
+
+        private void ShowLightStates()
+        {
+            if (timeWeatherController == null) return;
+            bool follow = timeWeatherController.automaticLighting;
+            if (automaticReadouts != null)
+                for (int i = 0; i < automaticReadouts.Length; i++)
+                    automaticReadouts[i].text = follow ? "낮밤 자동 조명  켜짐" : "낮밤 자동 조명  꺼짐";
+            if (fixtureNames == null || fixtureNames.Length == 0 || lightReadouts == null) return;
+            for (int i = 0; i < lightReadouts.Length; i++)
+            {
+                int slot = i % fixtureNames.Length;
+                bool lit = timeWeatherController.IsFixtureOn(slot);
+                lightReadouts[i].text = fixtureNames[slot] + (lit ? "   켜짐" : "   꺼짐");
+                lightTiles[i].color = lit ? new Color(.29f,.36f,.31f) : new Color(.18f,.19f,.20f);
+            }
+        }
+
+        private void SwitchFixture(int index)
+        {
+            if (timeWeatherController == null) return;
+            timeWeatherController.ToggleFixture(index);
+            ShowLightStates();
+        }
+
+        // World-space UI sends parameterless Udon events.
+        public void SwitchLamp0() { SwitchFixture(0); }
+        public void SwitchLamp1() { SwitchFixture(1); }
+        public void SwitchLamp2() { SwitchFixture(2); }
+        public void SwitchLamp3() { SwitchFixture(3); }
+        public void SwitchLamp4() { SwitchFixture(4); }
+        public void SwitchLamp5() { SwitchFixture(5); }
+        public void SwitchLamp6() { SwitchFixture(6); }
+        public void SwitchLamp7() { SwitchFixture(7); }
+        public void SwitchLamp8() { SwitchFixture(8); }
+        public void SwitchLamp9() { SwitchFixture(9); }
+        public void SwitchLamp10() { SwitchFixture(10); }
+        public void SwitchLamp11() { SwitchFixture(11); }
+        public void SwitchLamp12() { SwitchFixture(12); }
+        public void SwitchLamp13() { SwitchFixture(13); }
+        public void SwitchLamp14() { SwitchFixture(14); }
+        public void SwitchLamp15() { SwitchFixture(15); }
 
         public void CycleAudioLevel()
         {
@@ -179,7 +228,6 @@ namespace JejuCozyLoft
             if (timeWeatherController != null)
             {
                 timeWeatherController.SetBrightnessMultiplier(_brightness);
-                timeWeatherController.SetInteriorLampsEnabled(_lampsEnabled);
             }
 
             ApplyWorldPalette();
@@ -208,17 +256,7 @@ namespace JejuCozyLoft
             if (bgmSource != null) bgmSource.volume = bgmVol;
             if (timeWeatherController != null) timeWeatherController.SetAmbientScales(rainScale, natureScale);
 
-            string filterName = "OFF";
-            if (_filterMode == 1) filterName = "필름";
-            else if (_filterMode == 2) filterName = "몽환";
-            else if (_filterMode == 3) filterName = "블루아워";
-
-            if (highSpecButtonLabel != null)
-                highSpecButtonLabel.text = "필터: " + filterName;
-
-            if (lampsButtonLabel != null)
-                lampsButtonLabel.text = _lampsEnabled ? "조명: ON" : "조명: OFF";
-
+            ShowLightStates();
 
             if (audioButtonLabel != null)
                 audioButtonLabel.text = audioStr;
@@ -227,20 +265,15 @@ namespace JejuCozyLoft
         }
         private void ApplyWorldPalette()
         {
-            if (appliedGrade == _filterMode || gradedWorldMaterials == null || worldBaseColors == null) return;
-            appliedGrade = _filterMode;
+            if (paletteApplied || gradedWorldMaterials == null || worldBaseColors == null) return;
+            paletteApplied = true;
             for (int i = 0; i < gradedWorldMaterials.Length; i++)
             {
                 Material mat = gradedWorldMaterials[i];
                 if (mat == null) continue;
                 Color c = worldBaseColors[i];
-                float l = c.grayscale;
-                if (_filterMode == 1)
-                    c = new Color(Mathf.Lerp(l,c.r,1.09f)*1.045f, Mathf.Lerp(l,c.g,1.09f)*.99f, Mathf.Lerp(l,c.b,1.09f)*.935f, c.a);
-                else if (_filterMode == 2)
-                    c = new Color(Mathf.Lerp(l,c.r,.80f)*1.07f, Mathf.Lerp(l,c.g,.80f)*1.025f, Mathf.Lerp(l,c.b,.80f)*1.09f, c.a);
-                else if (_filterMode == 3)
-                    c = new Color(c.r*.81f,c.g*.94f,c.b*1.12f,c.a);
+                // Original Film uses Mathf.Lerp at 1.09, clamped to 1 in Unity.
+                c = new Color(c.r * 1.045f, c.g * .99f, c.b * .935f, c.a);
                 mat.SetColor("_Color", c);
             }
         }
@@ -248,9 +281,8 @@ namespace JejuCozyLoft
         private void UpdateComfortText()
         {
             if (comfortStatusLabel == null) return;
-            string filter = _filterMode == 1 ? "필름" : (_filterMode == 2 ? "몽환" : (_filterMode == 3 ? "블루아워" : "OFF"));
             string label = Mathf.Abs(_brightness-.85f)<.009f ? "기본" : (_brightness<=.31f ? "수면" : (_brightness>=1.24f ? "밝음" : Mathf.RoundToInt(_brightness/.85f*100f)+"%"));
-            comfortStatusLabel.text = "밝기: "+label+"  |  필터: "+filter;
+            comfortStatusLabel.text = "밝기  "+label+"     ·     필름 고정";
         }
     }
 }

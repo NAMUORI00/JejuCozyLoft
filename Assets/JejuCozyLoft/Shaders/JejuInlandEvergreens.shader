@@ -2,6 +2,7 @@ Shader "Jeju/InlandEvergreens"
 {
     Properties
     {
+        _Seasons ("Spring summer autumn winter",Vector)=(0,1,0,0)
         _MainTex ("Evergreen cutouts", 2D) = "white" {}
         _SkyTint ("Horizon", Color) = (.55,.66,.8,1)
         _RainIntensity ("Rain", Range(0,1)) = 0
@@ -23,28 +24,71 @@ Shader "Jeju/InlandEvergreens"
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
             sampler2D _MainTex;
-            half4 _SkyTint;
+            half4 _SkyTint,_Seasons;
             half _Wetness, _SnowAmount;
-            struct Vertex { float4 vertex:POSITION; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float inland:TEXCOORD2; UNITY_FOG_COORDS(1) UNITY_VERTEX_OUTPUT_STEREO };
+            struct Vertex { float4 vertex:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD2; half3 petal:COLOR; UNITY_FOG_COORDS(1) UNITY_VERTEX_OUTPUT_STEREO };
             Varyings vert(Vertex v)
             {
                 Varyings o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.uv; o.inland=mul(unity_ObjectToWorld,v.vertex).z; UNITY_TRANSFER_FOG(o,o.pos); return o;
+                o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
+                o.petal=v.color.rgb;
+                if (v.uv.x>1.5) {
+                    float bend=sin(dot(o.world.xz,float2(.71,.39))+_Time.y*1.9);
+                    v.vertex.xz+=float2(.010,.005)*bend*v.uv.y;
+                }
+                o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.uv; UNITY_TRANSFER_FOG(o,o.pos); return o;
             }
             fixed4 frag(Varyings i):SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                half4 tex=tex2D(_MainTex,i.uv); clip(tex.a-.42);
+
                 half light=max(dot(_SkyTint.rgb,half3(.21,.72,.07)),.64*dot(_LightColor0.rgb,half3(.21,.72,.07)));
                 half day=smoothstep(.035,.64,light);
                 half3 ambient=lerp(half3(.13,.17,.22),half3(1.08,1.10,1.04),day);
+                if(i.uv.x>1.5) {
+                    // Opaque folded leaves and flowers, sharing the same seasonal lighting as the hedges.
+                    half nearPlant=1-smoothstep(2.5,10.0,length(UnityWorldSpaceViewDir(i.world)));
+                    half isPetal=step(2.9,i.uv.x);
+                    half ridge=1-smoothstep(.01,.16,i.uv.x-2);
+                    half cup=smoothstep(.10,.54,i.uv.x-3)*(1-smoothstep(.63,1,i.uv.x-3));
+                    half3 border=i.petal*ambient*(1-.24*_Wetness);
+                    border*=lerp(.92+.12*ridge*nearPlant,.88+.18*cup*nearPlant,isPetal);
+                    border=lerp(border,ambient*half3(.17,.235,.14),(.24-.14*isPetal)*(1-nearPlant));
+                    border=lerp(border,half3(.69,.78,.84)*ambient,saturate(_SnowAmount*1.45)*smoothstep(.26,.83,i.uv.y));
+                    UNITY_APPLY_FOG(i.fogCoord,border);
+                    return half4(border,1);
+                }
+                half4 tex=tex2D(_MainTex,i.uv); clip(tex.a-.42);
                 half surface=saturate(dot(tex.rgb,half3(.22,.66,.12))*2.8);
                 half3 leaf=lerp(tex.rgb*(1-.13*_Wetness),lerp(tex.rgb,half3(.72,.78,.82),surface),_SnowAmount*.57);
                 // Distant crowns pick up the same ambient green and air light as the slope below them.
-                half distanceBlend=smoothstep(48,85,i.inland);
+                float district=smoothstep(.24,.78,.5+.24*sin(i.world.x*.217+i.world.z*.12)+.26*cos(i.world.z*.34-i.world.x*.082));
+                float deciduous=smoothstep(.48,.52,i.uv.x)*district;
+                float tip=smoothstep(.22,.72,i.uv.y);
+                float evergreen=1-deciduous;
+                leaf*=lerp(half3(1,1,1),half3(.73,.92,.97),evergreen*.75);
+                float island=1-smoothstep(-61,-27,i.world.z);
+                float windbreak=.5+.5*sin(i.world.x*.62+i.world.z*.31);
+                leaf*=lerp(half3(1,1,1),half3(.47,.64,.61)+.19*windbreak,island);
+                float seasonal=deciduous*tip*(1-_SnowAmount);
+                float glow=dot(leaf,half3(.25,.67,.08));
+                leaf=lerp(leaf,half3(.69,.80,.32)*(.18+glow),seasonal*_Seasons.x*.66);
+                leaf=lerp(leaf,lerp(half3(.54,.123,.036),half3(.87,.49,.08),district)*(.26+glow),seasonal*_Seasons.z*.91);
+                leaf=lerp(leaf,half3(.89,.558,.49)*(.20+glow),seasonal*_Seasons.x*island*smoothstep(.68,.97,windbreak)*.77);
+                leaf*=1-.42*deciduous*_Seasons.w;
+                half distanceBlend=smoothstep(48,85,i.world.z);
                 half3 farLeaf=(half3(.078,.123,.085)+leaf*.56)*ambient;
-                half3 rgb=lerp(leaf*ambient,farLeaf,distanceBlend); UNITY_APPLY_FOG(i.fogCoord,rgb); return half4(rgb,1);
+                half3 rgb=lerp(leaf*ambient,farLeaf,distanceBlend);
+                // Broad patches vary across the intersecting cards. Shade the roots,
+                // leaving sunlit crowns and progressively cooler distant foliage.
+                float patch=.5+.5*sin(dot(i.world.xz,float2(.36,.49))+i.world.y*.54);
+                half crown=smoothstep(.14,.86,i.uv.y);
+                rgb*=lerp(half3(.44,.62,.61),half3(.97,1.07,.90),crown)*lerp(.83,1.12,patch);
+                rgb+=day*crown*patch*half3(.032,.023,.008)*(1-_SnowAmount);
+                half depth=smoothstep(13,92,length(i.world.xz))*day;
+                rgb=lerp(rgb,_SkyTint.rgb*half3(.55,.69,.79),depth*(.23+.15*_Wetness));
+                UNITY_APPLY_FOG(i.fogCoord,rgb); return half4(rgb,1);
             }
             ENDCG
         }

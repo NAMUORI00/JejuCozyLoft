@@ -204,7 +204,9 @@ Shader "JejuCozyLoft/JejuFoliageWind"
         alb = lerp(alb, float3(0.46, 0.28, 0.12), saturate(_AutumnTint) * 0.55);
         float wet = saturate(_Wetness);
         alb = pow(max(alb, float3(0.0001, 0.0001, 0.0001)), 1.0 + wet * 0.55) * lerp(1.0, 0.74, wet);
-        float smooth = lerp(_Smoothness, 0.78, wet * 0.85);
+        float treeDistance = smoothstep(6.0,29.0,length(UnityWorldSpaceViewDir(worldPos)));
+        float smooth = lerp(_Smoothness,0.65,wet*.78)*(1-.27*treeDistance);
+        alb *= lerp(float3(.96,1.03,.90),float3(.74,.88,.86),treeDistance);
 
         float clump = JejuHash21(floor(worldPos.xz * 3.1));
         float upFacing = saturate(N.y * 0.5 + 0.5);
@@ -355,7 +357,10 @@ Shader "JejuCozyLoft/JejuFoliageWind"
                 float3 env = DecodeHDR(envRaw, unity_SpecCube0_HDR);
                 float nv = saturate(dot(s.N, V));
                 float fres = (_Specular + (1.0 - _Specular) * JejuPow5(1.0 - nv)) * s.smooth * s.smooth;
-                col += env * fres * ao * lerp(.13,1,skyLevel);
+                col += env * fres * ao * lerp(.13,.78,skyLevel);
+                // Low-frequency shade across a crown without new alpha-tested cards.
+                float canopy=.5+.5*sin(worldPos.x*1.31+worldPos.z*1.72+sin(worldPos.y*2.25));
+                col *= lerp(.82,1.04,canopy)*lerp(.86,1.0,saturate(worldPos.y*.29+.27));
 
                 col = min(col, float3(1.25, 1.25, 1.25)); // VR comfort: no harsh blown highlights on thin cards
                 fixed4 c = fixed4(col, 1.0);

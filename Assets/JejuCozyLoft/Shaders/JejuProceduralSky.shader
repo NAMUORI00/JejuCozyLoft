@@ -34,6 +34,8 @@ Shader "Custom/JejuProceduralSky"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
+            #pragma multi_compile_instancing
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
@@ -127,6 +129,7 @@ Shader "Custom/JejuProceduralSky"
 
             fixed4 frag(v2f i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 d = normalize(i.dir);
                 float y = d.y;
 
@@ -141,24 +144,42 @@ Shader "Custom/JejuProceduralSky"
 
                 float3 sdir = normalize(_SunDir.xyz);
                 float sunDot = max(dot(d, sdir), 0.0);
-                float mieHalo = pow(sunDot, 16.0) * 0.42 + pow(sunDot, 5.0) * 0.14;
+                float noon = smoothstep(.13,.68,sdir.y)*(1-saturate(_SunsetWeight+_NightWeight))*(1-_OvercastWeight);
+                float mieHalo = (pow(sunDot, 16.0) * .42 + pow(sunDot, 5.0) * .14)*(1-.25*noon);
                 daySky += _SunColor.rgb * mieHalo * smoothstep(-0.10, 0.12, y);
 
+                float cloudMass = .42;
+                float silverEdge = 0;
+                float highCloud = 0;
                 // 2. Animated 4-Octave FBM Cumulus + High Cirrus Clouds (Sunlit Rim + Shaded Base)
                 if (y > 0.005 && _CloudCoverage > 0.01)
                 {
                     float2 cuv = d.xz / (y + 0.19);
-                    float cumulus = fbm4(cuv * 0.62 + _CloudFlow.xy);
-                    float cirrus = fbm4(float2(cuv.x * 1.45, cuv.y * 0.42) - _CloudFlow.zw);
-                    float rimSample = fbm4(cuv * 0.62 + sdir.xz * 0.14 + _CloudFlow.xy);
+                    // Stretch the upper sheet across the lower deck. Reuse the upper
+                    // noise to erode the lower edges instead of adding another FBM.
+                    float cirrus = fbm4(float2(cuv.x*2.9,cuv.y*1.18)-_CloudFlow.zw);
+                    float2 baseUV = cuv*.87 + _CloudFlow.xy + (cirrus-.45)*float2(.38,.21);
+                    float cumulus = fbm4(baseUV);
+                    float rimSample = fbm4(baseUV + sdir.xz*.105);
+                    float fine = vnoise(cuv*float2(12.7,17.3) + _CloudFlow.xy*14.6);
+                    cumulus += (fine-.5)*.066 + (cirrus-.46)*.14;
+                    cloudMass = lerp(.42,cumulus,smoothstep(.005,.062,y));
+                    highCloud = (cirrus-.46)*smoothstep(.005,.1,y);
+                    silverEdge = saturate((cumulus-rimSample)*3.4)*smoothstep(.005,.07,y);
 
-                    float thLow = 0.66 - _CloudCoverage * 0.38;
+                    float thLow = 0.62 - _CloudCoverage * 0.38;
                     float cMask = smoothstep(thLow, thLow + 0.24, cumulus);
                     float wispMask = smoothstep(0.56, 0.84, cirrus) * 0.55;
                     float totalCloud = saturate(max(cMask, wispMask)) * smoothstep(0.005, 0.12, y) * (1.0 - smoothstep(0.65, 1.0, y)*0.65);
 
                     float litFactor = saturate(0.45 + (cumulus - rimSample) * 3.2 + sunDot * 0.35);
                     fixed3 cloudCol = lerp(_CloudShadowTint.rgb, _CloudTint.rgb, litFactor);
+                    float rim = 4*cMask*(1-cMask)*silverEdge;
+                    cloudCol *= .75+.36*litFactor;
+                    half twilightRim = saturate(_SunsetWeight)*(1-_OvercastWeight);
+                    cloudCol = lerp(cloudCol,cloudCol*half3(1.12,.80,.86)
+                               + half3(.32,.091,.025)*rim,twilightRim);
+                    cloudCol += _SunColor.rgb*rim*(.16+.45*mieHalo);
                     cloudCol *= lerp(1.0, .085, saturate(_NightWeight));
                     daySky = lerp(daySky, cloudCol, totalCloud * 0.82);
                 }
@@ -168,13 +189,31 @@ Shader "Custom/JejuProceduralSky"
                 float haze = exp(-max(y,0) * 6.0);
                 float twilight = saturate(_SunsetWeight);
                 fixed3 clearSky = daySky + fixed3(.16,.055,.018) * twilight * haze * (.35+.65*pow(sunDot,4));
-                fixed3 colRainy = lerp(fixed3(.46,.52,.57),fixed3(.25,.32,.39),upT)
-                    + .27*(fbm4(d.xz/(max(y,0)+.29)*1.61 + _CloudFlow.xy*1.26)-.46)
-                    + .095*(vnoise(d.xz/(max(y,0)+.34)*3.15+_CloudFlow.zw)-.5);
+                // Rolling stratocumulus below the upper cloud deck. A continuous
+                // direction field avoids a longitude seam and stays fixed in stereo.
+                half3 colRainy = half3(.35,.43,.52);
+
+                UNITY_BRANCH if (_OvercastWeight > .001)
+                {
+                    float2 lowUV = d.xz/(max(y,0)+.29)*1.61 + _CloudFlow.xy*1.26;
+                    float low = fbm4(lowUV + (cloudMass-.42)*.42);
+                    float mass = smoothstep(.23,.70,low*.62+cloudMass*.38+.2*highCloud);
+                    float opening = 1-smoothstep(.12,.60,mass);
+                    float2 veilUV = d.xz*float2(14,19) + d.y*float2(1.9,2.7) + _CloudFlow.xy;
+                    float fall = .72*vnoise(veilUV) + .28*vnoise(veilUV*4.7);
+                    float rainVeil = smoothstep(.24,.76,low+.50*(fall-.5))
+                             * smoothstep(-.015,.055,y)*(1-smoothstep(.10,.35,y));
+                    half3 lowLight = lerp(half3(.43,.55,.65),half3(.13,.19,.28),upT);
+                    colRainy = lowLight * (.95-.59*mass+.18*silverEdge);
+                    colRainy += half3(.10,.128,.15)*opening*(.46+mieHalo);
+                    colRainy += half3(.086,.105,.124)*rainVeil;
+                    colRainy *= 1-.20*mass*smoothstep(.65,1,_OvercastWeight);
+                    colRainy *= lerp(1.0,.72,_NightWeight);
+                }
                 // Subtle Live Sun / Moon Disc + Extra Sparkle Stars Over Clear Skies
                 float clearVis = 1.0 - saturate(_OvercastWeight * 0.92);
                 float disc = smoothstep(1.0 - _SunSize * 0.08, 1.0 - _SunSize * 0.02, sunDot);
-                clearSky += _SunColor.rgb * (disc * 0.85 + pow(sunDot, 28.0) * 0.28) * smoothstep(-0.04, 0.06, y) * clearVis;
+                clearSky += _SunColor.rgb * (disc * (.85-.33*noon) + pow(sunDot, 28.0) * (.28-.10*noon)) * smoothstep(-0.04, 0.06, y) * clearVis;
 
                 if (y > 0.03 && _StarIntensity > 0.01)
                 {
@@ -191,7 +230,9 @@ Shader "Custom/JejuProceduralSky"
                 // 4. Rainy / Snowy Overcast Sky Blend (Day/Twilight/Night Luminance Responsive)
                 float diurnalDim = lerp(1.05, 0.42, saturate(_NightWeight));
                 fixed3 rainSky = colRainy * (_Exposure * 0.82 * diurnalDim);
-                fixed3 snowSky = (colRainy * fixed3(1.06, 1.12, 1.24) + fixed3(0.11, 0.13, 0.17)) * (_Exposure * 0.92 * diurnalDim);
+                // Diffuse winter light fills the darker gaps and whitens the horizon.
+                half3 snowSky = (colRainy*half3(.78,.83,.90) + half3(.20,.235,.29)
+                               + .078*haze + .035*highCloud) * (_Exposure*.93*diurnalDim);
                 fixed3 weatherSky = lerp(rainSky, snowSky, saturate(_SnowTint));
 
                 fixed3 finalSky = lerp(clearSky, weatherSky, saturate(_OvercastWeight));
@@ -223,6 +264,10 @@ Shader "Custom/JejuProceduralSky"
                     float3 bands = saturate(1-abs(mu-float3(.741,.752,.764)) / .016);
                     finalSky += bands*bands*float3(.21,.18,.19)*_CoastalSky.x*smoothstep(0,.055,y);
                 }
+                // A common RGB gain keeps the hue of sunlit cloud edges.
+                float peak=max(max(finalSky.r,finalSky.g),finalSky.b);
+                float high=max(peak-.64,0);
+                finalSky*=lerp(1,(min(peak,.64)+high/(1+3.1*high))/max(peak,.0001),noon);
                 return fixed4(saturate(finalSky), 1.0);
             }
             ENDCG

@@ -43,6 +43,7 @@ Material:
     m_Floats:
     - _BaseSmoothness: 0.17
     - _BumpScale: 0.42
+    - _CoastalStone: 1
     - _EavesDryMask: 0
     - _GlossMapScale: 1
     - _GlossMapWeight: 1

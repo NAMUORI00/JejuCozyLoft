@@ -6,6 +6,7 @@ Shader "Custom/JejuOutdoorWeather"
         _MainTex ("Albedo (RGB)", 2D) = "white" {}
         [NoScaleOffset] _BumpMap ("Normal Map", 2D) = "bump" {}
         _BumpScale ("Normal Scale", Range(0, 2)) = 0.35
+        _CoastalStone ("Basalt wall finish", Range(0,1)) = 0
         _BaseSmoothness ("Base Smoothness", Range(0, 1)) = 0.18
         [NoScaleOffset] _MetallicGlossMap ("PBR Smoothness Map (A)", 2D) = "white" {}
         _GlossMapWeight ("Smoothness Map Weight", Range(0, 1)) = 0.0
@@ -41,6 +42,7 @@ Shader "Custom/JejuOutdoorWeather"
             #include "AutoLight.cginc"
 
             fixed4 _Color;
+            half _CoastalStone;
             sampler2D _MainTex;
             float4 _MainTex_ST;
             sampler2D _BumpMap;
@@ -200,6 +202,17 @@ Shader "Custom/JejuOutdoorWeather"
                 float2 driftUV = i.worldPos.xz * _SnowScale + float2(i.worldPos.y * 0.28, -i.worldPos.y * 0.22);
                 float snowNoise = fbm3(driftUV * 0.68) * 0.56 + fbm3(driftUV * 2.4 + 4.3) * 0.44;
                 float wetNoise = fbm3(i.worldPos.xz * 1.15 + float2(3.7, -1.9));
+                if (_CoastalStone > .5) {
+                    // Reuse the weather fields for broad mineral streaks and a
+                    // slightly cooler, more porous base below the capstones.
+                    half moss=smoothstep(.43,.78,wetNoise+.14*snowNoise);
+                    half foot=1-smoothstep(-.13,.58,i.worldPos.y);
+                    half value=dot(texAlbedo,half3(.25,.64,.11));
+                    texAlbedo=lerp(texAlbedo,value.xxx,.38)*half3(.68,.81,.92);
+                    texAlbedo*=lerp(.84,1.08,snowNoise)*(1-.22*foot);
+                    texAlbedo*=lerp(half3(1,1,1),half3(.72,.92,.67),moss*(.25+.57*foot));
+                    baseSmooth*=.74;
+                }
 
                 float exposedLip = smoothstep(3.35, 5.22, -i.worldPos.z + (wetNoise - 0.5) * 0.32);
                 float shelter = _EavesDryMask * (1.0 - exposedLip);
@@ -364,7 +377,7 @@ Shader "Custom/JejuOutdoorWeather"
                     reflAmt *= (1.0 - snowMask * 0.9);
 
                     litCol = litCol * (1.0 - reflAmt * 0.6) + refl * reflAmt;
-                    litCol += _LightColor0.rgb * wetSpec;
+                    litCol += _LightColor0.rgb * wetSpec * (1-.31*_CoastalStone);
                 }
 
                 // VR Eye-Comfort Highlight Clamp

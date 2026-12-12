@@ -53,10 +53,38 @@ namespace JejuCozyLoft
             if ((televisionFeed != null && televisionFeed.activeSelf) || HasWideView()) SetMirrorOff();
         }
 
+        // Each wall menu moves only on the local client. Standing eye height stays stable
+        // while the player leans, crouches or aims at a slider.
+        public Transform heightControls;
+        public string controlCaption;
+        public Vector2 controlHeightLimits;
+        private void FitControlHeight()
+        {
+            if (heightControls == null) return;
+            var player = VRC.SDKBase.Networking.LocalPlayer;
+            if (!VRC.SDKBase.Utilities.IsValid(player)) return;
+            float height = player.GetAvatarEyeHeightAsMeters();
+            PlaceAtEyeHeight(height);
+        }
+
+        private void PlaceAtEyeHeight(float height)
+        {
+            if (heightControls == null || height <= 0f) return;
+            Vector3 p = heightControls.position;
+            p.y = Mathf.Clamp(height * .80f, controlHeightLimits.x, controlHeightLimits.y);
+            heightControls.position = p;
+        }
+
+        public override void OnAvatarEyeHeightChanged(VRC.SDKBase.VRCPlayerApi player, float previousEyeHeightAsMeters)
+        {
+            if (VRC.SDKBase.Utilities.IsValid(player) && player.isLocal) FitControlHeight();
+        }
+
         private void Start()
         {
             RestoreDefaultIfIdle();
             ApplyMirrorOpacity();
+            FitControlHeight();
         }
         public bool HasActiveView()
         {
@@ -110,7 +138,7 @@ namespace JejuCozyLoft
         private void SelectPhysicalMode(int mode)
         {
             preferredMode = mode;
-            UpdateLabels(mode==0?"꺼짐":mode==1?"LQ":mode==2?"HQ":"컷아웃");
+            UpdateLabels(controlCaption+" · "+(mode==0?"꺼짐":mode==1?"LQ":mode==2?"HQ":"컷아웃"));
             UpdatePhysicalMirror();
         }
         private void UpdatePhysicalMirror()
@@ -119,8 +147,12 @@ namespace JejuCozyLoft
             if (!VRC.SDKBase.Utilities.IsValid(player) || mirrorHQ == null) return;
             var head = player.GetTrackingData(VRC.SDKBase.VRCPlayerApi.TrackingDataType.Head).position;
             var delta = head - mirrorHQ.transform.position;
+            // Measure approach on the floor plan, using a separate vertical
+            // room boundary so a player upstairs cannot activate a downstairs mirror.
+            float floorHeight = player.GetPosition().y;
+            delta.y = 0f;
             float distance = inRange ? 2.30f : 2f;
-            inRange = delta.sqrMagnitude < distance*distance && Vector3.Dot(delta, -mirrorHQ.transform.forward) > -.05f;
+            inRange = floorHeight > -.65f && floorHeight < 1.60f && delta.sqrMagnitude < distance*distance && Vector3.Dot(delta, -mirrorHQ.transform.forward) > -.05f;
             if (mirrorLQ.activeSelf != (inRange && preferredMode==1)) mirrorLQ.SetActive(inRange && preferredMode==1);
             if (mirrorHQ.activeSelf != (inRange && preferredMode==2)) mirrorHQ.SetActive(inRange && preferredMode==2);
             if (mirrorCutout.activeSelf != (inRange && preferredMode==3)) mirrorCutout.SetActive(inRange && preferredMode==3);

@@ -42,9 +42,16 @@ Shader "Jeju/WeatherBank"
                 float h=i.uv.y+(n-.5)*.37;
                 float taper=(1-smoothstep(.59,1,x))*smoothstep(.0,.21,h)*(1-smoothstep(.57,1,h));
                 taper*=smoothstep(0,.12,i.uv.y)*(1-smoothstep(.9,1,i.uv.y));
-                float streak=noise(float2(i.world.x*.59+i.world.z*.23+i.world.y*.085,i.world.y*.013)+_Weather.yz*.38);
-                float density=lerp(.30+.32*n,.12+.43*streak,_Shaft);
-                return half4(_MistTint.rgb*(.89+.16*n),saturate(_Weather.x*taper*density));
+                // Wind-sheared filaments dissolve into the base of the rain curtain.
+                float lane = i.world.x*.59+i.world.z*.23+i.world.y*.085;
+                float2 fall = float2(lane,i.world.y*.013)+_Weather.yz*.38;
+                float streak = noise(fall);
+                float thin = noise(fall*float2(3.41,1.74)+n*.53);
+                float mist = .19+.57*smoothstep(.23,.79,n+.13*(thin-.5));
+                float shaft = (.06+.36*streak+.18*thin)*smoothstep(.02,.46,i.uv.y+.12*streak);
+                float density = lerp(mist,shaft,_Shaft);
+                half3 tint = _MistTint.rgb*(.80+.33*n+.09*thin);
+                return half4(tint,saturate(_Weather.x*taper*density));
             }
             ENDCG
         }
