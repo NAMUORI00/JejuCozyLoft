@@ -22,7 +22,8 @@ namespace JejuCozyLoft
         public bool isWindowHandle, isHatchFace;
         public Transform eastSash;
         public Vector3 eastClosed, insideStep, outsideStep;
-        public BoxCollider paneTouch;
+        public BoxCollider paneTouch, sillTouch;
+        public Transform sillRocker;
         public AudioSource glideAudio;
         private int windowPhase;
         private bool entering;
@@ -52,7 +53,8 @@ namespace JejuCozyLoft
 
         public override void Interact()
         {
-            if ((isWindowHandle || isSill) && gateway != null) gateway.StartWindowTrip();
+            if (isWindowHandle && gateway != null) gateway.EnterAtWindow();
+            else if (isSill && gateway != null) gateway.PressSillSwitch();
             else if (isHatchFace && gateway != null) gateway.UseHatch();
             else UseHatch();
         }
@@ -127,42 +129,53 @@ namespace JejuCozyLoft
             hatchPivot.localRotation = Quaternion.Euler(-64f * Mathf.SmoothStep(0f, 1f, hatchFraction), 0f, 0f);
         }
 
-        // All four bays form one target. Interaction is two-sided but the
-        // kitchen hatch and the roof join still have to be used first.
-        private bool CanReachSash()
+        // The roof keeps its broad pane. Indoors the only departure control
+        // is the small rocker in the wall under the sill.
+        private bool CanReachSash(bool fromRoof)
         {
             var player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player) || hatchPhase != HatchIdle || paneTouch == null ||
-                windowBlocker == null || sash == null || eastSash == null) return false;
-            var feet = player.GetPosition();
+                sillTouch == null || windowBlocker == null || sash == null || eastSash == null) return false;
+            Vector3 feet = player.GetPosition();
             Vector3 centre = paneTouch.transform.TransformPoint(paneTouch.center);
-            if (Mathf.Abs(feet.x-centre.x) > paneTouch.size.x*.5f+.32f ||
-                Mathf.Abs(feet.y-windowBlocker.bounds.min.y) > 1.34f) return false;
-            float depth = feet.z-centre.z;
-            if (depth < 0f) return onRoof && passedJoin && depth > -1.24f;
-            return admitted && depth < 2.53f;
+            float depth = feet.z - centre.z;
+            if (fromRoof)
+                return onRoof && !admitted && passedJoin && depth < 0f && depth > -1.24f &&
+                    Mathf.Abs(feet.x-centre.x) <= paneTouch.size.x*.5f+.32f &&
+                    Mathf.Abs(feet.y-windowBlocker.bounds.min.y) <= 1.34f;
+
+            if (!admitted || onRoof || depth <= 0f || !roomBounds.bounds.Contains(feet)) return false;
+            Vector3 reach = feet - sillTouch.transform.position;
+            return reach.x*reach.x + reach.z*reach.z <= 2.05f*2.05f && Mathf.Abs(reach.y) < 1.08f;
         }
 
         private void UpdatePaneTouch()
         {
-            if (paneTouch == null) return;
-            bool show = windowPhase == HatchIdle && CanReachSash();
-            if (paneTouch.enabled == show) return;
-            if (show && windowHandle != null) windowHandle.PaneCaption(onRoof);
-            paneTouch.enabled = show;
+            bool idle = windowPhase == HatchIdle && hatchPhase == HatchIdle;
+            bool glass = idle && onRoof && CanReachSash(true);
+            bool button = idle && admitted && CanReachSash(false);
+            if (paneTouch != null && paneTouch.enabled != glass) paneTouch.enabled = glass;
+            if (sillTouch != null && sillTouch.enabled != button) sillTouch.enabled = button;
         }
 
-        public void PaneCaption(bool outside)
+        // Check the selected side again on delivery. A stale hover or delayed
+        // click on a pane must never take someone back out of the bedroom.
+        public void EnterAtWindow()
         {
-            if (isWindowHandle) InteractionText = outside ? "창문 열고 방으로" : "창문 열고 지붕으로";
+            if (paneTouch != null && paneTouch.enabled) BeginWindowTrip(true);
         }
 
-        public void StartWindowTrip()
+        public void PressSillSwitch()
         {
-            if (windowPhase != HatchIdle || !CanReachSash()) return;
-            entering = onRoof;
+            if (sillTouch != null && sillTouch.enabled) BeginWindowTrip(false);
+        }
+
+        private void BeginWindowTrip(bool fromRoof)
+        {
+            if (windowPhase != HatchIdle || !CanReachSash(fromRoof)) return;
+            entering = fromRoof;
             paneTouch.enabled = false;
-            if (sillButton != null) sillButton.gameObject.SetActive(false);
+            sillTouch.enabled = false;
             windowPhase = HatchOpening;
             windowHoldUntil = 0f;
             if (glideAudio != null) { glideAudio.pitch = .93f; glideAudio.Play(); }
@@ -177,7 +190,7 @@ namespace JejuCozyLoft
         private void UpdateSash()
         {
             if ((windowPhase == HatchOpening || windowPhase == HatchOpen) &&
-                (entering != onRoof || !CanReachSash()))
+                (entering != onRoof || !CanReachSash(entering)))
             {
                 // Walking away, respawning or changing floors cancels the trip.
                 windowPhase = HatchClosing;
@@ -220,6 +233,11 @@ namespace JejuCozyLoft
                 if (slide >= 1f && glideAudio != null) { glideAudio.pitch = 1.045f; glideAudio.Play(); }
                 slide = Mathf.MoveTowards(slide,0f,Time.deltaTime/.81f);
                 if (slide <= 0f) windowPhase = HatchIdle;
+            }
+            if (!entering && sillRocker != null)
+            {
+                float press = windowPhase == HatchOpening ? Mathf.Clamp01(1f-slide/.22f) : 0f;
+                sillRocker.localRotation = Quaternion.Euler(press*6f,0f,0f);
             }
             float distance = sashTravel * Mathf.SmoothStep(0f,1f,slide);
             sash.localPosition = Vector3.left * distance;
@@ -275,7 +293,8 @@ namespace JejuCozyLoft
         private void CloseWindow()
         {
             if (paneTouch != null) paneTouch.enabled = false;
-            if (sillButton != null) sillButton.gameObject.SetActive(false);
+            if (sillTouch != null) sillTouch.enabled = false;
+            if (sillRocker != null) sillRocker.localRotation = Quaternion.identity;
             if (windowBlocker != null) windowBlocker.enabled = true;
             if (glideAudio != null) glideAudio.Stop();
             windowPhase = HatchIdle;

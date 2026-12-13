@@ -39,8 +39,8 @@ namespace JejuCozyLoft.Editor
         eastGlass.position=V(jamb+size.x*.5f,glass.center.y,glass.center.z);
         Record(eastGlass);
 
-        // Both leaves run in the outside channel. The traditional timber
-        // centre post stays put and separates the two clear openings.
+        // Both leaves run in the outside channel. The two meeting seals
+        // move with the paired leaves.
         var mf=west.GetComponent<MeshFilter>();
         var scale=west.localScale;
         scale.x=1.093f/mf.sharedMesh.bounds.size.x;
@@ -95,8 +95,7 @@ namespace JejuCozyLoft.Editor
                 V(1f/scale.x,1f/scale.y,1f/scale.z));
         }
         FitMetal(track,rails,"End tracks for the outer bays",Vector3.one);
-        // One stationary trigger on the entire panorama, projecting just past
-        // both sides of the glass and wood. Never stretch a moving handle.
+        // The stationary glass trigger is available from the roof only.
         var touch=access.windowHandle;
         touch.transform.SetParent(track,false);
         touch.transform.localScale=Vector3.one;
@@ -108,13 +107,7 @@ namespace JejuCozyLoft.Editor
         access.paneTouch.size=V(4.268f,2.173f,.302f);
         access.paneTouch.isTrigger=true;access.paneTouch.enabled=false;
         Record(access.paneTouch);
-        touch.InteractionText="창문 열고 건너기";
-        touch.gateway=access;touch.isWindowHandle=true;
-        Sync(touch);
-        var proxy=UdonSharpEditorUtility.GetBackingUdonBehaviour(touch);
-        proxy.InteractionText=touch.InteractionText;proxy.proximity=2.6f;
-        Record(proxy);
-        access.sillButton.gameObject.SetActive(false); Record(access.sillButton.gameObject);
+        FitSillRocker(access);
         access.windowBlocker.enabled=true;Record(access.windowBlocker);
         Physics.SyncTransforms();
         Vector3 Rest(float x,float z,string support){
