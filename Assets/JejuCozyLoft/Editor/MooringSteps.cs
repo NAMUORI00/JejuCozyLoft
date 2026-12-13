@@ -13,6 +13,7 @@ using static UnityEngine.Mathf;
 public static class MooringSteps
 {
     const string Destination="wrld_43b265b4-58c3-4c87-a2c9-8ec7af59d164";
+    const string CrossingName="GO TO SEA";
     const string Name="Water taxi berth";
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     static Vector3 U=Vector3.up;
@@ -73,7 +74,7 @@ public static class MooringSteps
         trigger.center=U;trigger.size=V(1,2,1);trigger.isTrigger=true;
         var marker=at.gameObject.AddComponent<VRCPortalMarker>();
         marker.world=VRC.SDKBase.VRC_PortalMarker.VRChatWorld.None;
-        marker.roomId=Destination;marker.customPortalName="물결집";
+        marker.roomId=Destination;marker.customPortalName=CrossingName;
         marker.useDefaultPresentation=true;
         EditorUtility.SetDirty(marker); FitApproach(); EditorSceneManager.MarkSceneDirty(scene);
         Validate();
@@ -83,6 +84,8 @@ public static class MooringSteps
         var gate=O.FindObjectsOfType<JejuCozyLoft.JejuOlleGate>().Single();
         if(marker.roomId!=Destination)throw new Exception("Unexpected ferry destination");
         // Keep the SDK marker at scene root for a shared destination instance.
+        marker.customPortalName=CrossingName;
+        EditorUtility.SetDirty(marker);
         marker.transform.SetParent(null,true);
         marker.gameObject.SetActive(false);
         gate.tidePortal=marker.gameObject;
@@ -97,7 +100,7 @@ public static class MooringSteps
         Physics.SyncTransforms();
         var marker=O.FindObjectsOfType<VRCPortalMarker>(true).Single();
         var trigger=marker.GetComponent<BoxCollider>();
-        if(marker.roomId!=Destination||marker.customPortalName!="물결집"||
+        if(marker.roomId!=Destination||marker.customPortalName!=CrossingName||
            marker.world!=VRC.SDKBase.VRC_PortalMarker.VRChatWorld.None||!marker.useDefaultPresentation||
            marker.gameObject.activeSelf||marker.transform.parent||!trigger||!trigger.isTrigger||trigger.size!=V(1,2,1)||
            !GameObject.Find(Name)||O.FindObjectsOfType<JejuCozyLoft.JejuOlleGate>().Single().tidePortal!=marker.gameObject)
