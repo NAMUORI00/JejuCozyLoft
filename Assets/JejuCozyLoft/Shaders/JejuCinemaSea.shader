@@ -76,6 +76,7 @@ Shader "JejuCozyLoft/JejuCinemaSea"
 
             #include "JejuSeaDetail.cginc"
             #include "SeaLens.cginc"
+            #include "TideSparkle.cginc"
             #include "JejuChannel.cginc"
 
             // Rounded footprint of a moored hull. The three boats are part of
@@ -272,6 +273,12 @@ Shader "JejuCozyLoft/JejuCinemaSea"
                 col+=skyReflect*capillary*sun*(.109+.135*wind)*(1-unresolved);
                 float inshore=max(shallowMask,1-smoothstep(2,12,shelfDistance));
                 col=BrokenLight(col,pond,N,V,sun,overcast,inshore,L.xz,wind);
+                float bioHour=frac((_Time.y+_CrownGust.y)/64.0)*6.2831853;
+                float bloomLine=max(occlusion,1-smoothstep(.76,6.3,abs(wp.x-.73)+.52*abs(wp.z+49.4)));
+                col=BackOfShoal(col,wp.xz,V,N.xz,surf.grain,float2(5.274,-49.379),float2(.29237,-.95630),
+                    _RainIntensity,night,wind,rippleFootprint,bioHour);
+                col+=AgitatedLight(wp.xz,N.xz,surf.grain,hC,foamMask+tideRetreat,bloomLine,V.y,
+                    night,_Wetness,wind,_RainIntensity,_SnowAmount,rippleFootprint,bioHour);
                 // Compress high values without dimming the warm afternoon colour.
                 half peak=max(col.r,max(col.g,col.b));
                 half extra=max(0,peak-.68h);
