@@ -94,11 +94,21 @@ Shader "Jeju/Village Paving"
     float2 c=abs(frac(block)-.5);
     float seam=smoothstep(.476-aa,.5+aa,id==4?c.x:max(c.x,c.y))*(1-smoothstep(.018,.104,aa));
     tint=id==2 ? half3(.177,.292,.28) : id==3?half3(.239,.243,.222):id==4?half3(.39,.38,.35):id==5?half3(.248,.205,.159):half3(.299,.139,.114);
-    if(id==3||id==5){
-     tint=lerp(tint,half3(.46,.416,.315),.54*step(.8,key));
-     float guide=id==3?band(p.y-.965,.137,aa):0;
+    if(id==2||id==3||id==5){
+     // Carry one paving bond round the hill. The warning field terminates
+     // the ribs before the continuous coloured stretch of the promenade.
+     float flank=step(35.6,abs(xz.x))*(1-step(5.0,xz.y));
+     float dry=smoothstep(-13.6,-1.6,xz.y);
+     if(id==2||id==3)tint=lerp(tint,lerp(half3(.166,.284,.279),half3(.239,.243,.222),dry),flank);
+     half accents=(id==5)?1:lerp(step(2.5,id),dry,flank);
+     tint=lerp(tint,half3(.46,.416,.315),.45*step(.8,key)*accents);
+     float offset=lerp(.965,.71,flank);
+     float guide=band(p.y-offset,.137,aa)*lerp((id==3)?1:0,smoothstep(-9.75,-9.69,xz.y),flank);
+     float warning=band(p.y-offset,.269,aa)*band(xz.y+9.487,.266,aa)*flank;
      float ribs=band(frac(p.y*21)-.5,.25,.1);
-     tint=lerp(tint,half3(.62,.408,.085)*(.87+.13*ribs*fine),guide);
+     float dots=1-smoothstep(.26,.37,length(frac(p*18)-.5));
+     float pattern=lerp(ribs,dots,warning);
+     tint=lerp(tint,half3(.612,.411,.094)*(.87+.13*pattern*fine),max(guide,warning));
     }
     tint*=.826+.205*key+.05*grain+.021*stain;
     tint*=clamp(.59+1.39*mineral+.27*cloud,.62,1.36);
