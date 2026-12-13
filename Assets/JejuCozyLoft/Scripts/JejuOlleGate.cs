@@ -2,12 +2,13 @@ using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
 using VRC.SDKBase;
+using VRC.SDK3.UdonNetworkCalling;
+using VRC.Udon.Common.Interfaces;
 
 namespace JejuCozyLoft
 {
-    // This is a local game puzzle. Nothing here grants access to services.
-    // The panel, motion and collision state belong to the player on this client.
-    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    // A shared courtyard gate with a local keypad. Only the gate position is synced.
+    [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class JejuOlleGate : UdonSharpBehaviour
     {
         public BoxCollider latch;
@@ -33,30 +34,35 @@ namespace JejuCozyLoft
         private uint[] entered = new uint[BufferSize];
         private int length, misses, seconds = -1;
         private float heardKey, rejectUntil, expire, nextCheck, flashUntil, noticeUntil;
-        private bool verified, open, moving;
+        private bool verified, open, moving, started, outside;
+        private VRCPlayerApi[] people;
+        [UdonSynced] private bool sharedOpen;
+        private bool HasControl() { return verified || open || outside; }
         private float motion;
 
         private void Start()
         {
+            started=true;
             latch.enabled = true;
             if (tidePortal != null) tidePortal.SetActive(false);
             reader.gameObject.SetActive(false);
-            SetControls();
             Prompt();
+            SetControls();
+            FollowGate();
         }
 
         private void SetControls()
         {
             // Never leave an invisible hit target in the opening. The button
-            // on the back of the post works only after local verification.
+            // on the back lets a visitor on the road return even if closed.
             bool free = !moving && !reader.gameObject.activeSelf;
             railsTouch.enabled = free && !open;
             keypadTouch.enabled = free;
-            returnTouch.enabled = free && verified;
-            numberKeys.SetActive(!verified);
-            manualKey.SetActive(verified);
-            InteractionText = !verified ? "번호판 크게 보기" : (open ? "정낭 닫기" : "정낭 열기");
-            if (verified)
+            returnTouch.enabled = free && HasControl();
+            numberKeys.SetActive(!HasControl());
+            manualKey.SetActive(HasControl());
+            InteractionText = !HasControl() ? "번호판 크게 보기" : (open ? "정낭 닫기" : "정낭 열기");
+            if (HasControl())
             {
                 string command = open ? "닫기" : "열기";
                 actionText.text = moving ? (open ? "여는 중" : "닫는 중") : command;
@@ -74,13 +80,13 @@ namespace JejuCozyLoft
 
         public override void Interact()
         {
-            if (verified) _ToggleGate();
+            if (HasControl()) _ToggleGate();
             else _Enlarge();
         }
 
         public void _Enlarge()
         {
-            if (verified) { _ToggleGate(); return; }
+            if (HasControl()) { _ToggleGate(); return; }
             var player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player) || !CanReach(player.GetPosition()) ||
                 moving || reader.gameObject.activeSelf) return;
@@ -123,7 +129,7 @@ namespace JejuCozyLoft
             Wipe();
             reader.gameObject.SetActive(false);
             SetControls();
-            if (!verified) Prompt();
+            if (!HasControl()) Prompt();
         }
 
         private bool CanReach(Vector3 p)
@@ -136,7 +142,7 @@ namespace JejuCozyLoft
         private bool AcceptsKeys()
         {
             var player = Networking.LocalPlayer;
-            if (!Utilities.IsValid(player) || verified || moving || Time.time < rejectUntil) return false;
+            if (!Utilities.IsValid(player) || HasControl() || moving || Time.time < rejectUntil) return false;
             Vector3 p = player.GetPosition();
             if (!CanReach(p)) return false;
             if (reader.gameObject.activeSelf && (p-openedFrom).sqrMagnitude > 1.80f) return false;
@@ -150,7 +156,7 @@ namespace JejuCozyLoft
         {
             status.text = message;
             status.color = tint;
-            if (!verified)
+            if (!HasControl())
             {
                 keypadLegend.text = message;
                 keypadLegend.color = tint;
@@ -261,7 +267,8 @@ namespace JejuCozyLoft
             verified = true;
             misses = 0;
             reader.gameObject.SetActive(false);
-            MoveGate(true);
+            SetControls();
+            AskFor(true);
         }
 
         private bool InPassage(Vector3 p)
@@ -274,21 +281,87 @@ namespace JejuCozyLoft
         public void _ToggleGate()
         {
             var player = Networking.LocalPlayer;
-            if (!verified || moving || !Utilities.IsValid(player)) return;
+            if (!HasControl() || moving || !Utilities.IsValid(player)) return;
             Vector3 p = player.GetPosition();
             float x = p.x - Mathf.Clamp(p.x,2.18f,3.62f);
             float z = p.z - 6.56f;
             if (p.y < -.8f || p.y > 1.96f || x*x + z*z > 7.84f) return;
-            if (open && InPassage(p))
+            if (open && (InPassage(p) || Occupied()))
             {
                 Touch(true);
-                keypadLegend.text = "뒤로 이동";
+                keypadLegend.text = InPassage(p) ? "뒤로 이동" : "통행 중";
                 keypadLegend.color = warn;
-                returnText.text = "뒤로";
+                returnText.text = InPassage(p) ? "뒤로" : "대기";
                 noticeUntil = Time.time + 1.55f;
                 return;
             }
-            MoveGate(!open);
+            AskFor(!open);
+        }
+
+        // Only the owner serializes the requested position. A duplicate packet
+        // cannot toggle the gate twice. No input, identity or unlock flag travels.
+        private void AskFor(bool opening)
+        {
+            if (Networking.IsOwner(gameObject))
+            {
+                if (opening) LiftForWalk(); else LowerAfterWalk();
+                return;
+            }
+            if (opening) SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(LiftForWalk));
+            else SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(LowerAfterWalk));
+        }
+
+        private bool Occupied()
+        {
+            int n=VRCPlayerApi.GetPlayerCount();
+            if (people==null || people.Length<n) people=new VRCPlayerApi[n+4];
+            VRCPlayerApi.GetPlayers(people);
+            for(int i=0; i<n; i++)
+                if (Utilities.IsValid(people[i]) && InPassage(people[i].GetPosition())) return true;
+            return false;
+        }
+
+        [NetworkCallable(maxEventsPerSecond: 3)]
+        public void LiftForWalk()
+        {
+            if (!Networking.IsOwner(gameObject) || sharedOpen) return;
+            sharedOpen=true;
+            RequestSerialization();
+            FollowGate();
+        }
+
+        [NetworkCallable(maxEventsPerSecond: 3)]
+        public void LowerAfterWalk()
+        {
+            if (!Networking.IsOwner(gameObject) || !sharedOpen || Occupied()) return;
+            sharedOpen=false;
+            RequestSerialization();
+            FollowGate();
+        }
+
+        public override void OnDeserialization()
+        {
+            FollowGate();
+        }
+
+        private void FollowGate()
+        {
+            if (!started || open==sharedOpen) return;
+            var me=Networking.LocalPlayer;
+            if (!Utilities.IsValid(me)) return;
+            var p=me.GetPosition();
+            // A player may have entered while the owner's close was in transit.
+            // Wait for clear space here too, before enabling solid collision.
+            if (!sharedOpen && InPassage(p)) return;
+            if (open) outside = p.z>=7.12f || !InCourtyard(p);
+            Wipe();
+            reader.gameObject.SetActive(false);
+            MoveGate(sharedOpen);
+        }
+
+        private bool InCourtyard(Vector3 p)
+        {
+            return p.x > -7.21f && p.x < 9.04f && p.z > -5.28f && p.z < 7.39f;
         }
 
         private void MoveGate(bool opening)
@@ -321,7 +394,8 @@ namespace JejuCozyLoft
             if (!Utilities.IsValid(player) || !player.isLocal) return;
             if (tidePortal != null) tidePortal.SetActive(false);
             // A respawn never closes an open gate and never grants admission.
-            if (!verified) _Dismiss();
+            outside = false;
+            _Dismiss();
             nextCheck = Time.time + .65f;
         }
 
@@ -348,14 +422,25 @@ namespace JejuCozyLoft
             if (noticeUntil > 0f && now >= noticeUntil)
             {
                 noticeUntil = 0f;
-                if (verified) SetControls();
+                if (HasControl()) SetControls();
                 else Prompt();
             }
-            // Admission, movement and the solid stop are per-client. Crossing
-            // either way, walking to the harbour and time do not toggle them.
-            if (verified) return;
-
-            bool home = p.x > -7.21f && p.x < 9.04f && p.z > -5.28f && p.z < 7.39f;
+            if (open!=sharedOpen) FollowGate();
+            // Shared passage is independent of permission to unlock again.
+            // Keep an egress push available for anyone still on the street.
+            bool home=InCourtyard(p);
+            if (open)
+            {
+                if (p.z>=7.12f || !home) outside=true;
+                else if (p.z<5.92f) outside=false;
+                return;
+            }
+            if (outside && home && p.z<5.92f)
+            {
+                outside=false;
+                SetControls();
+            }
+            if (moving || HasControl()) return;
             if (!home)
             {
                 _Dismiss();

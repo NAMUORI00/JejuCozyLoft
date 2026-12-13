@@ -50,6 +50,7 @@ namespace JejuCozyLoft.Editor
             gate.InteractionText="번호판 크게 보기";
             Sync(gate);
             var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(gate);
+            backing.SyncMethod=VRC.SDKBase.Networking.SyncType.Manual;
             backing.proximity=3.08f;
             backing.DisableInteractive=false;
             backing.InteractionText=gate.InteractionText;
