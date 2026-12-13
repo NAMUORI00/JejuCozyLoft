@@ -60,10 +60,10 @@ namespace JejuCozyLoft.Editor
 
         OlleWay(owner);
         OlleReader(owner,gate);
-        gate.InteractionText="대문 비밀번호 입력";
+        gate.InteractionText="번호판 크게 보기";
         Sync(gate);
         var udon=UdonSharpEditorUtility.GetBackingUdonBehaviour(gate);
-        udon.proximity=2.56f;
+        udon.proximity=3.08f;
         udon.InteractionText=gate.InteractionText;
         Record(udon);
         ClearStreetNotices();
@@ -237,8 +237,7 @@ namespace JejuCozyLoft.Editor
         gate.unlit=new Color32(86,111,107,255);
         gate.lit=accent;gate.warn=new Color32(253,151,123,255);gate.good=mint;
         gate.status=Label("Notice","비밀번호 입력",0,296,567,56,38,accent);
-        gate.lamps=new Image[11];
-        for(int i=0;i<11;i++)gate.lamps[i]=Plate("Indicator",(i-5)*47,235,34,13,gate.unlit);
+        gate.inputFeedback=Plate("Input feedback",0,235,448,6,gate.unlit);
         void ButtonAt(string label,int x,int y,int w,int h,int size,Color fill,Color ink,string method){
             var text=JejuWorldBuilder.MakeUdonButton(rt,font,label,new Vector2(x,y),new Vector2(w,h),fill,gate,method,face);
             text.fontSize=size;text.fontStyle=FontStyle.Normal;text.color=ink;text.raycastTarget=false;

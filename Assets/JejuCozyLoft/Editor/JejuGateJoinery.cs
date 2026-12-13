@@ -22,12 +22,13 @@ namespace JejuCozyLoft.Editor
         root=original.Single(t=>t.name=="GuestHouseFixtures");
         var gate=O.FindObjectsOfType<JejuOlleGate>().Single();
         FitLockBody(gate);
-        gate.InteractionText="대문 비밀번호 입력";
+        gate.InteractionText="번호판 크게 보기";
         Sync(gate);
         var backing=UdonSharpEditorUtility.GetBackingUdonBehaviour(gate);
-        backing.proximity=2.56f;
+        backing.proximity=3.08f;
         backing.InteractionText=gate.InteractionText;
         Record(backing);
+        ValidateGateKeys(gate);
         MooringSteps.FitApproach();
         MooringSteps.Validate();
         if(gate.reader.gameObject.activeSelf || !gate.latch.enabled || gate.latch.isTrigger ||
@@ -44,18 +45,9 @@ namespace JejuCozyLoft.Editor
         if((gate.transform.position-V(2.785f,.347f,6.62f)).sqrMagnitude>.00001f ||
            gate.closed.Length!=3)throw new Exception("The surveyed gate has changed");
         Transform At(string name)=>original.FirstOrDefault(t=>t && t.name==name);
-        // A single touch space over all three poles, and another over the
-        // complete panel. Neither replaces the solid lock behind them.
+        // Keep the controls on the same local gate program.
         gate.railsTouch=gate.railsTouch ? gate.railsTouch : gate.GetComponent<BoxCollider>();
         if(!gate.keypadTouch)gate.keypadTouch=gate.gameObject.AddComponent<BoxCollider>();
-        void Hit(BoxCollider hit,Vector3 centre,Vector3 size){
-            hit.isTrigger=true;hit.enabled=true;
-            hit.center=gate.transform.InverseTransformPoint(centre);hit.size=size;
-            Record(hit);
-        }
-        Hit(gate.railsTouch,V(2.785f,.347f,6.62f),V(1.235f,.878f,.208f));
-        Hit(gate.keypadTouch,V(x,1.016f,6.439f),V(.343f,.493f,.206f));
-
         // The previous doorbell faced the inner masonry. Keep the imported
         // components intact and move the letter slot to the street face.
         foreach(string name in new[]{"Court_BellSwitch","Court_Doorbell"}){
@@ -153,28 +145,7 @@ namespace JejuCozyLoft.Editor
             var mf=body.GetComponent<MeshFilter>();mf.sharedMesh=mesh;Record(mf);
         }
 
-        // This is the printed face of a single physical door lock. The actual
-        // accessible keypad only appears at eye level when it is touched.
-        var old=gate.transform.Find("Enamel lock face");
-        if(old)O.DestroyImmediate(old.gameObject);
-        var face=new GameObject("Enamel lock face",typeof(RectTransform),typeof(Canvas));
-        var rt=(RectTransform)face.transform;
-        rt.SetParent(gate.transform,false);
-        rt.SetPositionAndRotation(V(x,1.025f,6.3935f),Quaternion.identity);
-        rt.sizeDelta=new Vector2(420,560);rt.localScale=Vector3.one*.0005f;
-        face.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
-        var font=AssetDatabase.LoadAssetAtPath<Font>(A+"Fonts/NanumGothic-Bold.ttf");
-        var light=new Color32(252,211,144,255);
-        Text Print(string id,string content,float dx,float dy,float w,float h,int size,Color32 ink){
-            var line=JejuWorldBuilder.MakeLabel(rt,font,id,content,new Vector2(dx,dy),new Vector2(w,h),size,FontStyle.Normal,ink);
-            line.raycastTarget=false;
-            return line;
-        }
-        gate.keypadLegend=Print("Legend","번호 입력",0,200,348,89,63,light);
-        string[] marks={"1","2","3","4","5","6","7","8","9","*","0","#"};
-        for(int i=0;i<marks.Length;i++){
-            Print("Etching "+i,marks[i],(i%3-1)*116,81-i/3*90,92,72,48,i==9||i==11?light:new Color32(230,233,211,255));
-        }
+        FitInteractivePost(gate);
     }
  }
 }

@@ -19,50 +19,71 @@ namespace JejuCozyLoft
         public Transform[] poles;
         public Vector3[] closed;
         public Transform insideLanding;
-        public Text status;
-        public Image[] lamps;
+        public Text status, actionText, returnText;
+        public GameObject numberKeys, manualKey;
+        public Image inputFeedback;
+        public BoxCollider returnTouch;
         public AudioSource click;
         public AudioClip moveClip, settleClip, pressClip, errorClip;
-        private float heardKey;
         public Color unlit, lit, good, warn;
 
-        private uint[] entered = new uint[11];
-        private int length;
-        private int misses;
-        private float rejectUntil, expire, nextCheck;
-        private int phase; // 0 closed, 1 departure, 2 arriving home
-        private bool travelling, returning;
+        // Capacity is the SHA-256 single-block payload budget after salt and
+        // padding. It has no relation to the combination chosen for the gate.
+        private const int BufferSize = 64 - 16 - 9;
+        private uint[] entered = new uint[BufferSize];
+        private int length, misses, seconds = -1;
+        private float heardKey, rejectUntil, expire, nextCheck, flashUntil, noticeUntil;
+        private bool verified, open, moving;
         private float motion;
-        private float closeAfter;
-        private int seconds = -1;
-
-        private float lastZ;
 
         private void Start()
         {
             latch.enabled = true;
             if (tidePortal != null) tidePortal.SetActive(false);
             reader.gameObject.SetActive(false);
-            ReadyForInput(true);
-            Show("비밀번호 입력", lit);
+            SetControls();
+            Prompt();
         }
 
-        private void ReadyForInput(bool ready)
+        private void SetControls()
         {
-            // Only the pointing targets change here. The solid gate has its own
-            // layer and stays locked until all three rails have cleared the path.
-            if (keypadTouch != null) keypadTouch.enabled = ready;
-            if (railsTouch != null) railsTouch.enabled = ready;
-            if (keypadLegend != null)
-                keypadLegend.text = ready ? "번호 입력" : (phase != 0 ? "열림" : "잠김");
+            // Never leave an invisible hit target in the opening. The button
+            // on the back of the post works only after local verification.
+            bool free = !moving && !reader.gameObject.activeSelf;
+            railsTouch.enabled = free && !open;
+            keypadTouch.enabled = free;
+            returnTouch.enabled = free && verified;
+            numberKeys.SetActive(!verified);
+            manualKey.SetActive(verified);
+            InteractionText = !verified ? "번호판 크게 보기" : (open ? "정낭 닫기" : "정낭 열기");
+            if (verified)
+            {
+                string command = open ? "닫기" : "열기";
+                actionText.text = moving ? (open ? "여는 중" : "닫는 중") : command;
+                returnText.text = actionText.text;
+                keypadLegend.text = moving ? "정낭" : (open ? "열림" : "닫힘");
+                keypadLegend.color = open ? good : lit;
+            }
+            else
+            {
+                keypadLegend.text = "크게 보기";
+                keypadLegend.color = lit;
+                returnText.text = "잠김";
+            }
         }
 
         public override void Interact()
         {
+            if (verified) _ToggleGate();
+            else _Enlarge();
+        }
+
+        public void _Enlarge()
+        {
+            if (verified) { _ToggleGate(); return; }
             var player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player) || !CanReach(player.GetPosition()) ||
-                phase != 0 || motion > 0f || travelling || reader.gameObject.activeSelf) return;
-            Wipe();
+                moving || reader.gameObject.activeSelf) return;
             var pose = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
             PlaceReader(pose.position,pose.rotation*Vector3.forward,player.GetPosition(),player.IsUserInVR());
         }
@@ -78,22 +99,22 @@ namespace JejuCozyLoft
             float range = vr ? .834f : .956f;
             float pitch = Mathf.Clamp(forward.normalized.y,-.988f,.61f);
             float depth = Mathf.Sqrt(1f-pitch*pitch);
-            float reach = Mathf.Max(.01f,face.z*(depth+.36f*Mathf.Abs(pitch)) + .255f*Mathf.Abs(face.x));
+            float reach = Mathf.Max(.01f,face.z*(depth+.38f*Mathf.Abs(pitch)) + .26f*Mathf.Abs(face.x));
             // Guard the entire tilted rectangle, including its lower edge.
             if (face.z > .05f)
-                range = Mathf.Clamp(((eye.x + face.x*depth*range > 3.09f ? 6.329f : 6.485f) - eye.z)/reach,.19f,range);
+                range = Mathf.Clamp(((eye.x + face.x*depth*range > 3.09f ? 6.327f : 6.444f) - eye.z)/reach,.26f,range);
             openedFrom = feet;
             float rise = Mathf.Max(range*pitch, openedFrom.y+.041f+range*.362f-eye.y);
             Vector3 aim = eye + face*(range*depth) + Vector3.up*rise;
             reader.position = aim;
             reader.rotation = Quaternion.LookRotation(aim-eye,Vector3.up);
-            reader.localScale = Vector3.one * (.000822f * range);
-            expire = Time.time + 24f;
-            if (rejectUntil > Time.time) Show("잠시 후 다시 입력",warn);
-            else Show("비밀번호 입력",lit);
+            reader.localScale = Vector3.one * (.000855f * range);
+            expire = Time.time + 40f;
             seconds = -1;
-            ReadyForInput(false);
             reader.gameObject.SetActive(true);
+            SetControls();
+            if (Time.time < rejectUntil) Show("잠시 후 다시 입력",warn);
+            else Prompt();
             nextCheck = 0f;
         }
 
@@ -101,41 +122,57 @@ namespace JejuCozyLoft
         {
             Wipe();
             reader.gameObject.SetActive(false);
-            ReadyForInput(phase == 0 && !travelling && motion <= 0f);
-            Show("비밀번호 입력", lit);
+            SetControls();
+            if (!verified) Prompt();
         }
 
-        // Only the inside of the actual courtyard gate accepts a request.
         private bool CanReach(Vector3 p)
         {
-            float x = p.x - Mathf.Clamp(p.x,2.18f,3.58f);
+            float x = p.x - Mathf.Clamp(p.x,2.18f,3.62f);
             float z = p.z - 6.48f;
-            return z < -.02f && x*x + z*z < 6.56f && p.y > -.80f && p.y < 1.96f;
+            return z < -.02f && x*x + z*z < 7.84f && p.y > -.80f && p.y < 1.96f;
         }
 
         private bool AcceptsKeys()
         {
             var player = Networking.LocalPlayer;
-            if (!Utilities.IsValid(player) || travelling || phase != 0 ||
-                motion > 0f || Time.time < rejectUntil) return false;
-            if (!reader.gameObject.activeSelf || !CanReach(player.GetPosition())) return false;
-            expire = Time.time + 24f;
-            nextCheck = 0;
+            if (!Utilities.IsValid(player) || verified || moving || Time.time < rejectUntil) return false;
+            Vector3 p = player.GetPosition();
+            if (!CanReach(p)) return false;
+            if (reader.gameObject.activeSelf && (p-openedFrom).sqrMagnitude > 1.80f) return false;
+            if (expire > 0f && Time.time >= expire) Wipe();
+            expire = Time.time + 40f;
+            nextCheck = 0f;
             return true;
         }
 
-        private void Show(string s, Color c)
+        private void Show(string message, Color tint)
         {
-            status.text = s;
-            status.color = c;
-            for (int i = 0; i < lamps.Length; i++)
-                lamps[i].color = i < length || phase != 0 ? c : unlit;
+            status.text = message;
+            status.color = tint;
+            if (!verified)
+            {
+                keypadLegend.text = message;
+                keypadLegend.color = tint;
+            }
+        }
+
+        private void Prompt()
+        {
+            status.text = "비밀번호 입력";
+            status.color = lit;
+            keypadLegend.text = "크게 보기";
+            keypadLegend.color = lit;
+            inputFeedback.color = unlit;
+            flashUntil = 0f;
+            noticeUntil = 0f;
         }
 
         private void Wipe()
         {
-            for (int i = 0; i < 11; i++) entered[i] = 0u;
+            for (int i = 0; i < entered.Length; i++) entered[i] = 0u;
             length = 0;
+            expire = 0f;
         }
 
         private void Touch(bool miss)
@@ -146,13 +183,26 @@ namespace JejuCozyLoft
             heardKey=Time.time+.055f;
         }
 
+        // One equal pulse per press. No counters, filled slots, automatic
+        // submission, changing prompts or special response to the last digit.
+        private void Pulse()
+        {
+            Touch(false);
+            Show("입력 중",lit);
+            inputFeedback.color = lit;
+            flashUntil = Time.time + .16f;
+            noticeUntil = Time.time + .74f;
+        }
+
         private void InputDigit(uint value)
         {
-            if (!AcceptsKeys() || length >= 11) return;
-            Touch(false);
-            entered[length] = value + 48u;
-            length++;
-            Show(length == 11 ? "확인을 눌러 주세요" : "비밀번호 입력",lit);
+            if (!AcceptsKeys()) return;
+            if (length < entered.Length)
+            {
+                entered[length] = value + 48u;
+                length++;
+            }
+            Pulse();
         }
 
         public void _Key0() { InputDigit(0u); }
@@ -169,68 +219,86 @@ namespace JejuCozyLoft
         public void _Erase()
         {
             if (!AcceptsKeys()) return;
-            Touch(false);
             if (length > 0) { length--; entered[length] = 0u; }
-            Show("비밀번호 입력", lit);
+            Pulse();
         }
 
         public void _Clear()
         {
             if (!AcceptsKeys()) return;
-            Touch(false);
             Wipe();
-            Show("비밀번호 입력", lit);
+            expire = Time.time + 40f;
+            Pulse();
         }
 
         public void _Confirm()
         {
             if (!AcceptsKeys()) return;
-            if (length != 11)
-            {
-                Touch(true);
-                Show("숫자를 더 입력하세요", warn);
-                return;
-            }
             bool ok = Check();
             Wipe();
+            flashUntil = 0f;
+            noticeUntil = 0f;
             if (!ok)
             {
                 Touch(true);
+                expire = Time.time + 40f;
+                inputFeedback.color = warn;
                 misses++;
                 if (misses >= 3)
                 {
                     misses = 0;
                     rejectUntil = Time.time + 10f;
                     seconds = -1;
-                    Show("잠시 후 다시 입력", warn);
+                    Show("잠시 후 다시 입력",warn);
                 }
                 else
                 {
-                    Show("다시 입력하세요", warn);
+                    Show("다시 입력",warn);
+                    noticeUntil = Time.time + 1.55f;
                 }
                 return;
             }
+            verified = true;
             misses = 0;
-            OpenFor(1);
+            reader.gameObject.SetActive(false);
+            MoveGate(true);
         }
 
-        private void OpenFor(int purpose)
+        private bool InPassage(Vector3 p)
         {
-            phase = purpose;
-            _Dismiss();
-            closeAfter = Time.time + 16f;
-            nextCheck = 0f;
-            seconds = -1;
-            Show(purpose == 1 ? "산책 잘 다녀오세요" : "어서 오세요", good);
-            if (click != null && moveClip != null) click.PlayOneShot(moveClip, .288f);
+            // Include the avatar's body radius at both ends of the stop.
+            return p.x > 1.64f && p.x < 3.94f && p.y > -1.1f && p.y < 3.5f &&
+                   p.z > 5.92f && p.z < 7.12f;
         }
 
-        private void Close()
+        public void _ToggleGate()
         {
-            if(phase!=0 && motion>.7f && click!=null && settleClip!=null)click.PlayOneShot(settleClip,.206f);
-            phase = 0;
-            latch.enabled = true;
-            _Dismiss();
+            var player = Networking.LocalPlayer;
+            if (!verified || moving || !Utilities.IsValid(player)) return;
+            Vector3 p = player.GetPosition();
+            float x = p.x - Mathf.Clamp(p.x,2.18f,3.62f);
+            float z = p.z - 6.56f;
+            if (p.y < -.8f || p.y > 1.96f || x*x + z*z > 7.84f) return;
+            if (open && InPassage(p))
+            {
+                Touch(true);
+                keypadLegend.text = "뒤로 이동";
+                keypadLegend.color = warn;
+                returnText.text = "뒤로";
+                noticeUntil = Time.time + 1.55f;
+                return;
+            }
+            MoveGate(!open);
+        }
+
+        private void MoveGate(bool opening)
+        {
+            open = opening;
+            moving = true;
+            noticeUntil = 0f;
+            if (!opening) latch.enabled = true;
+            SetControls();
+            if (click != null && moveClip != null) click.PlayOneShot(moveClip,.288f);
         }
 
         private void Slide(float drive)
@@ -241,83 +309,56 @@ namespace JejuCozyLoft
                 float t = Mathf.Clamp01((motion - .104f*i) / .792f);
                 poles[i].position = closed[i] + Vector3.right * (1.584f*t*t*(3f-2f*t));
             }
-            if (drive > .9f && motion >= .999f) latch.enabled = false;
-            if (drive <= 0f && motion <= 0f) ReadyForInput(!travelling);
+            if (motion != drive) return;
+            latch.enabled = !open;
+            moving = false;
+            SetControls();
+            if (click != null && settleClip != null) click.PlayOneShot(settleClip,.206f);
         }
 
-        private void _ReturnHome()
+        public override void OnPlayerRespawn(VRCPlayerApi player)
         {
-            travelling = false;
-            returning = false;
-            Close();
-            nextCheck = Time.time + .65f;
-        }
-
-        public override void OnPlayerRespawn(VRCPlayerApi p)
-        {
-            if (!Utilities.IsValid(p) || !p.isLocal) return;
+            if (!Utilities.IsValid(player) || !player.isLocal) return;
             if (tidePortal != null) tidePortal.SetActive(false);
-            _ReturnHome();
+            // A respawn never closes an open gate and never grants admission.
+            if (!verified) _Dismiss();
+            nextCheck = Time.time + .65f;
         }
 
         private void Update()
         {
             float now = Time.time;
-            if (phase != 0 && motion < 1f) Slide(1f);
-            if (phase == 0 && motion > 0f) Slide(0f);
+            if (moving) Slide(open ? 1f : 0f);
+            if (flashUntil > 0f && now >= flashUntil)
+            {
+                inputFeedback.color = unlit;
+                flashUntil = 0f;
+            }
             if (now < nextCheck) return;
             var player = Networking.LocalPlayer;
             if (!Utilities.IsValid(player)) return;
             Vector3 p = player.GetPosition();
-            nextCheck = now + .205f;
-            // The timber berth is permanent. Only this player's SDK marker
-            // and its trigger sleep offshore, with a margin for walking back.
+            nextCheck = now + .18f;
             if (tidePortal != null)
             {
                 float d2 = (p - tidePortal.transform.position).sqrMagnitude;
                 if (!tidePortal.activeSelf && d2 <= 25f) tidePortal.SetActive(true);
                 else if (tidePortal.activeSelf && d2 >= 42.25f) tidePortal.SetActive(false);
             }
-            bool inLine = p.x > 2.01f && p.x < 3.56f && p.y > -1 && p.y < 4f;
-            bool threshold = inLine && p.z > 6.195f && p.z < 7.585f;
+            if (noticeUntil > 0f && now >= noticeUntil)
+            {
+                noticeUntil = 0f;
+                if (verified) SetControls();
+                else Prompt();
+            }
+            // Admission, movement and the solid stop are per-client. Crossing
+            // either way, walking to the harbour and time do not toggle them.
+            if (verified) return;
+
             bool home = p.x > -7.21f && p.x < 9.04f && p.z > -5.28f && p.z < 7.39f;
-            bool towardHome = p.z < lastZ - .024f;
-            lastZ = p.z;
-
-            if (phase == 1)
-            {
-                if (p.z >= 7.56f && !latch.enabled && p.x >= 1.98f && p.x <= 4.44f)
-                {
-                    travelling = true;
-                    returning = false;
-                    Close();
-                }
-                else if (!threshold && (now > closeAfter || p.z < 3.38f ||
-                         Mathf.Abs(p.x - 2.79f) > 3.16f || p.z > 9.38f)) Close();
-                return;
-            }
-
-            if (phase == 2)
-            {
-                if (p.z < 6.07f && home) _ReturnHome();
-                else if (!threshold && (now > closeAfter || p.z > 8.95f ||
-                         Mathf.Abs(p.x - 2.79f) > 2.11f)) Close();
-                return;
-            }
-
-            if (travelling)
-            {
-                if (home && (p.z < 6.45f || !inLine)) { _ReturnHome(); return; }
-                if (p.z > 8.41f || towardHome) returning = true;
-                if (returning && p.z < 8.26f && p.z > 6.38f && inLine && motion <= 0f) OpenFor(2);
-                return;
-            }
-
-            // Keep the loft, roof, terrace and walled campsite intact. Catch an
-            // unapproved hop over the wall or a user-carried station outside.
             if (!home)
             {
-                _ReturnHome();
+                _Dismiss();
                 player.SetVelocity(Vector3.zero);
                 player.TeleportTo(insideLanding.position,insideLanding.rotation,
                     VRC_SceneDescriptor.SpawnOrientation.AlignPlayerWithSpawnPoint,false);
@@ -330,16 +371,17 @@ namespace JejuCozyLoft
                 if (delay != seconds)
                 {
                     seconds = delay;
-                    Show(delay > 0 ? delay.ToString() + "초 후 다시 입력" : "비밀번호 입력", delay > 0 ? warn : lit);
+                    if (delay > 0) Show(delay.ToString()+"초 대기",warn);
+                    else { rejectUntil = 0f; Prompt(); }
                 }
-                if (delay == 0) rejectUntil = 0;
             }
-            if (reader.gameObject.activeSelf && (now > expire || !CanReach(p) ||
-                (p-openedFrom).sqrMagnitude > 1.48f)) _Dismiss();
+            if ((reader.gameObject.activeSelf || expire > 0f) &&
+                (now >= expire || !CanReach(p) ||
+                 (reader.gameObject.activeSelf && (p-openedFrom).sqrMagnitude > 1.80f))) _Dismiss();
         }
 
-        // One block of SHA-256 over a per-installation 16-byte salt and eleven
-        // ASCII digits. Numeric input never becomes UI text or network data.
+        // Salted local puzzle check. The buffer is erased on confirm, cancel,
+        // walking away and inactivity. No input is sent to other clients.
         private uint[] salt = new uint[] { 0x93525C7Du, 0x363F257Eu, 0xBBAFE86Du, 0xA341320Du };
         private uint[] expected = new uint[] { 0x83344878u, 0xb553c620u, 0xd3de00ddu, 0x2e5884d1u, 0xf3277414u, 0x62a1ed3du, 0x8fbe171du, 0x3c8364aeu };
         private uint[] w = new uint[64];
@@ -357,9 +399,9 @@ namespace JejuCozyLoft
         {
             for (int i = 0; i < 4; i++) w[i] = salt[i];
             for (int i = 4; i < 15; i++) w[i] = 0u;
-            for (int i = 0; i < 11; i++) w[4+(i>>2)] |= entered[i] << (24-(i&3)*8);
-            w[6] |= 128u;
-            w[15] = 216u;
+            for (int i = 0; i < length; i++) w[4+(i>>2)] |= entered[i] << (24-(i&3)*8);
+            w[4+(length>>2)] |= 0x80u << (24-(length&3)*8);
+            w[15] = (uint)(16+length)*8u;
             for (int i = 16; i < 64; i++)
             {
                 uint x = w[i-15], y = w[i-2];
