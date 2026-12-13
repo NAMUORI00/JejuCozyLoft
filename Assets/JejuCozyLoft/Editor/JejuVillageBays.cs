@@ -15,7 +15,7 @@ public static partial class JejuGuestLayout
 {
     // Horizontal courses are baked separately from the trim. No vehicle
     // animation, additional materials or texture copies are needed here.
-    sealed class LaneBays
+    sealed partial class LaneBays
     {
         readonly GableWalk g=new GableWalk();
         readonly Trim paving=new Trim();
