@@ -45,9 +45,9 @@ public static partial class JejuGuestLayout
             marker=Tone(0xf6d292,100), edge=Tone(0x4e514e), enamel=Tone(0x306965);
         // A level top spans the full width of the existing storm parapet.
         // Two independent flights share a straight central landing.
-        const float top=-3.59f,low=-5.64f;
+        const float top=-3.555f,low=-5.64f;
         static readonly Vector3[] axis={
-            V(2.275f,-4.46f,-38.83f), V(2.09f,top,-40.29f),
+            V(2.275f,-4.46f,-39.543f), V(2.126f,top,-40.775f),
             V(1.624f,top,-41.86f), V(.741f,low,-45.39f),
             V(-1.82f,low,-55.79f), V(-8.74f,low,-54.61f),
             V(-16.56f,low,-53.44f)
@@ -56,7 +56,9 @@ public static partial class JejuGuestLayout
         static Vector3 Side(int i)=>Vector3.Cross(up,axis[i+1]-axis[i]).normalized;
         static Vector3 Joint(int i)
         {
-            if(i==0)return Side(0);
+            // Keep the approach parallel-sided. Turn on the landing so
+            // the inner run never gets steeper and the pavement stays clear.
+            if(i<=1)return Side(0);
             if(i==axis.Length-1)return Side(i-1);
             var a=Side(i-1);var b=Side(i);
             return (a+b)/(1+Vector3.Dot(a,b));
@@ -82,7 +84,7 @@ public static partial class JejuGuestLayout
             var cross=Side(i);
             var l=At(i,1);var h=At(i,-1);var end=At(i+1,1);var tail=At(i+1,-1);
             // A continuous collision slope lets very small avatars take the
-            // steps without a screen jolt. Treads straddle it within 87 mm.
+            // steps without a screen jolt. Treads straddle it within 91 mm.
             Skin(physics,l,h,tail,end,up,stone);
             EdgeGuard(i,1);EdgeGuard(i,-1);
             for(int k=0;k<count;k++)
@@ -181,7 +183,7 @@ public static partial class JejuGuestLayout
                 }
             }
         }
-        public void Install(Transform baseWalk)
+        public void Install(Transform baseWalk,Transform current=null)
         {
             for(int i=0;i<axis.Length-1;i++)Flight(i,new[]{5,1,12,6,4,4}[i]);
             Rail(-1);Rail(1);
@@ -197,8 +199,13 @@ public static partial class JejuGuestLayout
                 var b=Vector3.Lerp(At(5,-1),v,.753f);
                 Skin(physics,a,b,b+up*2.1f,a+up*2.1f,Vector3.right*sign,stone);
             }
-            var node=IslandDrive.Model("Harbour stair and lighthouse quay",baseWalk,deck.Bake("Tide steps and quay"),M("Salt washed cedar"));
-            node.gameObject.AddComponent<MeshCollider>().sharedMesh=physics.Bake("Tide steps walk surface");
+            var render=deck.Bake("Tide steps and quay");
+            var node=current?current:IslandDrive.Model("Harbour stair and lighthouse quay",baseWalk,render,M("Salt washed cedar"));
+            var collider=current?current.GetComponent<MeshCollider>():node.gameObject.AddComponent<MeshCollider>();
+            if(current && current.GetComponent<MeshFilter>().sharedMesh!=render)
+                throw new Exception("Unexpected harbour renderer");
+            collider.sharedMesh=null;
+            collider.sharedMesh=physics.Bake("Tide steps walk surface");
         }
 
         public static void Verify()
@@ -229,6 +236,23 @@ public static partial class JejuGuestLayout
             }
             Debug.Log("QUAY_STAIRS clear "+checkedSamples+" slope and headroom samples");
         }
+    }
+
+    public static void RefitPierEntrance()
+    {
+        var current=GameObject.Find("Harbour stair and lighthouse quay").transform;
+        new DockPath().Install(current.parent,current);
+        DockPath.Verify();
+        // Check walking past the bottom post in both directions.
+        for(int i=0;i<=60;i++)
+        {
+            float x=Lerp(.7f,3.85f,i/60f);
+            var p=V(x,-4.459f,-39.164f-(x-2.112f)*.11f);
+            if(Physics.CheckCapsule(p+Vector3.up*.36f,p+Vector3.up*1.83f,.30f,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                throw new Exception("Blocked promenade centre "+p);
+        }
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
     }
 
     public static void FitPierStairs()
