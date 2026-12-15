@@ -28,8 +28,8 @@ namespace JejuCozyLoft
         public void ToggleBedMirror(){
             if(bedMirror==null)return;
             if(bedMirror.activeSelf){SetMirrorOff();return;}
-            SelectView(bedMirror,"침대 천장 거울");
-            if(bedMirrorLabel!=null)bedMirrorLabel.text="천장 거울 · 켜짐";
+            SelectView(bedMirror,ko?"침대 천장 거울":"Bed ceiling mirror");
+            if(bedMirrorLabel!=null)bedMirrorLabel.text=BedLabel(true);
         }
         public GameObject vanityMirror;
         public JejuMirrorController vanityOwner;
@@ -39,7 +39,7 @@ namespace JejuCozyLoft
         public override void OnPlayerTriggerExit(VRC.SDKBase.VRCPlayerApi player){
             if(vanityOwner!=null && player!=null && player.isLocal)vanityOwner.LeaveVanity();
         }
-        public void SetVanity(){SelectView(vanityMirror,"욕실 거울");}
+        public void SetVanity(){SelectView(vanityMirror,ko?"욕실 거울":"Bath mirror");}
         public void LeaveVanity(){if(vanityMirror!=null && vanityMirror.activeSelf)SetMirrorOff();}
         public override void OnPlayerRespawn(VRC.SDKBase.VRCPlayerApi player){if(player!=null && player.isLocal)LeaveVanity();}
         public Renderer wovenRug;
@@ -82,10 +82,77 @@ namespace JejuCozyLoft
 
         private void Start()
         {
+            ko = IsKorean(VRC.SDKBase.VRCPlayerApi.GetCurrentLanguage());
             RestoreDefaultIfIdle();
             ApplyMirrorOpacity();
             FitControlHeight();
             if(proximityMenu)MarkLens(preferredMode);
+            RedrawLabels();
+        }
+
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            RedrawLabels();
+        }
+
+        // Repaints this controller's own labels from the views that are on now, the chosen
+        // mode and the slider. Start calls it too, so an early call before Start is harmless.
+        private void RedrawLabels()
+        {
+            if (proximityMenu) SelectPhysicalMode(preferredMode);
+            else UpdateLabels(ActiveViewLabel());
+            if (tvWideStatus != null) tvWideStatus.text = WideLabel(ActiveWideMode());
+            if (bedMirrorLabel != null) bedMirrorLabel.text = BedLabel(bedMirror != null && bedMirror.activeSelf);
+            if (opacitySlider != null) SetLocalOpacity(opacitySlider.value);
+        }
+        private int ActiveWideMode()
+        {
+            return (tvWideLQ != null && tvWideLQ.activeSelf) ? 1 : (tvWideHQ != null && tvWideHQ.activeSelf) ? 2
+                : (tvWideTransparent != null && tvWideTransparent.activeSelf) ? 3 : 0;
+        }
+        private string ActiveViewLabel()
+        {
+            if (bedMirror != null && bedMirror.activeSelf) return ko ? "침대 천장 거울" : "Bed ceiling mirror";
+            if (carpetMirror != null && carpetMirror.activeSelf) return ko ? "카펫 · 바닥 거울" : "Rug · Floor mirror";
+            if (televisionFeed != null && televisionFeed.activeSelf) return ko ? "TV · 전신 카메라" : "TV · Full-body camera";
+            if (HasWideView()) return WideLabel(ActiveWideMode());
+            if (!defaultFullLength)
+            {
+                int mode = (mirrorLQ != null && mirrorLQ.activeSelf) ? 1 : (mirrorHQ != null && mirrorHQ.activeSelf) ? 2
+                    : (mirrorCutout != null && mirrorCutout.activeSelf) ? 3 : 0;
+                // A mirror paired with the TV mirror carries the TV mirror's text (see SelectTVMirror).
+                if (mode != 0) return sharedTVMirror != null ? WideLabel(mode) : MirrorLabel(mode);
+            }
+            if (vanityMirror != null && vanityMirror.activeSelf) return ko ? "욕실 거울" : "Bath mirror";
+            return MirrorLabel(0);
+        }
+        // Modes: 0 off, 1 LQ, 2 HQ, 3 avatar cutout (the MarkLens order).
+        private string MirrorLabel(int mode)
+        {
+            return mode == 1 ? (ko ? "거울 · 기본" : "Mirror · Basic") : mode == 2 ? (ko ? "거울 · 고화질" : "Mirror · HQ")
+                : mode == 3 ? (ko ? "거울 · 아바타" : "Mirror · Avatar") : (ko ? "거울 · 꺼짐" : "Mirror · Off");
+        }
+        private string WideLabel(int mode)
+        {
+            return mode == 1 ? (ko ? "TV 앞 거울 · 가볍게" : "TV mirror · Lite") : mode == 2 ? (ko ? "TV 앞 거울 · 전체" : "TV mirror · Full")
+                : mode == 3 ? (ko ? "TV 앞 거울 · 아바타" : "TV mirror · Avatar") : (ko ? "TV 앞 거울 · 꺼짐" : "TV mirror · Off");
+        }
+        private string BedLabel(bool on)
+        {
+            return on ? (ko ? "천장 거울 · 켜짐" : "Ceiling mirror · On") : (ko ? "천장 거울 · 꺼짐" : "Ceiling mirror · Off");
+        }
+        // controlCaption is Korean scene data set by the editor tool; show its English name.
+        private string CaptionText()
+        {
+            if (ko || controlCaption == null) return controlCaption;
+            if (controlCaption == "욕실 거울") return "Bath mirror";
+            if (controlCaption == "전신 거울") return "Full-length mirror";
+            return controlCaption;
         }
         public bool HasActiveView()
         {
@@ -149,7 +216,7 @@ namespace JejuCozyLoft
         {
             preferredMode = mode;
             MarkLens(mode);
-            UpdateLabels(controlCaption+" · "+(mode==0?"꺼짐":mode==1?"가볍게":mode==2?"전체":"아바타"));
+            UpdateLabels(CaptionText()+" · "+(mode==0?(ko?"꺼짐":"Off"):mode==1?(ko?"가볍게":"Lite"):mode==2?(ko?"전체":"Full"):(ko?"아바타":"Avatar")));
             UpdatePhysicalMirror();
         }
         private void UpdatePhysicalMirror()
@@ -201,7 +268,7 @@ namespace JejuCozyLoft
             if (adjustableViews == null) return;
             for (int i = 0; i < adjustableViews.Length; i++)
                 if (adjustableViews[i] != null) adjustableViews[i].material.SetFloat("_MirrorOpacity", alpha);
-            if (opacityReadout != null) opacityReadout.text = "불투명도  " + Mathf.RoundToInt(100f * alpha) + "%";
+            if (opacityReadout != null) opacityReadout.text = (ko ? "불투명도  " : "Opacity  ") + Mathf.RoundToInt(100f * alpha) + "%";
         }
 
         public void SetMirrorOff()
@@ -220,12 +287,12 @@ namespace JejuCozyLoft
                  (mirrorCutout != null && mirrorCutout.activeSelf));
             if (sharedTVMirror != null && linkedViewActive) sharedTVMirror.ClearLinkedMirror();
             if(bedMirror!=null)bedMirror.SetActive(false);
-            if(bedMirrorLabel!=null)bedMirrorLabel.text="천장 거울 · 꺼짐";
+            if(bedMirrorLabel!=null)bedMirrorLabel.text=BedLabel(false);
             if(!separateWallMenus && vanityMirror!=null)vanityMirror.SetActive(false);
             if(tvWideLQ!=null)tvWideLQ.SetActive(false);
             if(tvWideHQ!=null)tvWideHQ.SetActive(false);
             if(tvWideTransparent!=null)tvWideTransparent.SetActive(false);
-            if(tvWideStatus!=null)tvWideStatus.text="TV 앞 거울 · 꺼짐";
+            if(tvWideStatus!=null)tvWideStatus.text=WideLabel(0);
             if (!separateWallMenus && mirrorLQ != null) mirrorLQ.SetActive(false);
             if (!defaultFullLength && mirrorHQ != null) mirrorHQ.SetActive(false);
             if (!separateWallMenus && mirrorCutout != null) mirrorCutout.SetActive(false);
@@ -236,7 +303,7 @@ namespace JejuCozyLoft
             if (videoSurface != null) videoSurface.enabled = true;
             if (videoPixelMask != null) videoPixelMask.SetActive(true);
             if (videoControls != null) videoControls.SetActive(true);
-            UpdateLabels("거울 · 꺼짐");
+            UpdateLabels(MirrorLabel(0));
         }
         private void SelectView(GameObject view, string label)
         {
@@ -257,19 +324,19 @@ namespace JejuCozyLoft
             if (defaultFullLength)
             {
                 tvWideLQ.SetActive(false); tvWideHQ.SetActive(false); tvWideTransparent.SetActive(false);
-                UpdateLabels("거울 · 꺼짐");
-                if(tvWideStatus!=null)tvWideStatus.text="TV 앞 거울 · 꺼짐";
+                UpdateLabels(MirrorLabel(0));
+                if(tvWideStatus!=null)tvWideStatus.text=WideLabel(0);
             }
             else
             {
                 mirrorLQ.SetActive(false); mirrorHQ.SetActive(false); mirrorCutout.SetActive(false);
                 if (videoControls != null) videoControls.SetActive(true);
-                UpdateLabels("거울 · 꺼짐");
+                UpdateLabels(MirrorLabel(0));
             }
         }
-        public void SetMirrorLQ() { if(proximityMenu){SelectPhysicalMode(1);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideLQ(); else SelectView(mirrorLQ,"거울 · 기본"); }
-        public void SetMirrorHQ() { if(proximityMenu){SelectPhysicalMode(2);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideHQ(); else SelectView(mirrorHQ,"거울 · 고화질"); }
-        public void SetMirrorCutout() { if(proximityMenu){SelectPhysicalMode(3);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideTransparent(); else SelectView(mirrorCutout,"거울 · 아바타"); }
+        public void SetMirrorLQ() { if(proximityMenu){SelectPhysicalMode(1);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideLQ(); else SelectView(mirrorLQ,MirrorLabel(1)); }
+        public void SetMirrorHQ() { if(proximityMenu){SelectPhysicalMode(2);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideHQ(); else SelectView(mirrorHQ,MirrorLabel(2)); }
+        public void SetMirrorCutout() { if(proximityMenu){SelectPhysicalMode(3);return;} if(sharedTVMirror!=null && !defaultFullLength)sharedTVMirror.SetTVWideTransparent(); else SelectView(mirrorCutout,MirrorLabel(3)); }
         private void SelectTVMirror(GameObject view,string label)
         {
             SelectView(view,label);
@@ -281,18 +348,18 @@ namespace JejuCozyLoft
                 if (sharedTVMirror.videoControls != null) sharedTVMirror.videoControls.SetActive(false);
             }
         }
-        public void SetTVWideLQ(){ SelectTVMirror(tvWideLQ,"TV 앞 거울 · 가볍게"); }
-        public void SetTVWideHQ(){ SelectTVMirror(tvWideHQ,"TV 앞 거울 · 전체"); }
-        public void SetTVWideTransparent(){ SelectTVMirror(tvWideTransparent,"TV 앞 거울 · 아바타"); }
+        public void SetTVWideLQ(){ SelectTVMirror(tvWideLQ,WideLabel(1)); }
+        public void SetTVWideHQ(){ SelectTVMirror(tvWideHQ,WideLabel(2)); }
+        public void SetTVWideTransparent(){ SelectTVMirror(tvWideTransparent,WideLabel(3)); }
         public void SetTVWideOff(){ if(HasWideView())SetMirrorOff(); }
         public void SetCarpet()
         {
-            SelectView(carpetMirror, "카펫 · 바닥 거울");
+            SelectView(carpetMirror, ko ? "카펫 · 바닥 거울" : "Rug · Floor mirror");
             if (wovenRug != null) wovenRug.enabled = false;
         }
         public void SetTV()
         {
-            SelectView(televisionFeed, "TV · 전신 카메라");
+            SelectView(televisionFeed, ko ? "TV · 전신 카메라" : "TV · Full-body camera");
             if (televisionScreen != null) televisionScreen.SetActive(true);
             if (videoSurface != null) videoSurface.enabled = false;
             if (videoPixelMask != null) videoPixelMask.SetActive(false);

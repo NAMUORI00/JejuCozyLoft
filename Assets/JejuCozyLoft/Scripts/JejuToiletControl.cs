@@ -15,7 +15,30 @@ namespace JejuCozyLoft
         private int heard;
         private float angle;
         private float restingWaterY;
-        private void Start() { if (bowlWater != null) restingWaterY = bowlWater.localPosition.y; }
+
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            DrawLabel();
+        }
+
+        // The lid handle follows the lid. The flush button keeps a fixed hint.
+        private void DrawLabel()
+        {
+            if (hinge != null) InteractionText = lidUp ? (ko ? "변기 뚜껑 닫기" : "Close lid") : (ko ? "변기 뚜껑 열기" : "Open lid");
+            else InteractionText = ko ? "물 내리기" : "Flush";
+        }
+
+        private void Start()
+        {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
+            DrawLabel();
+            if (bowlWater != null) restingWaterY = bowlWater.localPosition.y;
+        }
         public override void Interact()
         {
             if (!Utilities.IsValid(Networking.LocalPlayer)) return;
@@ -32,7 +55,7 @@ namespace JejuCozyLoft
             {
                 angle = Mathf.MoveTowards(angle, lidUp ? 79f : 0f, Time.deltaTime * 160f);
                 hinge.localRotation = Quaternion.Euler(angle,0,0);
-                InteractionText = lidUp ? "변기 뚜껑 닫기" : "변기 뚜껑 열기";
+                DrawLabel();
             }
             else if (bowlWater != null && hasFlushed)
             {

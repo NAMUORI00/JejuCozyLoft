@@ -36,8 +36,19 @@ namespace JejuCozyLoft
         [UdonSynced] private bool sharedOpen;
         private float motion;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            if (started) SetControls();
+        }
+
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
             started=true;
             latch.enabled = true;
             if (tidePortal != null) tidePortal.SetActive(false);
@@ -55,10 +66,12 @@ namespace JejuCozyLoft
             railsTouch.enabled = free && !open;
             keypadTouch.enabled = free;
             returnTouch.enabled = free;
-            InteractionText = open ? "정낭 닫기" : "정낭 열기";
-            actionText.text = moving ? (open ? "여는 중" : "닫는 중") : (open ? "닫기" : "열기");
+            InteractionText = ko ? (open ? "정낭 닫기" : "정낭 열기") : (open ? "Close gate" : "Open gate");
+            actionText.text = ko ? (moving ? (open ? "여는 중" : "닫는 중") : (open ? "닫기" : "열기"))
+                                 : (moving ? (open ? "Opening" : "Closing") : (open ? "Close" : "Open"));
             returnText.text = actionText.text;
-            keypadLegend.text = moving ? "정낭" : (open ? "열림" : "닫힘");
+            keypadLegend.text = ko ? (moving ? "정낭" : (open ? "열림" : "닫힘"))
+                                   : (moving ? "Gate" : (open ? "Open" : "Closed"));
             keypadLegend.color = open ? good : lit;
         }
 
@@ -99,9 +112,10 @@ namespace JejuCozyLoft
             if (open && (InPassage(p) || Occupied()))
             {
                 Touch(true);
-                keypadLegend.text = InPassage(p) ? "뒤로 이동" : "통행 중";
+                bool here = InPassage(p);
+                keypadLegend.text = ko ? (here ? "뒤로 이동" : "통행 중") : (here ? "Step back" : "Path in use");
                 keypadLegend.color = warn;
-                returnText.text = InPassage(p) ? "뒤로" : "대기";
+                returnText.text = ko ? (here ? "뒤로" : "대기") : (here ? "Back" : "Wait");
                 noticeUntil = Time.time + 1.55f;
                 return;
             }

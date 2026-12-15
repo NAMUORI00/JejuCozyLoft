@@ -72,9 +72,38 @@ namespace JejuCozyLoft
         public override void OnPostSerialization(VRC.Udon.Common.SerializationResult result){if(!result.success)dirty=true;}
         private bool IsWriter(){return Networking.IsOwner(gameObject);}
         private void Start(){
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
             if(profileSnapshotCamera!=null)profileSnapshotCamera.enabled=false;
             if(profileFillLight!=null)profileFillLight.enabled=false;
             RefreshRoster();
+        }
+
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            // Same redraw as OnDeserialization; it only reads the synced arrays and scene labels.
+            RefreshRoster();
+        }
+
+        // Roles and platforms are synced from the owner as fixed keys (Reconcile, ResolvePlatformLabel).
+        // They stay unchanged in the synced data and are translated here, only when drawn.
+        private string RoleText(string role)
+        {
+            if (ko || role == null) return role;
+            if (role == "INSTANCE MASTER · 방장") return "Instance master";
+            if (role == "INSTANCE OWNER") return "Instance owner";
+            if (role == "VRC+ SUPPORTER") return "VRC+ supporter";
+            if (role == "방문객") return "Guest";
+            return role;
+        }
+        private string PlatformText(string platform)
+        {
+            if (ko || platform == null || !platform.StartsWith("미확인")) return platform;
+            return "Unknown" + platform.Substring(3);
         }
         private int FindName(string nickname){return Array.IndexOf(names,nickname);}
         private int[] Grow(int[] array,int size){var a=new int[size];Array.Copy(array,a,array.Length);return a;}
@@ -195,22 +224,22 @@ namespace JejuCozyLoft
             }
             var local=Networking.LocalPlayer;
             if(selectSelf && Utilities.IsValid(local)){int i=FindName(local.displayName);if(i>=0){selected=i;page=i/6;selectSelf=false;}}
-            if(countHeaderLabel)countHeaderLabel.text="접속 중 "+online+"명  ·  방문 기록 "+names.Length+"명";
+            if(countHeaderLabel)countHeaderLabel.text=(ko?"접속 중 ":"Online ")+online+(ko?"명  ·  방문 기록 ":"  ·  Visitors ")+names.Length+(ko?"명":"");
             if(pageIndicatorLabel)pageIndicatorLabel.text=(page+1)+" / "+Mathf.Max(1,(names.Length+5)/6);
             for(int r=0;r<rowTextSlots.Length;r++){
                 int i=page*6+r;bool has=i<names.Length,away=has && ids[i]==0;
                 var tint=away?new Color(.60f,.60f,.60f,1):Color.white;
-                if(rowTextSlots[r]){rowTextSlots[r].text=has?names[i]+(away?"  ·  퇴실":""):"";rowTextSlots[r].color=tint;}
+                if(rowTextSlots[r]){rowTextSlots[r].text=has?names[i]+(away?(ko?"  ·  퇴실":"  ·  Left"):""):"";rowTextSlots[r].color=tint;}
                 if(rowPortraitImages[r]){rowPortraitImages[r].enabled=has;rowPortraitImages[r].texture=has?Portrait(i):fallbackPortraitTexture;rowPortraitImages[r].color=tint;}
                 if(rowBackgrounds[r])rowBackgrounds[r].color=!has?new Color(.16f,.14f,.12f,.3f):i==selected?new Color(.36f,.29f,.20f,.85f):new Color(.22f,.19f,.16f,.65f);
             }
             if(selected>=names.Length)return;
             int s=selected;bool active=ids[s]>0;
             profileNicknameLabel.text=names[s];
-            profilePlatformLabel.text="플랫폼 · "+platforms[s];
-            profileBadgesLabel.text=(active?"":"퇴실  ·  ")+badges[s]+(Utilities.IsValid(local)&&local.displayName==names[s]?"  ·  ME":"");
+            profilePlatformLabel.text=(ko?"플랫폼 · ":"Platform · ")+PlatformText(platforms[s]);
+            profileBadgesLabel.text=(active?"":(ko?"퇴실  ·  ":"Left  ·  "))+RoleText(badges[s])+(Utilities.IsValid(local)&&local.displayName==names[s]?"  ·  ME":"");
             int seconds=stayed[s]+(active?Mathf.Max(0,Now()-joined[s]):0);
-            profileAvatarSpecLabel.text="아바타 "+(eyeCm[s]*.01f).ToString("F2")+"m  ·  누적 체류 "+(seconds/60)+"분";
+            profileAvatarSpecLabel.text=(ko?"아바타 ":"Avatar ")+(eyeCm[s]*.01f).ToString("F2")+(ko?"m  ·  누적 체류 ":"m  ·  Total stay ")+(seconds/60)+(ko?"분":" min");
             profilePortraitImage.texture=Portrait(s);profilePortraitImage.color=active?Color.white:new Color(.65f,.65f,.65f,1);
         }
         private void SelectRowOnPage(int row){int i=page*6+row;if(i<names.Length){selectSelf=false;selected=i;RefreshRoster();}}

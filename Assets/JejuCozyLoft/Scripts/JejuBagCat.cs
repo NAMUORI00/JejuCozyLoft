@@ -64,8 +64,26 @@ namespace JejuCozyLoft
         private const float HiddenScale = .085f;
         private const float HiddenDepth = .027f;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            DrawLabel();
+        }
+
+        // Every site (the director's bag and the proxy pockets) offers a closer look.
+        private void DrawLabel()
+        {
+            InteractionText = ko ? "살펴보기" : "Take a look";
+        }
+
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
+            DrawLabel();
             if (director != null) return;
             initialized = true;
             ApplyInstanceState();

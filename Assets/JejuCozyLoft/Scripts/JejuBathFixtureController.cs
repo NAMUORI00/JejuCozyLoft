@@ -31,9 +31,40 @@ namespace JejuCozyLoft
         private float shownLevel=-1;
         private Material poolMaterial;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            DrawLabel(visualsRunning);
+        }
+
+        private void DrawLabel(bool running)
+        {
+            if(fixtureMode==2){InteractionText=ko?"욕조 배수 마개 여닫기":"Open or close bath drain";return;}
+            InteractionText=Prompt(running);
+        }
+
+        // offPrompt/onPrompt hold the Korean hint set per fixture in the scene.
+        private string Prompt(bool running)
+        {
+            string label=running?onPrompt:offPrompt;
+            if(ko)return label;
+            if(label=="켜기")return "On";
+            if(label=="끄기")return "Off";
+            if(label=="욕조 온수 받기")return "Fill bath";
+            if(label=="욕조 물 끄기")return "Turn off bath tap";
+            if(label=="해바라기 샤워기 켜기")return "Turn on rain shower";
+            if(label=="해바라기 샤워기 끄기")return "Turn off rain shower";
+            return running?"Off":"On";
+        }
+
         private void Start()
         {
-            if(fixtureMode==2){InteractionText="욕조 배수 마개 여닫기";return;}
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
+            if(fixtureMode==2){DrawLabel(false);return;}
             if(waterSurfaceRenderer!=null)poolMaterial=waterSurfaceRenderer.material;
             SetFlow(isRunning);
             if(waterAudio!=null)waterAudio.volume=0;
@@ -88,7 +119,7 @@ namespace JejuCozyLoft
         {
             visualsRunning=running;
             if(poolMaterial!=null&&poolMaterial.HasProperty("_Pouring"))poolMaterial.SetFloat("_Pouring",running?1:0);
-            InteractionText=running?onPrompt:offPrompt;
+            DrawLabel(running);
             if(flowVisual!=null)flowVisual.gameObject.SetActive(running);
             if(primaryWaterParticles!=null){
                 if(running)primaryWaterParticles.Play();else primaryWaterParticles.Stop(true,ParticleSystemStopBehavior.StopEmitting);

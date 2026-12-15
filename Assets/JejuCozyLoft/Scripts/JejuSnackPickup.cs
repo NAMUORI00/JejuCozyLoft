@@ -32,7 +32,34 @@ namespace JejuCozyLoft
         private bool knownOpened;
         private int knownPortions=4;
         private Vector3 fullScale;
+        // The pickup's grab hint as set in the scene (Korean), read once in Start.
+        private string grabLabel;
+        private bool started;
+
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            DrawLabels();
+        }
+
+        private void DrawLabels(){
+            if(!started||pickup==null)return;
+            pickup.InteractionText=ko?grabLabel:GrabEnglish();
+            pickup.UseText=!opened?(ko?"포장 열기":(drink?"Open can":"Open bag")):(portions==0?(ko?"비었음":"Empty"):(drink?(ko?"한 모금 · ":"Sip · "):(ko?"한 입 · ":"Bite · "))+portions);
+        }
+        private string GrabEnglish(){
+            if(grabLabel=="라거 집기")return "Pick up lager";
+            if(grabLabel=="감자칩 집기")return "Pick up chips";
+            return "Pick up";
+        }
         private void Start(){
+            ko=IsKorean(VRCPlayerApi.GetCurrentLanguage());
+            if(pickup!=null)grabLabel=pickup.InteractionText;
+            started=true;
             fullScale=wrapping.localScale;
             home=transform.position;
             if(pouchGrip!=null)fullGrip=pouchGrip.size;
@@ -75,7 +102,7 @@ namespace JejuCozyLoft
                     pouchGrip.center=Vector3.up*(fullGrip.y*factor*.5f);
                 }
             }
-            if(pickup!=null)pickup.UseText=!opened?"포장 열기":(portions==0?"비었음":(drink?"한 모금 · ":"한 입 · ")+portions);
+            DrawLabels();
         }
         private void Update(){
             if(!Networking.IsOwner(gameObject)||pickup==null)return;

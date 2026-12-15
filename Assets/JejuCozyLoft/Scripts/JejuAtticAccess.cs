@@ -41,12 +41,34 @@ namespace JejuCozyLoft
         private float hatchFraction, hatchHoldUntil;
         private bool descending;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            DrawLabel();
+        }
+
+        // Every instance writes its own hint: the hatch follows the trip state,
+        // the window handle, sill rocker and rooflight face keep a fixed one.
+        private void DrawLabel()
+        {
+            if (isWindowHandle) InteractionText = ko ? "창문 열고 방으로" : "Window to room";
+            else if (isSill) InteractionText = ko ? "창문 열고 지붕으로" : "Window to roof";
+            else if (isHatchFace) InteractionText = ko ? "채광창" : "Skylight";
+            else if (hatchPivot != null)
+                InteractionText = onRoof || admitted ? (ko ? "주방으로" : "To kitchen") : (ko ? "지붕으로" : "To roof");
+        }
+
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
+            DrawLabel();
             if (hatchPivot != null)
             {
                 if (keypad != null) keypad.SetActive(false);
-                InteractionText = "지붕으로";
                 CloseWindow();
             }
         }
@@ -115,7 +137,7 @@ namespace JejuCozyLoft
                 else
                 {
                     onRoof = true;
-                    InteractionText = "주방으로";
+                    DrawLabel();
                     MoveLocalPlayer(roofLanding);
                     ScheduleRoomWatch();
                 }
@@ -307,7 +329,7 @@ namespace JejuCozyLoft
         public void LeaveRoom()
         {
             admitted=false; onRoof=false; passedJoin=false;
-            InteractionText = "지붕으로";
+            DrawLabel();
             CloseWindow();
             if (windowWallMirror != null) windowWallMirror.SuspendViews();
             if (roomMirror != null && roomMirror.sharedTVMirror == null) roomMirror.SuspendViews();

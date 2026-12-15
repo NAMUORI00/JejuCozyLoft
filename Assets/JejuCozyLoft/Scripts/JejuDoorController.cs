@@ -72,14 +72,52 @@ namespace JejuCozyLoft
         private bool _hasInitialized;
         private bool _receivedState;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            if (_hasInitialized) InteractionText = Prompt(isOpen);
+        }
+
+        // The prompt fields hold the Korean hint set per door in the scene.
+        private string Prompt(bool open)
+        {
+            string label = open ? openInteractionText : closedInteractionText;
+            if (ko) return label;
+            if (label == "문 열기") return "Open door";
+            if (label == "문 닫기") return "Close door";
+            if (label == "현관문 열기") return "Open front door";
+            if (label == "현관문 닫기") return "Close front door";
+            if (label == "현관 방화문 열기") return "Open front door";
+            if (label == "현관 방화문 닫기") return "Close front door";
+            if (label == "화장실 문 열기") return "Open bathroom door";
+            if (label == "화장실 문 닫기") return "Close bathroom door";
+            if (label == "3연동 중문 열기") return "Open sliding door";
+            if (label == "3연동 중문 닫기") return "Close sliding door";
+            if (label == "카페 통유리 창문 열기") return "Open café window";
+            if (label == "카페 통유리 창문 닫기") return "Close café window";
+            if (label == "커튼 열기") return "Open curtain";
+            if (label == "커튼 치기") return "Close curtain";
+            if (label == "암막 커튼 열기") return "Open blackout curtain";
+            if (label == "암막 커튼 치기") return "Close blackout curtain";
+            if (label == "다락 커튼 열기") return "Open loft curtain";
+            if (label == "다락 커튼 치기") return "Close loft curtain";
+            if (label == "문 고정대 펴기 / 접기") return "Lower / raise door stop";
+            return open ? "Close" : "Open";
+        }
+
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
             if (!_receivedState) isOpen = startOpen;
             _targetBlend = analog ? fraction : (isOpen ? 1f : 0f);
             _blend = _targetBlend;
             _hasInitialized = true;
             ApplyDoorTransform(_blend);
-            InteractionText = isOpen ? openInteractionText : closedInteractionText;
+            InteractionText = Prompt(isOpen);
         }
 
         public override void Interact()
@@ -105,7 +143,7 @@ namespace JejuCozyLoft
         private void ApplyStateChange(bool playSfx)
         {
             _targetBlend = analog ? fraction : (isOpen ? 1f : 0f);
-            InteractionText = isOpen ? openInteractionText : closedInteractionText;
+            InteractionText = Prompt(isOpen);
 
             if (playSfx && sfxSource != null)
             {

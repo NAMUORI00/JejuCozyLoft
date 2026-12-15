@@ -12,6 +12,34 @@ namespace JejuCozyLoft
         public QvPen_PenManager[] pens;
         public QvPen_EraserManager[] erasers;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            DrawLabel();
+        }
+
+        private void Start()
+        {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
+            DrawLabel();
+        }
+
+        // The owner resets the whole station. Everyone else erases only their own ink.
+        private void DrawLabel()
+        {
+            bool owner = Utilities.IsValid(Networking.LocalPlayer) && Networking.IsOwner(gameObject);
+            InteractionText = owner ? (ko ? "전체 초기화" : "Reset all") : (ko ? "내 잉크 지우기" : "Erase my ink");
+        }
+
+        public override void OnOwnershipTransferred(VRCPlayerApi player)
+        {
+            DrawLabel();
+        }
+
         public override void Interact()
         {
             if (!Networking.IsOwner(gameObject)) {

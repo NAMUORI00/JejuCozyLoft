@@ -243,6 +243,18 @@ namespace JejuCozyLoft
         public Text clockLabel;
         public Text weatherButtonLabel;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            // Redraw the clock, status and weather-button labels for the current state.
+            // Skipped until the first evaluation has run (Start draws them in the right language).
+            if (_baseRatesCached) EvaluateCycleAndApply(GetSyncedSeconds(), .02f, true);
+        }
+
         [Header("Rust-Style Global Time & Weather Config")]
         public float dayLengthSeconds = 1800f; // 30 real minutes = 24h game day
         [UdonSynced] public bool globalTimeMode = true;
@@ -307,6 +319,7 @@ namespace JejuCozyLoft
 
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
             if(summitTerrain!=null && summitMaterial!=null)
             {
                 var land=summitTerrain.bounds;
@@ -1715,32 +1728,32 @@ namespace JejuCozyLoft
             {
                 string hStr = hh < 10 ? "0" + hh.ToString() : hh.ToString();
                 string mStr = mm < 10 ? "0" + mm.ToString() : mm.ToString();
-                clockLabel.text = "시각  " + hStr + ":" + mStr;
+                clockLabel.text = (ko ? "시각  " : "Time  ") + hStr + ":" + mStr;
             }
 
-            string todTitle = nightW > 0.55f ? "밤" : (sunsetW > 0.42f ? (gameHour < 12f ? "새벽" : "노을") : "낮");
-            string wxTitle = weatherOverride==5 || rainAmt>.70f && nightW>.5f ? "폭풍우" :
-                windFront>.8f && rainAmt+snowAmt<.09f ? "강풍" : snowAmt > 0.14f ? "눈" : (rainAmt > 0.14f ? "비" : "맑음");
-            if(shownFront==SeaFog) wxTitle="해무 · 해풍";
-            else if(shownFront==Drizzle) wxTitle="낮은 구름 · 이슬비";
-            else if(shownFront==SunShower) wxTitle="햇살 · 소나기";
-            else if(shownFront==SummitSnow) wxTitle="해안 비 · 한라산 눈";
-            else if(shownFront==SnowDrift) wxTitle="눈 · 돌풍";
-            else if(shownFront==OffshoreStorm) wxTitle="먼바다 뇌우";
+            string todTitle = nightW > 0.55f ? (ko ? "밤" : "Night") : (sunsetW > 0.42f ? (gameHour < 12f ? (ko ? "새벽" : "Dawn") : (ko ? "노을" : "Sunset")) : (ko ? "낮" : "Day"));
+            string wxTitle = weatherOverride==5 || rainAmt>.70f && nightW>.5f ? (ko ? "폭풍우" : "Storm") :
+                windFront>.8f && rainAmt+snowAmt<.09f ? (ko ? "강풍" : "Gale") : snowAmt > 0.14f ? (ko ? "눈" : "Snow") : (rainAmt > 0.14f ? (ko ? "비" : "Rain") : (ko ? "맑음" : "Clear"));
+            if(shownFront==SeaFog) wxTitle=ko ? "해무 · 해풍" : "Sea fog · breeze";
+            else if(shownFront==Drizzle) wxTitle=ko ? "낮은 구름 · 이슬비" : "Low cloud · drizzle";
+            else if(shownFront==SunShower) wxTitle=ko ? "햇살 · 소나기" : "Sun · showers";
+            else if(shownFront==SummitSnow) wxTitle=ko ? "해안 비 · 한라산 눈" : "Rain · snow on Mt. Halla";
+            else if(shownFront==SnowDrift) wxTitle=ko ? "눈 · 돌풍" : "Snow · gusts";
+            else if(shownFront==OffshoreStorm) wxTitle=ko ? "먼바다 뇌우" : "Offshore storm";
             if (statusLabel != null)
             {
-                string prefix = globalTimeMode ? "자동 · " : "고정 · ";
+                string prefix = globalTimeMode ? (ko ? "자동 · " : "Auto · ") : (ko ? "고정 · " : "Fixed · ");
                 statusLabel.text = prefix + todTitle + " · " + wxTitle;
             }
             if (weatherButtonLabel != null)
             {
-                string ovStr = "자동";
-                if (weatherOverride == 1) ovStr = "맑음";
-                else if (weatherOverride == 2) ovStr = "비";
-                else if (weatherOverride == 3) ovStr = "눈";
-                else if (weatherOverride == 4) ovStr = "강풍";
-                else if (weatherOverride == 5) ovStr = "폭풍우";
-                weatherButtonLabel.text = "날씨  ·  " + ovStr;
+                string ovStr = ko ? "자동" : "Auto";
+                if (weatherOverride == 1) ovStr = ko ? "맑음" : "Clear";
+                else if (weatherOverride == 2) ovStr = ko ? "비" : "Rain";
+                else if (weatherOverride == 3) ovStr = ko ? "눈" : "Snow";
+                else if (weatherOverride == 4) ovStr = ko ? "강풍" : "Gale";
+                else if (weatherOverride == 5) ovStr = ko ? "폭풍우" : "Storm";
+                weatherButtonLabel.text = (ko ? "날씨  ·  " : "Weather  ·  ") + ovStr;
             }
         }
     }

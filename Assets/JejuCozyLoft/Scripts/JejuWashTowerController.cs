@@ -22,8 +22,20 @@ namespace JejuCozyLoft
             if (phase == lastDisplayState && remaining == lastSeconds) return;
             lastDisplayState=phase;lastSeconds=remaining;
             int seconds=remaining%60;
-            if (phase == 1) cycleDisplay.text="세탁 중   "+(remaining/60)+":"+(seconds<10?"0":"")+seconds;
-            else cycleDisplay.text=phase==0?"대기":"완료";
+            if (phase == 1) cycleDisplay.text=(ko?"세탁 중   ":"Washing   ")+(remaining/60)+":"+(seconds<10?"0":"")+seconds;
+            else cycleDisplay.text=phase==0?(ko?"대기":"Idle"):(ko?"완료":"Done");
+        }
+
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            // Force a redraw of the current phase and countdown.
+            lastDisplayState = -1;
+            RefreshDisplay(Time.time);
         }
         public float cycleSeconds=90f;
         private int phase;
@@ -35,6 +47,7 @@ namespace JejuCozyLoft
 
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
             if(loopAudio!=null){loopAudio.playOnAwake=false;loopAudio.volume=0;loopAudio.Stop();}
         }
         private void Update()

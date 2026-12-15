@@ -228,9 +228,9 @@ namespace JejuCozyLoft
             if(bgmSource!=null && bgmSource.mute){gainNow=0;bgmSource.volume=0;}
             Seat(17,musicOn,0);
             Seat(18,effectsOn,0);
-            if (effectsLabel != null) effectsLabel.text = effectsOn ? "효과음 켜짐" : "효과음 꺼짐";
-            if (musicLabel != null) musicLabel.text = musicOn ? "BGM 켜짐" : "BGM 꺼짐";
-            if (movieQuietLabel != null) movieQuietLabel.text = "영상 로딩·재생 중에는 BGM만 음소거";
+            if (effectsLabel != null) effectsLabel.text = effectsOn ? (ko ? "효과음 켜짐" : "SFX on") : (ko ? "효과음 꺼짐" : "SFX off");
+            if (musicLabel != null) musicLabel.text = musicOn ? (ko ? "BGM 켜짐" : "BGM on") : (ko ? "BGM 꺼짐" : "BGM off");
+            if (movieQuietLabel != null) movieQuietLabel.text = ko ? "영상 로딩·재생 중에는 BGM만 음소거" : "BGM mutes while video loads/plays";
         }
 
 
@@ -245,12 +245,28 @@ namespace JejuCozyLoft
         public Text[] lightReadouts, automaticReadouts;
         public Image[] lightTiles;
         public string[] fixtureNames;
+        // English names in the same order, filled by Jeju/Language/Fill world language board.
+        public string[] fixtureNamesEn;
 
         private float _brightness = 0.85f;
         private int _audioPreset = 1; // 0 = Mute, 1 = Soft (Default), 2 = Full
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            // ApplyAll is what Start runs. It re-applies the current local settings (idempotent) and
+            // redraws the sound, audio-level, light-state and brightness labels. Nothing it uses is
+            // set up in Start, so it is also safe if this fires before Start.
+            ApplyAll();
+        }
+
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
             ApplyAll();
             RefreshRoomPilots();
             // The saved TV playlist remains available through the TV controls.
@@ -331,13 +347,14 @@ namespace JejuCozyLoft
             bool follow = timeWeatherController.automaticLighting;
             if (automaticReadouts != null)
                 for (int i = 0; i < automaticReadouts.Length; i++)
-                    automaticReadouts[i].text = follow ? "낮밤 자동 조명  켜짐" : "낮밤 자동 조명  꺼짐";
+                    automaticReadouts[i].text = follow ? (ko ? "낮밤 자동 조명  켜짐" : "Day/night auto lights  On") : (ko ? "낮밤 자동 조명  꺼짐" : "Day/night auto lights  Off");
             if (fixtureNames == null || fixtureNames.Length == 0 || lightReadouts == null) return;
             for (int i = 0; i < lightReadouts.Length; i++)
             {
                 int slot = i % fixtureNames.Length;
                 bool lit = timeWeatherController.IsFixtureOn(slot);
-                lightReadouts[i].text = fixtureNames[slot] + (lit ? "   켜짐" : "   꺼짐");
+                string fixture = ko || fixtureNamesEn == null || slot >= fixtureNamesEn.Length ? fixtureNames[slot] : fixtureNamesEn[slot];
+                lightReadouts[i].text = fixture + (lit ? (ko ? "   켜짐" : "   On") : (ko ? "   꺼짐" : "   Off"));
                 lightTiles[i].color = lit ? new Color(.29f,.36f,.31f) : new Color(.18f,.19f,.20f);
             }
         }
@@ -389,21 +406,21 @@ namespace JejuCozyLoft
             float bgmVol = DefaultScore;
             float rainScale = 0.65f;
             float natureScale = 0.60f;
-            string audioStr = "음량 보통";
+            string audioStr = ko ? "음량 보통" : "Normal volume";
 
             if (_audioPreset == 0)
             {
                 bgmVol = 0.0f;
                 rainScale = 0.0f;
                 natureScale = 0.0f;
-                audioStr = "사운드: 끔";
+                audioStr = ko ? "사운드: 끔" : "Sound: off";
             }
             else if (_audioPreset == 2)
             {
                 bgmVol = DefaultScore * 1.4f;
                 rainScale = .84f;
                 natureScale = .782f;
-                audioStr = "음량 크게";
+                audioStr = ko ? "음량 크게" : "Loud volume";
             }
 
             scoreLevel = bgmVol;
@@ -434,8 +451,8 @@ namespace JejuCozyLoft
         private void UpdateComfortText()
         {
             if (comfortStatusLabel == null) return;
-            string label = Mathf.Abs(_brightness-.85f)<.009f ? "기본" : (_brightness<=.31f ? "수면" : (_brightness>=1.24f ? "밝음" : Mathf.RoundToInt(_brightness/.85f*100f)+"%"));
-            comfortStatusLabel.text = "밝기  "+label+"     ·     필름 고정";
+            string label = Mathf.Abs(_brightness-.85f)<.009f ? (ko ? "기본" : "Default") : (_brightness<=.31f ? (ko ? "수면" : "Sleep") : (_brightness>=1.24f ? (ko ? "밝음" : "Bright") : Mathf.RoundToInt(_brightness/.85f*100f)+"%"));
+            comfortStatusLabel.text = (ko ? "밝기  " : "Brightness  ")+label+(ko ? "     ·     필름 고정" : "     ·     Film locked");
         }
     }
 }

@@ -31,8 +31,25 @@ namespace JejuCozyLoft
         private float glowPower, crackleVolume, nextRainCheck;
         private bool settled, ready;
 
+        // Korean when the player's VRChat display language is Korean, English otherwise.
+        private bool ko;
+        private bool IsKorean(string language) { return language != null && language.StartsWith("ko"); }
+
+        public override void OnLanguageChanged(string language)
+        {
+            ko = IsKorean(language);
+            if (ready) DrawLabel(!lit && weather.IsHeavyCourtyardRain());
+        }
+
+        private void DrawLabel(bool downpour)
+        {
+            if (lit) InteractionText = ko ? "장작불 끄기" : "Put out the fire";
+            else InteractionText = downpour ? (ko ? "폭우로 점화 불가" : "Too wet to light") : (ko ? "장작불 켜기" : "Light the fire");
+        }
+
         private void Start()
         {
+            ko = IsKorean(VRCPlayerApi.GetCurrentLanguage());
             flameMaterial = flames.material;
             emberMaterial = embers.material;
             if(splitLogs!=null)logMaterial=splitLogs.material;
@@ -107,8 +124,7 @@ namespace JejuCozyLoft
             if (smokeLevel > .008f && !smoke.isPlaying) smoke.Play();
             if (smokeLevel <= .008f && smoke.isEmitting) smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             settled = age >= (lit ? 7f : 14f);
-            if (lit) InteractionText = "장작불 끄기";
-            else InteractionText = weather.IsHeavyCourtyardRain() ? "폭우로 점화 불가" : "장작불 켜기";
+            DrawLabel(!lit && weather.IsHeavyCourtyardRain());
         }
 
         private void Update()
@@ -119,7 +135,7 @@ namespace JejuCozyLoft
                 nextRainCheck = Time.time + 1f;
                 bool downpour = weather.IsHeavyCourtyardRain();
                 if (lit && downpour && Networking.IsOwner(gameObject)) ChangeTarget(false);
-                if (!lit) InteractionText = downpour ? "폭우로 점화 불가" : "장작불 켜기";
+                if (!lit) DrawLabel(downpour);
             }
             if (!settled) Refresh();
             else if (lit && Time.time>=nextPulse)
