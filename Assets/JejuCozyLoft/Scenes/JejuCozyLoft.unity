@@ -66995,7 +66995,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &420129576
 RectTransform:
   m_ObjectHideFlags: 0
@@ -106734,7 +106734,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &659903841
 RectTransform:
   m_ObjectHideFlags: 0
@@ -243790,7 +243790,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   interactTextPlacement: {fileID: 0}
-  interactText: "\uBC88\uD638\uD310 \uD06C\uAC8C \uBCF4\uAE30"
+  interactText: "\uC815\uB0AD \uC5F4\uAE30"
   interactTextGO: {fileID: 0}
   proximity: 3.08
   OutlineRenderers: []
@@ -244052,7 +244052,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 1
   m_ProvidesContacts: 0
-  m_Enabled: 0
+  m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 0.237, y: 0.244, z: 0.172}
   m_Center: {x: 0.6129999, y: 0.67999995, z: 0.07700014}
@@ -280398,7 +280398,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\uC7A0\uAE40"
+  m_Text: "\uC5F4\uAE30"
 --- !u!222 &1765825073
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -282447,7 +282447,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\uB2EB\uAE30"
+  m_Text: "\uC5F4\uAE30"
 --- !u!222 &1788907939
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -320324,7 +320324,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.83137256, b: 0.54509807, a: 1}
+  m_Color: {r: 0.972549, g: 0.7764706, b: 0.49411765, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -320344,7 +320344,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\uD06C\uAC8C \uBCF4\uAE30"
+  m_Text: "\uB2EB\uD798"
 --- !u!222 &2001273913
 CanvasRenderer:
   m_ObjectHideFlags: 0
